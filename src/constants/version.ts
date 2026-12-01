@@ -7,14 +7,32 @@ export interface ReleaseNote {
   details: string[];
 }
 
-export const APP_VERSION = '3.5.3';
+export const APP_VERSION = '3.6.0';
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: 'v3.6.0',
+    releaseDate: 'December 2026',
+    title: 'Interactive Starlit Winter Village Advent Calendar',
+    isCurrent: true,
+    highlights: [
+      'New 24-door Interactive Advent Calendar screen (Dec 1 to Christmas Eve) with strict local calendar date-locking',
+      'Starlit Winter Village & Aurora visual theme with falling snow, twinkling stars, northern lights, and gliding sleigh animations',
+      '24 curated kid-friendly Christmas jokes (tap-to-reveal punchlines), interactive multiple-choice trivia, riddles, and festive fun facts',
+      'Synthesized festive sleigh-bell chimes on door open and playful wooden knock feedback when tapping locked future doors',
+      'Manual Advent Calendar Settings tab: show/hide bottom menu tab, switch scrambled vs sequential 1–24 layout, toggle animations/sound, Parent Preview Mode, and Reset Doors',
+    ],
+    details: [
+      'Strict Local Date Unlocking: Each door (1–24) only opens on or after the matching day in December, refreshing automatically across midnight turnover with friendly sleep countdowns for future dates.',
+      'Offline-Ready Holiday Library: All 24 days of Christmas jokes, 3-choice trivia quizzes with explanations, holiday riddles, and festive fun facts are built directly into the app for zero-latency offline use on Raspberry Pi.',
+      'Manual Settings Toggle: Parents control whether the Advent tab appears in the bottom navigation bar directly from Settings > Advent Calendar, alongside a Parent Preview toggle for testing any door anytime.',
+    ],
+  },
   {
     version: 'v3.5.3',
     releaseDate: 'November 2026',
     title: 'Raspberry Pi Configuration Protection, Auto-Recovery & Atomic Storage',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Automatic Multi-Path Config Recovery: detects and restores custom children, star banks, and custom tasks from Raspberry Pi backups',
       'Deep Lossless Merging: user children profiles, star banks, custom tasks, and audit logs are never overwritten by factory defaults on update',

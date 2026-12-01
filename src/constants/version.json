@@ -1,40 +1,56 @@
 {
   "appName": "Lumina Home",
-  "version": "3.5.3",
-  "versionTag": "v3.5.3",
-  "buildNumber": 17,
-  "buildTime": "2026-11-01T08:30:00.000Z",
-  "buildDate": "1 Nov 2026, 08:30",
+  "version": "3.6.0",
+  "versionTag": "v3.6.0",
+  "buildNumber": 18,
+  "buildTime": "2026-12-01T10:45:00.000Z",
+  "buildDate": "1 Dec 2026, 10:45",
   "gitCommit": "latest",
   "gitBranch": "main",
   "nodeVersion": "v22.23.4",
-  "releaseDate": "November 2026",
+  "releaseDate": "December 2026",
   "currentRelease": {
-    "version": "v3.5.3",
-    "releaseDate": "November 2026",
-    "title": "Raspberry Pi Configuration Protection, Auto-Recovery & Atomic Storage",
+    "version": "v3.6.0",
+    "releaseDate": "December 2026",
+    "title": "Interactive Starlit Winter Village Advent Calendar",
     "isCurrent": true,
     "highlights": [
-      "Automatic Multi-Path Config Recovery: detects and restores custom children, star banks, and custom tasks from Raspberry Pi backups",
-      "Deep Lossless Merging: user children profiles, star banks, custom tasks, and audit logs are never overwritten by factory defaults on update",
-      "Crash-Proof Atomic Writes: writes configuration to temporary file before atomic rename to eliminate file corruption during service restarts",
-      "Dual-Path Storage Mirroring: automatically keeps ~/.luminahome/config.json and data/config.json synchronized",
-      "Data Safety & Backups Center: dedicated UI in Reward Chart Settings with snapshot previews, 1-click restore, and JSON export/import",
-      "Hardened Update Scripts: update.sh now automatically takes pre-update snapshots to protect all settings during git pull and rebuild"
+      "New 24-door Interactive Advent Calendar screen (Dec 1 to Christmas Eve) with strict local calendar date-locking",
+      "Starlit Winter Village & Aurora visual theme with falling snow, twinkling stars, northern lights, and gliding sleigh animations",
+      "24 curated kid-friendly Christmas jokes (tap-to-reveal punchlines), interactive multiple-choice trivia, riddles, and festive fun facts",
+      "Synthesized festive sleigh-bell chimes on door open and playful wooden knock feedback when tapping locked future doors",
+      "Manual Advent Calendar Settings tab: show/hide bottom menu tab, switch scrambled vs sequential 1–24 layout, toggle animations/sound, Parent Preview Mode, and Reset Doors"
     ],
     "details": [
-      "Automated Multi-Path Recovery: When booting up, Lumina Home now inspects ~/.luminahome, /home/pi/.luminahome, data/config.json, and temporary update directories. If your chart previously reset to default Leo/Mia, the server automatically recovers your custom children, stars, and tasks.",
-      "Lossless Schema Migration: Added dedicated deep merge validation for RewardConfig ensuring new schema fields are safely incorporated without discarding existing family data.",
-      "Crash-Proof Atomic Saving: saveConfig() now writes to a temporary buffer with fsync before atomic file replacement, preventing partial write corruption during power interruptions or systemctl restarts.",
-      "Data Safety & Backups Tab: New panel in Reward Chart Settings allowing parents to view all historical snapshots on the device, restore previous states with one click, and export/import JSON backups."
+      "Strict Local Date Unlocking: Each door (1–24) only opens on or after the matching day in December, refreshing automatically across midnight turnover with friendly sleep countdowns for future dates.",
+      "Offline-Ready Holiday Library: All 24 days of Christmas jokes, 3-choice trivia quizzes with explanations, holiday riddles, and festive fun facts are built directly into the app for zero-latency offline use on Raspberry Pi.",
+      "Manual Settings Toggle: Parents control whether the Advent tab appears in the bottom navigation bar directly from Settings > Advent Calendar, alongside a Parent Preview toggle for testing any door anytime."
     ]
   },
   "releaseNotes": [
     {
+      "version": "v3.6.0",
+      "releaseDate": "December 2026",
+      "title": "Interactive Starlit Winter Village Advent Calendar",
+      "isCurrent": true,
+      "highlights": [
+        "New 24-door Interactive Advent Calendar screen (Dec 1 to Christmas Eve) with strict local calendar date-locking",
+        "Starlit Winter Village & Aurora visual theme with falling snow, twinkling stars, northern lights, and gliding sleigh animations",
+        "24 curated kid-friendly Christmas jokes (tap-to-reveal punchlines), interactive multiple-choice trivia, riddles, and festive fun facts",
+        "Synthesized festive sleigh-bell chimes on door open and playful wooden knock feedback when tapping locked future doors",
+        "Manual Advent Calendar Settings tab: show/hide bottom menu tab, switch scrambled vs sequential 1–24 layout, toggle animations/sound, Parent Preview Mode, and Reset Doors"
+      ],
+      "details": [
+        "Strict Local Date Unlocking: Each door (1–24) only opens on or after the matching day in December, refreshing automatically across midnight turnover with friendly sleep countdowns for future dates.",
+        "Offline-Ready Holiday Library: All 24 days of Christmas jokes, 3-choice trivia quizzes with explanations, holiday riddles, and festive fun facts are built directly into the app for zero-latency offline use on Raspberry Pi.",
+        "Manual Settings Toggle: Parents control whether the Advent tab appears in the bottom navigation bar directly from Settings > Advent Calendar, alongside a Parent Preview toggle for testing any door anytime."
+      ]
+    },
+    {
       "version": "v3.5.3",
       "releaseDate": "November 2026",
       "title": "Raspberry Pi Configuration Protection, Auto-Recovery & Atomic Storage",
-      "isCurrent": true,
+      "isCurrent": false,
       "highlights": [
         "Automatic Multi-Path Config Recovery: detects and restores custom children, star banks, and custom tasks from Raspberry Pi backups",
         "Deep Lossless Merging: user children profiles, star banks, custom tasks, and audit logs are never overwritten by factory defaults on update",

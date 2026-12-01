@@ -7,6 +7,7 @@ import { AboutSection } from './AboutSection';
 import { GridVisualEditor } from './GridVisualEditor';
 import { PartySettingsTab } from './PartySettingsTab';
 import { RewardSettingsTab } from './RewardSettingsTab';
+import { AdventSettingsTab } from './AdventSettingsTab';
 import { generateQrDataUrl, formatWifiQrString } from '../../utils/qrCode';
 import {
   Save,
@@ -63,6 +64,7 @@ import {
   Volume2,
   Shuffle,
   Star,
+  Gift,
 } from 'lucide-react';
 
 import { SmartBriefingModal } from '../modals/SmartBriefingModal';
@@ -72,7 +74,8 @@ interface AdminDashboardProps {
   onSave: (config: AppConfig) => Promise<void>;
   onReset: () => Promise<void>;
   onOpenDisplay: () => void;
-  initialTab?: 'display' | 'layout' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'system' | 'about';
+  onOpenAdvent?: () => void;
+  initialTab?: 'display' | 'layout' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'system' | 'about';
   onTriggerScreensaver?: () => void;
   onTriggerPartyMode?: () => void;
 }
@@ -83,11 +86,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onSave,
   onReset,
   onOpenDisplay,
+  onOpenAdvent,
   onTriggerScreensaver,
   onTriggerPartyMode,
 }) => {
   const [config, setConfig] = useState<AppConfig>(initialConfig);
-  const [activeTab, setActiveTab] = useState<'display' | 'layout' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'system' | 'about'>(initialTab || 'layout');
+  const [activeTab, setActiveTab] = useState<'display' | 'layout' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'system' | 'about'>(initialTab || 'layout');
+
+  useEffect(() => {
+    setConfig(initialConfig);
+  }, [initialConfig]);
 
   useEffect(() => {
     if (initialTab) {
@@ -866,6 +874,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             >
               <Star className="w-4 h-4 text-amber-400" />
               <span>Reward Chart</span>
+            </button>
+
+            <button
+              onClick={(e) => {
+                setActiveTab('advent');
+                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+              }}
+              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
+                activeTab === 'advent'
+                  ? 'bg-emerald-600 text-white font-semibold shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <Gift className="w-4 h-4 text-emerald-400" />
+              <span>Advent Calendar</span>
             </button>
 
             <button
@@ -4168,6 +4191,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* Tab: Reward Chart & Star Bank */}
         {activeTab === 'rewards' && (
           <RewardSettingsTab config={config} onChange={setConfig} />
+        )}
+
+        {/* Tab: Interactive Advent Calendar */}
+        {activeTab === 'advent' && (
+          <AdventSettingsTab
+            adventConfig={(config.advent || DEFAULT_CONFIG.advent)!}
+            onUpdateAdventConfig={(updater) =>
+              setConfig((prev) => ({
+                ...prev,
+                advent: updater((prev.advent || DEFAULT_CONFIG.advent)!),
+              }))
+            }
+            onOpenAdvent={onOpenAdvent}
+          />
         )}
 
         {/* Tab: System & Updates */}

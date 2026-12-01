@@ -129,6 +129,17 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
     screensaver: { ...defaultCfg.screensaver, ...(parsed.screensaver || {}) },
     party: parsed.party ? { ...defaultCfg.party, ...parsed.party } : defaultCfg.party,
     rewards: mergeRewardConfig(rewardPayload, defaultCfg.rewards || DEFAULT_REWARD_CONFIG),
+    advent: {
+      enabled: parsed.advent?.enabled !== undefined ? Boolean(parsed.advent.enabled) : (defaultCfg.advent?.enabled ?? true),
+      doorOrder: parsed.advent?.doorOrder === 'sequential' ? 'sequential' : 'shuffled',
+      enableAnimations: parsed.advent?.enableAnimations !== false,
+      enableSoundEffects: parsed.advent?.enableSoundEffects !== false,
+      parentPreviewMode: Boolean(parsed.advent?.parentPreviewMode),
+      openedYear: typeof parsed.advent?.openedYear === 'number' ? parsed.advent.openedYear : new Date().getFullYear(),
+      openedDoors: Array.isArray(parsed.advent?.openedDoors)
+        ? Array.from(new Set(parsed.advent.openedDoors.filter((n: any) => typeof n === 'number' && n >= 1 && n <= 24)))
+        : [],
+    },
   };
 }
 

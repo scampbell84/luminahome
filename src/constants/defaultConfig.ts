@@ -467,6 +467,15 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
   },
   rewards: DEFAULT_REWARD_CONFIG,
+  advent: {
+    enabled: true,
+    doorOrder: 'shuffled',
+    enableAnimations: true,
+    enableSoundEffects: true,
+    parentPreviewMode: false,
+    openedYear: new Date().getFullYear(),
+    openedDoors: [],
+  },
 };
 
 export const PARTY_TEMPLATES: Array<{

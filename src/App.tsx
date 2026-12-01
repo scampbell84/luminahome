@@ -8,6 +8,7 @@ import { BottomMenuBar, NavigationTab } from './components/navigation/BottomMenu
 import { ScreenSaver } from './components/screensaver/ScreenSaver';
 import { PartyScreen } from './components/party/PartyScreen';
 import { RewardScreen } from './components/rewards/RewardScreen';
+import { AdventScreen } from './components/advent/AdventScreen';
 import { VirtualKeyboard } from './components/keyboard/VirtualKeyboard';
 import { Monitor } from 'lucide-react';
 
@@ -20,7 +21,7 @@ export default function App() {
   const [isScreensaverActive, setIsScreensaverActive] = useState<boolean>(false);
   const [isPartyActive, setIsPartyActive] = useState<boolean>(false);
   const [visitedTabs, setVisitedTabs] = useState<Set<NavigationTab>>(() => new Set([currentTab]));
-  const [adminActiveTab, setAdminActiveTab] = useState<'layout' | 'display' | 'calendar' | 'weather' | 'widgets' | 'rewards' | 'screensaver' | 'party' | 'system' | 'about'>('layout');
+  const [adminActiveTab, setAdminActiveTab] = useState<'layout' | 'display' | 'calendar' | 'weather' | 'widgets' | 'rewards' | 'advent' | 'screensaver' | 'party' | 'system' | 'about'>('layout');
 
   // Keep visited tabs in DOM to eliminate re-mount stutter and network re-fetching
   useEffect(() => {
@@ -47,6 +48,8 @@ export default function App() {
       setCurrentTab('calendar');
     } else if (path.includes('reward') || viewParam === 'rewards' || viewParam === 'reward') {
       setCurrentTab('rewards');
+    } else if (path.includes('advent') || viewParam === 'advent') {
+      setCurrentTab('advent');
     } else {
       setCurrentTab('home');
     }
@@ -64,6 +67,9 @@ export default function App() {
       } else if (p.includes('reward')) {
         setIsPartyActive(false);
         setCurrentTab('rewards');
+      } else if (p.includes('advent')) {
+        setIsPartyActive(false);
+        setCurrentTab('advent');
       } else {
         setIsPartyActive(false);
         setCurrentTab('home');
@@ -83,13 +89,16 @@ export default function App() {
       if (e.key === '1') navigateTo('home');
       if (e.key === '2') navigateTo('calendar');
       if (e.key === '3' || e.key === 'r' || e.key === 'R') navigateTo('rewards');
+      if ((e.key === '5' || e.key === 'a' || e.key === 'A') && config.advent?.enabled) {
+        navigateTo('advent');
+      }
       if (e.key === '4' || e.key === 's' || e.key === 'S') navigateTo('settings');
       if (e.key === '0') setIsScreensaverActive(true);
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [config.advent?.enabled]);
 
   // Idle detection for Screen Saver
   useEffect(() => {
@@ -261,6 +270,7 @@ export default function App() {
     if (tab === 'settings') path = '/admin';
     if (tab === 'calendar') path = '/calendar';
     if (tab === 'rewards') path = '/rewards';
+    if (tab === 'advent') path = '/advent';
     window.history.pushState({}, '', path);
   };
 
@@ -317,6 +327,19 @@ export default function App() {
           </div>
         )}
 
+        {visitedTabs.has('advent') && (
+          <div className={currentTab === 'advent' ? 'w-full h-full overflow-hidden pb-14 md:pb-16' : 'hidden'}>
+            <AdventScreen
+              config={config}
+              onUpdateConfig={handleSaveConfig}
+              onOpenSettings={() => {
+                setAdminActiveTab('advent');
+                navigateTo('settings');
+              }}
+            />
+          </div>
+        )}
+
         {visitedTabs.has('settings') && (
           <div className={currentTab === 'settings' ? 'w-full h-full' : 'hidden'}>
             <AdminDashboard
@@ -325,6 +348,7 @@ export default function App() {
               onSave={handleSaveConfig}
               onReset={handleResetConfig}
               onOpenDisplay={() => navigateTo('home')}
+              onOpenAdvent={() => navigateTo('advent')}
               onTriggerScreensaver={() => setIsScreensaverActive(true)}
               onTriggerPartyMode={() => setIsPartyActive(true)}
             />
@@ -337,6 +361,7 @@ export default function App() {
         activeTab={currentTab}
         onSelectTab={navigateTo}
         format24={config.clock.format24}
+        showAdventTab={config.advent?.enabled === true}
         onTriggerPartyMode={() => setIsPartyActive(true)}
         onTriggerScreensaver={() => setIsScreensaverActive(true)}
         onRefresh={handleRefresh}

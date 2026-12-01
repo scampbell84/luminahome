@@ -155,3 +155,121 @@ export function playErrorBuzzer() {
     // Ignore
   }
 }
+
+/**
+ * Magical sleigh-bell / glockenspiel arpeggio when opening an Advent Calendar door
+ */
+export function playAdventDoorOpenChime() {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const notes = [
+      { freq: 659.25, time: 0.00, dur: 0.35, gain: 0.20 }, // E5
+      { freq: 783.99, time: 0.08, dur: 0.35, gain: 0.22 }, // G5
+      { freq: 987.77, time: 0.16, dur: 0.40, gain: 0.24 }, // B5
+      { freq: 1318.51, time: 0.24, dur: 0.55, gain: 0.26 }, // E6
+      { freq: 1567.98, time: 0.34, dur: 0.70, gain: 0.24 }, // G6
+    ];
+
+    notes.forEach(({ freq, time, dur, gain }) => {
+      const osc = ctx.createOscillator();
+      const harmonic = ctx.createOscillator();
+      const gainNode = ctx.createGain();
+
+      osc.type = 'sine';
+      harmonic.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + time);
+      harmonic.frequency.setValueAtTime(freq * 2, now + time);
+
+      gainNode.gain.setValueAtTime(0.001, now + time);
+      gainNode.gain.exponentialRampToValueAtTime(gain, now + time + 0.015);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, now + time + dur);
+
+      const harmonicGain = ctx.createGain();
+      harmonicGain.gain.setValueAtTime(0.25, now + time);
+
+      osc.connect(gainNode);
+      harmonic.connect(harmonicGain);
+      harmonicGain.connect(gainNode);
+      gainNode.connect(ctx.destination);
+
+      osc.start(now + time);
+      harmonic.start(now + time);
+      osc.stop(now + time + dur + 0.05);
+      harmonic.stop(now + time + dur + 0.05);
+    });
+  } catch {
+    // Ignore audio errors
+  }
+}
+
+/**
+ * Playful double wooden door knock when tapping a locked future Advent door
+ */
+export function playAdventKnockSound() {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    [0, 0.13].forEach((offset) => {
+      const osc = ctx.createOscillator();
+      const gainNode = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(195, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(95, now + offset + 0.06);
+
+      gainNode.gain.setValueAtTime(0.22, now + offset);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.075);
+
+      osc.connect(gainNode);
+      gainNode.connect(ctx.destination);
+
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.09);
+    });
+  } catch {
+    // Ignore audio errors
+  }
+}
+
+/**
+ * Soft sparkling chime when revealing a joke punchline, riddle answer, or correct trivia
+ */
+export function playAdventRevealSparkle() {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const notes = [
+      { freq: 880.0, time: 0.00, dur: 0.22, gain: 0.16 },   // A5
+      { freq: 1174.66, time: 0.07, dur: 0.30, gain: 0.18 }, // D6
+      { freq: 1760.0, time: 0.14, dur: 0.45, gain: 0.18 },  // A6
+    ];
+
+    notes.forEach(({ freq, time, dur, gain }) => {
+      const osc = ctx.createOscillator();
+      const gainNode = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + time);
+
+      gainNode.gain.setValueAtTime(0.001, now + time);
+      gainNode.gain.exponentialRampToValueAtTime(gain, now + time + 0.015);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, now + time + dur);
+
+      osc.connect(gainNode);
+      gainNode.connect(ctx.destination);
+
+      osc.start(now + time);
+      osc.stop(now + time + dur + 0.04);
+    });
+  } catch {
+    // Ignore audio errors
+  }
+}
+

@@ -313,6 +313,17 @@ export interface AppConfig {
   };
   party?: PartyConfig;
   rewards?: RewardConfig;
+  advent?: AdventConfig;
+}
+
+export interface AdventConfig {
+  enabled: boolean; // Manual Settings toggle controlling BottomMenuBar visibility
+  doorOrder: 'shuffled' | 'sequential';
+  enableAnimations: boolean;
+  enableSoundEffects: boolean;
+  parentPreviewMode: boolean; // Allows parents to unlock/preview any door for testing
+  openedYear: number;
+  openedDoors: number[]; // Door numbers 1..24 already opened this year
 }
 
 export interface ChildProfile {

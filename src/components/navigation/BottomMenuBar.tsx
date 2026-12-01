@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Home, Calendar, Settings, Maximize2, Minimize2, Sparkles, RefreshCw, PartyPopper, Star } from 'lucide-react';
+import { Home, Calendar, Settings, Maximize2, Minimize2, Sparkles, RefreshCw, PartyPopper, Star, Gift } from 'lucide-react';
 
-export type NavigationTab = 'home' | 'calendar' | 'rewards' | 'settings';
+export type NavigationTab = 'home' | 'calendar' | 'rewards' | 'advent' | 'settings';
 
 interface BottomMenuBarProps {
   activeTab: NavigationTab;
   onSelectTab: (tab: NavigationTab) => void;
   format24?: boolean;
+  showAdventTab?: boolean;
   onTriggerScreensaver?: () => void;
   onTriggerPartyMode?: () => void;
   onRefresh?: () => void;
@@ -16,6 +17,7 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
   activeTab,
   onSelectTab,
   format24 = false,
+  showAdventTab = false,
   onTriggerScreensaver,
   onTriggerPartyMode,
   onRefresh,
@@ -81,6 +83,15 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
       label: 'Reward Chart',
       icon: <Star className="w-5 h-5 text-amber-400" />,
     },
+    ...(showAdventTab
+      ? [
+          {
+            id: 'advent' as NavigationTab,
+            label: 'Advent',
+            icon: <Gift className="w-5 h-5 text-emerald-400" />,
+          },
+        ]
+      : []),
     {
       id: 'settings',
       label: 'Settings',
