@@ -732,7 +732,7 @@ export const AdventScreen: React.FC<AdventScreenProps> = ({
                     <span className="text-3xl md:text-4xl leading-none select-none mb-1 group-hover:scale-115 transition-transform drop-shadow-md">
                       {content?.motif || '🎄'}
                     </span>
-                    <span className="font-party-rounded text-base md:text-lg font-extrabold text-amber-200 tabular-nums leading-none">
+                    <span className="font-party-rounded text-lg md:text-xl font-extrabold text-amber-200 tabular-nums leading-none">
                       Day {dayNum}
                     </span>
                     <span className="text-[11px] text-white/95 font-semibold mt-1 truncate max-w-[130px] px-1">
@@ -742,7 +742,7 @@ export const AdventScreen: React.FC<AdventScreenProps> = ({
                 ) : (
                   <div className="relative z-10 flex flex-col items-center">
                     <span
-                      className={`font-party-rounded text-3xl md:text-4xl font-extrabold tabular-nums leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] ${
+                      className={`font-party-rounded text-4xl md:text-5xl xl:text-[3.5rem] font-extrabold tabular-nums leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] ${
                         isTodayDoor ? 'text-white' : theme.numberColor
                       }`}
                     >
