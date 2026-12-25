@@ -451,6 +451,178 @@
   will-change: transform, opacity;
 }
 
+/* Magical Christmas Day Door 25 & Full-Screen Extravaganza Animations */
+@keyframes advent-door25-halo {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+.advent-door25-halo {
+  animation: advent-door25-halo 3.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes advent-door25-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.advent-door25-float {
+  animation: advent-door25-float 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes advent-door25-open {
+  0% {
+    transform: perspective(1000px) rotateY(0deg) scale(1);
+    opacity: 1;
+  }
+  65% {
+    transform: perspective(1000px) rotateY(-28deg) scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(1000px) rotateY(-46deg) scale(1.18);
+    opacity: 0.15;
+  }
+}
+
+.animate-advent-door25-open {
+  transform-origin: left center;
+  animation: advent-door25-open 0.44s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes advent-frost-shimmer {
+  0% {
+    transform: translate3d(-120%, -20%, 0) rotate(22deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.5;
+  }
+  60% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(140%, 20%, 0) rotate(22deg);
+    opacity: 0;
+  }
+}
+
+.advent-frost-shimmer {
+  animation: advent-frost-shimmer 5.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes advent-extravaganza-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-advent-extravaganza {
+  animation: advent-extravaganza-enter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes advent-ken-burns {
+  0% {
+    transform: scale(1.07) translate3d(0%, 0%, 0);
+  }
+  50% {
+    transform: scale(1.13) translate3d(-1.4%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1.07) translate3d(0.6%, 0.4%, 0);
+  }
+}
+
+.advent-ken-burns {
+  animation: advent-ken-burns 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes advent-hero-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0) scale(1.015);
+  }
+}
+
+.advent-hero-float {
+  animation: advent-hero-float 4.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes advent-ornament-sway {
+  0%, 100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+.advent-ornament-sway {
+  transform-origin: top center;
+  animation: advent-ornament-sway var(--ornament-duration, 3.8s) ease-in-out infinite;
+  animation-delay: var(--ornament-delay, 0s);
+  will-change: transform;
+}
+
+@keyframes advent-firework-spark {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.35);
+    opacity: 1;
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--fw-x, 0px), var(--fw-y, 0px), 0) rotate(var(--fw-rot, 180deg)) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.advent-firework-spark {
+  animation: advent-firework-spark 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes advent-firework-ring {
+  0% {
+    transform: translate(-50%, -50%) scale(0.15);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.15);
+    opacity: 0;
+  }
+}
+
+.advent-firework-ring {
+  animation: advent-firework-ring 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .advent-snowflake,
   .advent-aurora,
@@ -461,9 +633,20 @@
   .advent-confetti,
   .animate-advent-shake,
   .animate-advent-burst,
-  .animate-advent-modal {
+  .animate-advent-modal,
+  .advent-door25-halo,
+  .advent-door25-float,
+  .animate-advent-door25-open,
+  .advent-frost-shimmer,
+  .animate-advent-extravaganza,
+  .advent-ken-burns,
+  .advent-hero-float,
+  .advent-ornament-sway,
+  .advent-firework-spark,
+  .advent-firework-ring {
     animation: none !important;
     transition: none !important;
   }
 }
+
 

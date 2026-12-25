@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AppConfig, AdventConfig } from '../../types/config';
 import {
   ADVENT_DAYS,
@@ -7,6 +7,8 @@ import {
   SEQUENTIAL_DOOR_ORDER,
 } from '../../constants/adventContent';
 import { AdventDoorModal } from './AdventDoorModal';
+import { ChristmasDoor25 } from './ChristmasDoor25';
+import { ChristmasExtravaganza } from './ChristmasExtravaganza';
 import {
   Snowflake,
   Lock,
@@ -198,6 +200,45 @@ export const AdventScreen: React.FC<AdventScreenProps> = ({
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
   const [extraFlurryActive, setExtraFlurryActive] = useState<boolean>(false);
   const [bgImageFailed, setBgImageFailed] = useState<boolean>(false);
+  const [showingDoorsGridOnChristmas, setShowingDoorsGridOnChristmas] = useState<boolean>(false);
+  const [isDoor25Opening, setIsDoor25Opening] = useState<boolean>(false);
+  const [isExtravaganzaOpen, setIsExtravaganzaOpen] = useState<boolean>(false);
+  const door25OpenTimerRef = useRef<number | null>(null);
+
+  // Clean up pending Door 25 open transition timer on unmount
+  useEffect(() => {
+    return () => {
+      if (door25OpenTimerRef.current !== null) {
+        window.clearTimeout(door25OpenTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Door 25 appears strictly on December 25th once all 24 doors (1..24) are opened
+  const all24Opened = useMemo(() => {
+    if (openedDoorsSet.size < 24) return false;
+    for (let day = 1; day <= 24; day++) {
+      if (!openedDoorsSet.has(day)) return false;
+    }
+    return true;
+  }, [openedDoorsSet]);
+
+  const isChristmasDay = isDecember && currentDayOfMonth === 25;
+  const isDoor25Available = isChristmasDay && all24Opened;
+
+  // Visual-only transition when opening Door 25 (zero audio)
+  const handleOpenDoor25 = () => {
+    if (isDoor25Opening) return;
+    setIsDoor25Opening(true);
+    if (adventConfig.enableAnimations) {
+      setConfettiBurstKey((k) => k + 1);
+    }
+    door25OpenTimerRef.current = window.setTimeout(() => {
+      setIsDoor25Opening(false);
+      setIsExtravaganzaOpen(true);
+      door25OpenTimerRef.current = null;
+    }, 420);
+  };
 
   // Deterministic ambient snowflakes (mix of crisp flakes & soft snow dots)
   const snowflakes = useMemo<SnowflakeParticle[]>(() => {
@@ -572,6 +613,17 @@ export const AdventScreen: React.FC<AdventScreenProps> = ({
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
+          {isDoor25Available && showingDoorsGridOnChristmas && (
+            <button
+              type="button"
+              onClick={() => setShowingDoorsGridOnChristmas(false)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-rose-500 to-red-600 hover:brightness-110 border border-yellow-200/70 text-xs md:text-sm font-bold text-white shadow-lg transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Sparkles className="w-4 h-4 text-yellow-100 shrink-0" />
+              <span>Back to Door 25</span>
+            </button>
+          )}
+
           {adventConfig.enableAnimations && (
             <button
               type="button"
@@ -617,7 +669,15 @@ export const AdventScreen: React.FC<AdventScreenProps> = ({
         </div>
       )}
 
-      {/* Layer 4: Colourful 24-Door Festive Present & Shutter Grid */}
+      {/* Layer 4: Magical Christmas Day Door 25 Centerpiece OR Colourful 24-Door Grid */}
+      {isDoor25Available && !showingDoorsGridOnChristmas ? (
+        <ChristmasDoor25
+          onOpen={handleOpenDoor25}
+          onViewDoorsGrid={() => setShowingDoorsGridOnChristmas(true)}
+          isOpening={isDoor25Opening}
+          enableAnimations={adventConfig.enableAnimations}
+        />
+      ) : (
       <div className="relative z-20 flex-1 min-h-0 px-5 md:px-8 pb-4 overflow-y-auto lg:overflow-hidden agenda-scroll">
         <div className="h-full grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 lg:grid-rows-4 gap-3 md:gap-3.5">
           {doorOrder.map((dayNum, gridIndex) => {
@@ -772,6 +832,7 @@ export const AdventScreen: React.FC<AdventScreenProps> = ({
           })}
         </div>
       </div>
+      )}
 
       {/* Daily Surprise Reveal Modal */}
       {activeDayContent && (
@@ -782,6 +843,14 @@ export const AdventScreen: React.FC<AdventScreenProps> = ({
           onSelectDay={(day) => setActiveDayNumber(day)}
           onTriggerSnowFlurry={triggerSnowFlurry}
           onClose={() => setActiveDayNumber(null)}
+        />
+      )}
+
+      {/* Full-Screen Christmas Day Extravaganza Takeover (Visual Only) */}
+      {isExtravaganzaOpen && (
+        <ChristmasExtravaganza
+          enableAnimations={adventConfig.enableAnimations}
+          onClose={() => setIsExtravaganzaOpen(false)}
         />
       )}
     </div>
