@@ -314,6 +314,19 @@ export interface AppConfig {
   party?: PartyConfig;
   rewards?: RewardConfig;
   advent?: AdventConfig;
+  homeAssistant?: HomeAssistantConfig;
+}
+
+export interface HomeAssistantShortcut {
+  id: string;
+  label: string;
+  path: string; // Relative dashboard path e.g. "/lovelace/0", "/energy", "/dashboard-lights"
+}
+
+export interface HomeAssistantConfig {
+  enabled: boolean; // Controls visibility in BottomMenuBar (default: true)
+  url: string; // Base Home Assistant URL (default: "http://homeassistant.local:8123")
+  shortcuts?: HomeAssistantShortcut[]; // Optional custom dashboard quick-switch shortcuts
 }
 
 export interface AdventConfig {

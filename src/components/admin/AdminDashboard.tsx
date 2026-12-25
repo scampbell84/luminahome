@@ -8,6 +8,7 @@ import { GridVisualEditor } from './GridVisualEditor';
 import { PartySettingsTab } from './PartySettingsTab';
 import { RewardSettingsTab } from './RewardSettingsTab';
 import { AdventSettingsTab } from './AdventSettingsTab';
+import { HomeAssistantSettingsTab } from './HomeAssistantSettingsTab';
 import { generateQrDataUrl, formatWifiQrString } from '../../utils/qrCode';
 import {
   Save,
@@ -65,6 +66,7 @@ import {
   Shuffle,
   Star,
   Gift,
+  Zap,
 } from 'lucide-react';
 
 import { SmartBriefingModal } from '../modals/SmartBriefingModal';
@@ -75,7 +77,8 @@ interface AdminDashboardProps {
   onReset: () => Promise<void>;
   onOpenDisplay: () => void;
   onOpenAdvent?: () => void;
-  initialTab?: 'display' | 'layout' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'system' | 'about';
+  onOpenHomeAssistant?: () => void;
+  initialTab?: 'display' | 'layout' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'home-assistant' | 'system' | 'about';
   onTriggerScreensaver?: () => void;
   onTriggerPartyMode?: () => void;
 }
@@ -87,11 +90,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onReset,
   onOpenDisplay,
   onOpenAdvent,
+  onOpenHomeAssistant,
   onTriggerScreensaver,
   onTriggerPartyMode,
 }) => {
   const [config, setConfig] = useState<AppConfig>(initialConfig);
-  const [activeTab, setActiveTab] = useState<'display' | 'layout' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'system' | 'about'>(initialTab || 'layout');
+  const [activeTab, setActiveTab] = useState<'display' | 'layout' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'home-assistant' | 'system' | 'about'>(initialTab || 'layout');
 
   useEffect(() => {
     setConfig(initialConfig);
@@ -889,6 +893,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             >
               <Gift className="w-4 h-4 text-emerald-400" />
               <span>Advent Calendar</span>
+            </button>
+
+            <button
+              onClick={(e) => {
+                setActiveTab('home-assistant');
+                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+              }}
+              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
+                activeTab === 'home-assistant'
+                  ? 'bg-sky-600 text-white font-semibold shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <Zap className="w-4 h-4 text-sky-400" />
+              <span>Home Assistant</span>
             </button>
 
             <button
@@ -4204,6 +4223,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               }))
             }
             onOpenAdvent={onOpenAdvent}
+          />
+        )}
+
+        {/* Tab: Home Assistant Dashboard View */}
+        {activeTab === 'home-assistant' && (
+          <HomeAssistantSettingsTab
+            homeAssistantConfig={(config.homeAssistant || DEFAULT_CONFIG.homeAssistant)!}
+            onUpdateHomeAssistantConfig={(updater) =>
+              setConfig((prev) => ({
+                ...prev,
+                homeAssistant: updater((prev.homeAssistant || DEFAULT_CONFIG.homeAssistant)!),
+              }))
+            }
+            onOpenHomeAssistant={onOpenHomeAssistant}
           />
         )}
 

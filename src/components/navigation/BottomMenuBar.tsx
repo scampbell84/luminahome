@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Home, Calendar, Settings, Maximize2, Minimize2, Sparkles, RefreshCw, PartyPopper, Star, Gift } from 'lucide-react';
+import { Home, Calendar, Settings, Maximize2, Minimize2, Sparkles, RefreshCw, PartyPopper, Star, Gift, Zap } from 'lucide-react';
 
-export type NavigationTab = 'home' | 'calendar' | 'rewards' | 'advent' | 'settings';
+export type NavigationTab = 'home' | 'calendar' | 'rewards' | 'advent' | 'home-assistant' | 'settings';
 
 interface BottomMenuBarProps {
   activeTab: NavigationTab;
   onSelectTab: (tab: NavigationTab) => void;
   format24?: boolean;
   showAdventTab?: boolean;
+  showHomeAssistantTab?: boolean;
   onTriggerScreensaver?: () => void;
   onTriggerPartyMode?: () => void;
   onRefresh?: () => void;
@@ -18,6 +19,7 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
   onSelectTab,
   format24 = false,
   showAdventTab = false,
+  showHomeAssistantTab = true,
   onTriggerScreensaver,
   onTriggerPartyMode,
   onRefresh,
@@ -89,6 +91,15 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
             id: 'advent' as NavigationTab,
             label: 'Advent',
             icon: <Gift className="w-5 h-5 text-emerald-400" />,
+          },
+        ]
+      : []),
+    ...(showHomeAssistantTab
+      ? [
+          {
+            id: 'home-assistant' as NavigationTab,
+            label: 'Home Assistant',
+            icon: <Zap className="w-5 h-5 text-sky-400" />,
           },
         ]
       : []),

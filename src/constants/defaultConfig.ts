@@ -476,6 +476,11 @@ export const DEFAULT_CONFIG: AppConfig = {
     openedYear: new Date().getFullYear(),
     openedDoors: [],
   },
+  homeAssistant: {
+    enabled: true,
+    url: 'http://homeassistant.local:8123',
+    shortcuts: [],
+  },
 };
 
 export const PARTY_TEMPLATES: Array<{

@@ -140,6 +140,46 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
         ? Array.from(new Set(parsed.advent.openedDoors.filter((n: any) => typeof n === 'number' && n >= 1 && n <= 24)))
         : [],
     },
+    homeAssistant: {
+      enabled:
+        parsed.homeAssistant?.enabled !== undefined
+          ? Boolean(parsed.homeAssistant.enabled)
+          : (defaultCfg.homeAssistant?.enabled ?? true),
+      url: (() => {
+        const candidate = typeof parsed.homeAssistant?.url === 'string' ? parsed.homeAssistant.url.trim() : '';
+        if (!candidate) return defaultCfg.homeAssistant?.url || 'http://homeassistant.local:8123';
+        try {
+          const u = new URL(candidate);
+          if ((u.protocol === 'http:' || u.protocol === 'https:') && u.hostname) {
+            return `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
+          }
+        } catch {
+          // Fall back to default URL below
+        }
+        return defaultCfg.homeAssistant?.url || 'http://homeassistant.local:8123';
+      })(),
+      shortcuts: Array.isArray(parsed.homeAssistant?.shortcuts)
+        ? parsed.homeAssistant.shortcuts
+            .filter(
+              (item: any) =>
+                item &&
+                typeof item.label === 'string' &&
+                item.label.trim().length > 0 &&
+                typeof item.path === 'string'
+            )
+            .slice(0, 12)
+            .map((item: any, idx: number) => {
+              const rawPath = item.path.trim();
+              const isUnsafe = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(rawPath) || rawPath.startsWith('//');
+              const safePath = isUnsafe ? '/' : rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
+              return {
+                id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `ha-shortcut-${idx + 1}`,
+                label: item.label.trim().slice(0, 32),
+                path: safePath.slice(0, 200),
+              };
+            })
+        : [],
+    },
   };
 }
 
