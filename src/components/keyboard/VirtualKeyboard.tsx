@@ -214,7 +214,8 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
     }
   }, []);
 
-  // Allow other screens (like Home Assistant floating bar) to summon this keyboard in OS mode
+  // Allow other screens (like Home Assistant floating bar) to summon this keyboard in OS mode,
+  // and allow the BottomMenuBar system tray icon to toggle it without losing iframe/input focus
   useEffect(() => {
     const handleOpenSystemKeyboard = () => {
       setActiveElement(null);
@@ -223,9 +224,47 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
       setOsStatusMessage(null);
       setIsOpen(true);
     };
+
+    const handleToggleVirtualKeyboard = () => {
+      if (soundOn) {
+        playKeyClickSound(1200);
+      }
+      setIsOpen((prev) => {
+        if (prev) return false;
+        const focusedIsIframe = document.activeElement?.tagName === 'IFRAME';
+        if (focusedIsIframe) {
+          setActiveElement(null);
+          setFieldLabel('System Input (Embedded App)');
+          setCurrentValue('');
+          setOsStatusMessage(null);
+        } else if (activeElement && document.contains(activeElement)) {
+          activeElement.focus();
+        } else {
+          const visibleInput = Array.from(
+            document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+              'input:not([type="hidden"]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])'
+            )
+          ).find((el) => el.offsetParent !== null && window.getComputedStyle(el).display !== 'none');
+          if (visibleInput) {
+            visibleInput.focus();
+          } else {
+            setActiveElement(null);
+            setFieldLabel('System Input (Embedded App)');
+            setCurrentValue('');
+            setOsStatusMessage(null);
+          }
+        }
+        return true;
+      });
+    };
+
     window.addEventListener('lumina:open-system-keyboard', handleOpenSystemKeyboard);
-    return () => window.removeEventListener('lumina:open-system-keyboard', handleOpenSystemKeyboard);
-  }, []);
+    window.addEventListener('lumina:toggle-virtual-keyboard', handleToggleVirtualKeyboard);
+    return () => {
+      window.removeEventListener('lumina:open-system-keyboard', handleOpenSystemKeyboard);
+      window.removeEventListener('lumina:toggle-virtual-keyboard', handleToggleVirtualKeyboard);
+    };
+  }, [activeElement, soundOn]);
 
   // Keep track of sound state
   useEffect(() => {
@@ -312,8 +351,11 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
       const target = e.target as HTMLElement | null;
       if (!target) return;
 
-      // If clicking inside the keyboard container, do nothing
-      if (keyboardRef.current && keyboardRef.current.contains(target)) {
+      // If clicking inside the keyboard container or on the system tray keyboard toggle, do nothing
+      if (
+        (keyboardRef.current && keyboardRef.current.contains(target)) ||
+        target.closest('[data-virtual-keyboard-trigger="true"]')
+      ) {
         return;
       }
 
@@ -555,47 +597,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
 
   return (
     <>
-      {/* Floating Action Button: preserves iframe focus on tap so System OS Input works immediately */}
-      {!isOpen && (
-        <button
-          onMouseDown={(e) => e.preventDefault()}
-          onPointerDown={(e) => e.preventDefault()}
-          onClick={() => {
-            playClick(1200);
-            const focusedIsIframe = document.activeElement?.tagName === 'IFRAME';
-            if (focusedIsIframe) {
-              setActiveElement(null);
-              setFieldLabel('System Input (Embedded App)');
-              setCurrentValue('');
-              setOsStatusMessage(null);
-            } else if (activeElement && document.contains(activeElement)) {
-              activeElement.focus();
-            } else {
-              const visibleInput = Array.from(
-                document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
-                  'input:not([type="hidden"]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])'
-                )
-              ).find((el) => el.offsetParent !== null && window.getComputedStyle(el).display !== 'none');
-              if (visibleInput) {
-                visibleInput.focus();
-              } else {
-                setActiveElement(null);
-                setFieldLabel('System Input (Embedded App)');
-                setCurrentValue('');
-              }
-            }
-            setIsOpen(true);
-          }}
-          className="fixed bottom-14 right-4 z-40 p-3 bg-slate-900/90 hover:bg-slate-800 text-sky-400 hover:text-white rounded-2xl border border-white/20 shadow-2xl backdrop-blur-xl transition-all duration-200 hover:scale-105 active:scale-95 flex items-center gap-2 group cursor-pointer"
-          title="Open On-Screen Virtual Keyboard"
-          aria-label="Open On-Screen Keyboard"
-        >
-          <KeyboardIcon className="w-5 h-5 text-sky-400 group-hover:text-sky-300" />
-          <span className="text-xs font-bold text-white hidden sm:inline">Keyboard</span>
-        </button>
-      )}
-
-      {/* Virtual Keyboard Bottom Drawer */}
+      {/* Virtual Keyboard Bottom Drawer (triggered from system tray icon or input focus) */}
       {isOpen && (
         <div
           ref={keyboardRef}

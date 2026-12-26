@@ -428,8 +428,10 @@ export default function App() {
         format24={config.clock.format24}
         showAdventTab={config.advent?.enabled === true}
         showHomeAssistantTab={config.homeAssistant?.enabled !== false}
+        showKeyboardButton={config.system?.virtualKeyboard ?? true}
         onTriggerPartyMode={() => setIsPartyActive(true)}
         onTriggerScreensaver={() => setIsScreensaverActive(true)}
+        onToggleKeyboard={() => window.dispatchEvent(new CustomEvent('lumina:toggle-virtual-keyboard'))}
         onRefresh={handleRefresh}
       />
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Home, Calendar, Settings, Maximize2, Minimize2, Sparkles, RefreshCw, PartyPopper, Star, Gift, Zap } from 'lucide-react';
+import { Home, Calendar, Settings, Maximize2, Minimize2, Sparkles, RefreshCw, PartyPopper, Star, Gift, Zap, Keyboard } from 'lucide-react';
 
 export type NavigationTab = 'home' | 'calendar' | 'rewards' | 'advent' | 'home-assistant' | 'settings';
 
@@ -9,8 +9,10 @@ interface BottomMenuBarProps {
   format24?: boolean;
   showAdventTab?: boolean;
   showHomeAssistantTab?: boolean;
+  showKeyboardButton?: boolean;
   onTriggerScreensaver?: () => void;
   onTriggerPartyMode?: () => void;
+  onToggleKeyboard?: () => void;
   onRefresh?: () => void;
 }
 
@@ -20,8 +22,10 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
   format24 = false,
   showAdventTab = false,
   showHomeAssistantTab = true,
+  showKeyboardButton = true,
   onTriggerScreensaver,
   onTriggerPartyMode,
+  onToggleKeyboard,
   onRefresh,
 }) => {
   const [timeStr, setTimeStr] = useState<string>('');
@@ -159,6 +163,21 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
             <span className="hidden sm:inline">Screen Saver</span>
+          </button>
+        )}
+
+        {showKeyboardButton && onToggleKeyboard && (
+          <button
+            type="button"
+            data-virtual-keyboard-trigger="true"
+            onMouseDown={(e) => e.preventDefault()}
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={onToggleKeyboard}
+            className="p-1.5 bg-white/10 hover:bg-white/20 text-sky-400 hover:text-sky-300 rounded-lg border border-white/15 shadow-sm transition-all active:scale-95 cursor-pointer flex items-center justify-center"
+            title="Toggle On-Screen Keyboard"
+            aria-label="Toggle On-Screen Keyboard"
+          >
+            <Keyboard className="w-6 h-6" />
           </button>
         )}
 
