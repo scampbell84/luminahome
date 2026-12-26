@@ -170,8 +170,21 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
             .slice(0, 12)
             .map((item: any, idx: number) => {
               const rawPath = item.path.trim();
-              const isUnsafe = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(rawPath) || rawPath.startsWith('//');
-              const safePath = isUnsafe ? '/' : rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
+              let safePath = '/';
+              if (rawPath && !rawPath.startsWith('//')) {
+                if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(rawPath)) {
+                  try {
+                    const u = new URL(rawPath);
+                    if ((u.protocol === 'http:' || u.protocol === 'https:') && u.hostname) {
+                      safePath = `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
+                    }
+                  } catch {
+                    safePath = '/';
+                  }
+                } else {
+                  safePath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
+                }
+              }
               return {
                 id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `ha-shortcut-${idx + 1}`,
                 label: item.label.trim().slice(0, 32),

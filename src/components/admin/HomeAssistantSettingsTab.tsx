@@ -5,6 +5,7 @@ import {
   HA_IFRAME_CONFIG_SNIPPET,
   validateHomeAssistantBaseUrl,
   normalizeShortcutPath,
+  deriveMusicAssistantUrl,
 } from '../../utils/homeAssistantUrl';
 import {
   Home,
@@ -241,10 +242,10 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
         <div>
           <h3 className="text-base font-semibold text-white flex items-center gap-2">
             <LayoutGrid className="w-4 h-4 text-sky-400" />
-            <span>Custom Dashboard Shortcuts (Optional)</span>
+            <span>Custom Dashboard &amp; Companion Shortcuts (Optional)</span>
           </h3>
           <p className="text-sm text-slate-400 mt-0.5">
-            Add direct one-tap buttons to your favourite Home Assistant dashboards in the floating controls bar. Leave empty if you prefer using Home Assistant’s own sidebar.
+            Add direct one-tap buttons in the floating controls bar for Home Assistant dashboard paths (e.g. <code className="font-mono text-slate-300">/energy</code>) or direct add-on web UIs like Music Assistant (<code className="font-mono text-slate-300">http://homeassistant.local:8095</code>).
           </p>
         </div>
 
@@ -263,6 +264,17 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
               <span className="text-slate-400 font-mono text-[11px]">{preset.path}</span>
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() =>
+              handleAddShortcut('Music Assistant', deriveMusicAssistantUrl(homeAssistantConfig.url))
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-xs font-semibold text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Music Assistant</span>
+            <span className="text-emerald-300/80 font-mono text-[11px]">:8095</span>
+          </button>
         </div>
 
         {/* Add Custom Shortcut Row */}
@@ -274,7 +286,7 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
               setNewLabel(e.target.value);
               if (shortcutError) setShortcutError(null);
             }}
-            placeholder="Button label (e.g. Lights)"
+            placeholder="Button label (e.g. Music Assistant)"
             maxLength={32}
             className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
           />
@@ -285,7 +297,7 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
               setNewPath(e.target.value);
               if (shortcutError) setShortcutError(null);
             }}
-            placeholder="Dashboard path (e.g. /dashboard-lights)"
+            placeholder="Path (/energy) or URL (http://homeassistant.local:8095)"
             maxLength={200}
             className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
           />
@@ -349,17 +361,22 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
         )}
       </div>
 
-      {/* Built-in Home Assistant iframe Configuration Guide */}
+      {/* Built-in Home Assistant Setup & Music Assistant Guide */}
       <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
         <div className="flex items-start gap-3">
           <Info className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-          <div>
+          <div className="space-y-1.5">
             <h3 className="text-base font-semibold text-white">
-              Home Assistant Setup Tip (Allow Embedding)
+              Setup Tips (Embedding &amp; Music Assistant)
             </h3>
-            <p className="text-sm text-slate-400 mt-1">
-              By default, Home Assistant blocks being embedded inside other web apps. Add these two lines to your Home Assistant{' '}
-              <code className="text-amber-300 font-mono">configuration.yaml</code> file and restart Home Assistant:
+            <p className="text-sm text-slate-400">
+              <strong className="text-slate-200">Allowing iframes:</strong> In current versions of Home Assistant, toggle iframe embedding under{' '}
+              <span className="text-sky-300 font-medium">Settings → System → Network</span> (older installations used the{' '}
+              <code className="text-amber-300 font-mono">configuration.yaml</code> snippet below).
+            </p>
+            <p className="text-sm text-slate-400">
+              <strong className="text-slate-200">Fixing Music Assistant 401 Unauthorized:</strong> Home Assistant Ingress add-ons use cross-site session cookies that Chromium blocks inside an iframe. Click{' '}
+              <span className="text-emerald-300 font-medium">+ Music Assistant :8095</span> above to open Music Assistant directly on port 8095 (and make sure the web server port is exposed in Music Assistant’s add-on Network settings).
             </p>
           </div>
         </div>

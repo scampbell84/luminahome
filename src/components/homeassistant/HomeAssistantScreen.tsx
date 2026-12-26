@@ -284,18 +284,18 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
         )}
       </div>
 
-      {/* Built-in Home Assistant iframe Configuration Setup Tip Popover */}
+      {/* Built-in Home Assistant Setup & Troubleshooting Tip Popover */}
       {showSetupTip && (
         <div
           role="dialog"
           aria-label="Home Assistant Embed Setup Tip"
-          className="absolute top-20 right-3 z-40 w-[min(420px,calc(100vw-24px))] rounded-2xl bg-slate-950/95 backdrop-blur-xl border border-slate-700/80 p-5 shadow-2xl text-left"
+          className="absolute top-20 right-3 z-40 w-[min(430px,calc(100vw-24px))] rounded-2xl bg-slate-950/95 backdrop-blur-xl border border-slate-700/80 p-5 shadow-2xl text-left"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-white">Home Assistant Embedding Tip</h3>
+              <h3 className="text-sm font-bold text-white">Home Assistant Tips</h3>
               <p className="text-xs text-slate-400 mt-1">
-                Target URL: <span className="font-mono text-sky-300 break-all">{iframeSrc || haConfig.url}</span>
+                Active URL: <span className="font-mono text-sky-300 break-all">{iframeSrc || haConfig.url}</span>
               </p>
             </div>
             <button
@@ -308,10 +308,18 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
             </button>
           </div>
 
-          <p className="text-xs text-slate-300 leading-relaxed mt-3">
-            If your Home Assistant dashboard shows a blank box or refused-to-connect screen, allow framing in your Home Assistant{' '}
-            <code className="text-amber-300 font-mono">configuration.yaml</code> and restart Home Assistant:
-          </p>
+          <div className="mt-3 space-y-2.5 text-xs text-slate-300 leading-relaxed">
+            <p>
+              <span className="font-semibold text-white">Allow embedding:</span> In Home Assistant, enable iframe embedding under{' '}
+              <span className="text-sky-300 font-medium">Settings → System → Network</span> (older versions used{' '}
+              <code className="text-amber-300 font-mono">use_x_frame_options: false</code>).
+            </p>
+            <p>
+              <span className="font-semibold text-white">Music Assistant 401 error?</span> Home Assistant Ingress add-ons use cross-site cookies that browsers block inside frames. Add a{' '}
+              <span className="text-emerald-300 font-medium">Music Assistant</span> shortcut in Settings pointing directly to{' '}
+              <code className="text-emerald-300 font-mono">:8095</code> (enable the Music Assistant web server port in its add-on settings).
+            </p>
+          </div>
 
           <div className="mt-3 rounded-xl bg-slate-900 border border-slate-800 p-3 flex items-start justify-between gap-3">
             <pre className="text-xs font-mono text-emerald-300 leading-relaxed overflow-x-auto">

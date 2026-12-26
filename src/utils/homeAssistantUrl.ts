@@ -10,7 +10,7 @@ export interface HomeAssistantUrlValidation {
 }
 
 /**
- * Strictly validates a Home Assistant base URL.
+ * Strictly validates a Home Assistant or local companion URL.
  * Only permits http: and https: protocols with a non-empty hostname so unsafe
  * schemes (javascript:, data:, file:, vbscript:) can never reach the iframe.
  */
@@ -62,23 +62,51 @@ export function validateHomeAssistantBaseUrl(rawInput: string): HomeAssistantUrl
 }
 
 /**
- * Normalizes a custom dashboard shortcut path so it always stays strictly on
- * the configured Home Assistant origin (blocking protocol-relative // or foreign URLs).
+ * Normalizes a custom dashboard shortcut target.
+ * Accepts either:
+ *  - A relative Home Assistant dashboard path (e.g. "/lovelace/0", "/energy")
+ *  - A full http:// or https:// URL for companion services like Music Assistant
+ *    (e.g. "http://homeassistant.local:8095")
+ * Rejects unsafe schemes (javascript:, data:, vbscript:) and protocol-relative "//".
  */
 export function normalizeShortcutPath(rawPath: string): string {
   const trimmed = (rawPath || '').trim();
   if (!trimmed) return '/';
 
-  // Reject protocol-relative or full external URLs by extracting only a safe path
-  if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed) || trimmed.startsWith('//')) {
+  // Explicitly block protocol-relative URLs
+  if (trimmed.startsWith('//')) {
     return '/';
+  }
+
+  // If a scheme is present, allow strictly validated http: or https: URLs
+  if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)) {
+    const check = validateHomeAssistantBaseUrl(trimmed);
+    return check.valid ? check.normalizedUrl : '/';
   }
 
   return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
 }
 
 /**
- * Resolves the final safe iframe URL from baseUrl + optional relative shortcut path.
+ * Derives the default direct Music Assistant web UI URL (port 8095)
+ * from the configured Home Assistant URL so Ingress 401 cookie blocks are bypassed.
+ */
+export function deriveMusicAssistantUrl(baseUrl: string): string {
+  const check = validateHomeAssistantBaseUrl(baseUrl);
+  if (!check.valid) {
+    return 'http://homeassistant.local:8095';
+  }
+  try {
+    const parsed = new URL(check.normalizedUrl);
+    return `${parsed.protocol}//${parsed.hostname}:8095`;
+  } catch {
+    return 'http://homeassistant.local:8095';
+  }
+}
+
+/**
+ * Resolves the final safe iframe URL from baseUrl + optional shortcut target
+ * (either a relative path on baseUrl or a validated full http/https companion URL).
  */
 export function resolveHomeAssistantIframeUrl(
   baseUrl: string,
@@ -93,11 +121,16 @@ export function resolveHomeAssistantIframeUrl(
     return baseCheck;
   }
 
-  const safePath = normalizeShortcutPath(shortcutPath);
+  const safeTarget = normalizeShortcutPath(shortcutPath);
+
+  // Full validated http:// or https:// companion service URL (e.g. Music Assistant :8095)
+  if (/^https?:\/\//i.test(safeTarget)) {
+    return validateHomeAssistantBaseUrl(safeTarget);
+  }
+
   try {
     const baseParsed = new URL(baseCheck.normalizedUrl);
-    const resolved = new URL(safePath, baseParsed.origin);
-    // Guarantee the resolved URL stayed on the exact same Home Assistant origin
+    const resolved = new URL(safeTarget, baseParsed.origin);
     if (resolved.origin !== baseParsed.origin) {
       return baseCheck;
     }
