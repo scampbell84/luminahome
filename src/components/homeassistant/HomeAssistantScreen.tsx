@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { AppConfig, HomeAssistantConfig } from '../../types/config';
 import {
   DEFAULT_HOME_ASSISTANT_URL,
   HA_IFRAME_CONFIG_SNIPPET,
   resolveHomeAssistantIframeUrl,
 } from '../../utils/homeAssistantUrl';
+import { generateQrDataUrl } from '../../utils/qrCode';
 import {
   Home,
   RefreshCw,
@@ -18,11 +19,30 @@ import {
   X,
   Loader2,
   Sliders,
+  Keyboard,
+  Smartphone,
+  Download,
+  Monitor,
+  CheckCircle2,
 } from 'lucide-react';
 
 interface HomeAssistantScreenProps {
   config: AppConfig;
   onOpenSettings?: () => void;
+}
+
+interface PiKeyboardStatusResponse {
+  platform: string;
+  isLinux: boolean;
+  displayServer: 'wayland' | 'x11' | 'unknown';
+  hasOsk: boolean;
+  oskTool: string | null;
+  oskRunning: boolean;
+  hasTyper: boolean;
+  typerTool: string | null;
+  installCommand: string;
+  canAutoInstall: boolean;
+  remoteUrl?: string;
 }
 
 export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
@@ -43,8 +63,18 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isBarCollapsed, setIsBarCollapsed] = useState<boolean>(false);
   const [showSetupTip, setShowSetupTip] = useState<boolean>(false);
+  const [showKeyboardMenu, setShowKeyboardMenu] = useState<boolean>(false);
   const [copiedSnippet, setCopiedSnippet] = useState<boolean>(false);
+  const [copiedRemoteUrl, setCopiedRemoteUrl] = useState<boolean>(false);
+  const [copiedInstallCmd, setCopiedInstallCmd] = useState<boolean>(false);
   const [dismissedMixedBanner, setDismissedMixedBanner] = useState<boolean>(false);
+
+  // Pi Keyboard / Local Wi-Fi Typing Popover State
+  const [piStatus, setPiStatus] = useState<PiKeyboardStatusResponse | null>(null);
+  const [loadingPiStatus, setLoadingPiStatus] = useState<boolean>(false);
+  const [remoteQrUrl, setRemoteQrUrl] = useState<string>('');
+  const [piActionBusy, setPiActionBusy] = useState<string | null>(null);
+  const [piNotice, setPiNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const shortcuts = haConfig.shortcuts || [];
 
@@ -86,15 +116,55 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
     return () => window.clearTimeout(fallbackTimer);
   }, [iframeSrc, reloadNonce]);
 
-  // Escape closes the setup tip popover
+  const fetchPiKeyboardStatus = useCallback(async () => {
+    setLoadingPiStatus(true);
+    try {
+      const res = await fetch('/api/system/keyboard/status');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok) {
+          setPiStatus(data);
+          const urlToEncode =
+            data.remoteUrl ||
+            (typeof window !== 'undefined' ? `${window.location.origin}/remote` : '');
+          if (urlToEncode) {
+            const qr = await generateQrDataUrl(urlToEncode, {
+              width: 180,
+              margin: 2,
+              darkColor: '#0f172a',
+              lightColor: '#ffffff',
+            });
+            setRemoteQrUrl(qr);
+          }
+        }
+      }
+    } catch {
+      // Non-fatal fallback
+    } finally {
+      setLoadingPiStatus(false);
+    }
+  }, []);
+
+  // Load status & QR whenever Keyboard popover is opened
   useEffect(() => {
-    if (!showSetupTip) return;
+    if (showKeyboardMenu) {
+      setPiNotice(null);
+      fetchPiKeyboardStatus();
+    }
+  }, [showKeyboardMenu, fetchPiKeyboardStatus]);
+
+  // Escape closes popovers
+  useEffect(() => {
+    if (!showSetupTip && !showKeyboardMenu) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowSetupTip(false);
+      if (e.key === 'Escape') {
+        setShowSetupTip(false);
+        setShowKeyboardMenu(false);
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showSetupTip]);
+  }, [showSetupTip, showKeyboardMenu]);
 
   const handleGoHome = () => {
     setActiveShortcutId(null);
@@ -123,6 +193,93 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
     } catch {
       setCopiedSnippet(false);
     }
+  };
+
+  const effectiveRemoteUrl =
+    piStatus?.remoteUrl ||
+    (typeof window !== 'undefined' ? `${window.location.origin}/remote` : 'http://localhost:3000/remote');
+
+  const handleCopyText = async (
+    value: string,
+    setter: React.Dispatch<React.SetStateAction<boolean>>
+  ) => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(value);
+      }
+      setter(true);
+      window.setTimeout(() => setter(false), 2000);
+    } catch {
+      setter(false);
+    }
+  };
+
+  const handleTogglePiOsKeyboard = async () => {
+    setPiActionBusy('toggle');
+    setPiNotice(null);
+    try {
+      const res = await fetch('/api/system/keyboard/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle' }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setPiNotice({
+          type: 'err',
+          text: data.error || 'Could not toggle Pi OS keyboard.',
+        });
+      } else {
+        setPiNotice({
+          type: 'ok',
+          text: data.visible
+            ? `OS keyboard opened (${data.tool || 'system'}).`
+            : 'OS keyboard hidden.',
+        });
+        fetchPiKeyboardStatus();
+      }
+    } catch {
+      setPiNotice({ type: 'err', text: 'Could not reach Pi keyboard service.' });
+    } finally {
+      setPiActionBusy(null);
+    }
+  };
+
+  const handleOpenOnScreenSystemKeyboard = () => {
+    setShowKeyboardMenu(false);
+    window.dispatchEvent(new CustomEvent('lumina:open-system-keyboard'));
+  };
+
+  const handleInstallPiTools = async () => {
+    setPiActionBusy('install');
+    setPiNotice(null);
+    try {
+      const res = await fetch('/api/system/keyboard/install', {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setPiNotice({
+          type: 'err',
+          text: data.error || 'Auto-install needs SSH — copy the command below.',
+        });
+      } else {
+        setPiNotice({
+          type: 'ok',
+          text: data.message || 'Pi keyboard tools installed!',
+        });
+        fetchPiKeyboardStatus();
+      }
+    } catch {
+      setPiNotice({ type: 'err', text: 'Install failed — run the SSH command below.' });
+    } finally {
+      setPiActionBusy(null);
+    }
+  };
+
+  // Prevent tapping keyboard controls from blurring the focused field inside Home Assistant / Music Assistant
+  const preserveIframeFocus = (e: React.SyntheticEvent) => {
+    e.preventDefault();
   };
 
   return (
@@ -185,7 +342,7 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
             <Sliders className="w-4 h-4" />
           </button>
         ) : (
-          <div className="flex items-center gap-1 p-1.5 rounded-2xl bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-2xl max-w-[92vw]">
+          <div className="flex items-center gap-1 p-1.5 rounded-2xl bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-2xl max-w-[94vw]">
             {/* Back to Home Assistant Root */}
             <button
               type="button"
@@ -204,7 +361,7 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
 
             {/* Optional Custom Dashboard Shortcuts */}
             {shortcuts.length > 0 && (
-              <div className="flex items-center gap-1 pl-1 ml-0.5 border-l border-white/15 overflow-x-auto scrollbar-none max-w-[46vw]">
+              <div className="flex items-center gap-1 pl-1 ml-0.5 border-l border-white/15 overflow-x-auto scrollbar-none max-w-[40vw]">
                 {shortcuts.map((shortcut) => {
                   const isActive = activeShortcutId === shortcut.id;
                   return (
@@ -228,6 +385,27 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
 
             <div className="h-5 w-px bg-white/15 mx-0.5 shrink-0" aria-hidden="true" />
 
+            {/* Pi Keyboard & Local Wi-Fi Typing Popover Trigger */}
+            <button
+              type="button"
+              onMouseDown={preserveIframeFocus}
+              onPointerDown={preserveIframeFocus}
+              onClick={() => {
+                setShowSetupTip(false);
+                setShowKeyboardMenu((prev) => !prev);
+              }}
+              title="Pi Keyboard & Type from Phone/PC"
+              aria-label="Pi Keyboard and Local Wi-Fi Typing"
+              className={`min-w-[40px] min-h-[40px] px-2.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 ${
+                showKeyboardMenu
+                  ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/45'
+                  : 'text-slate-200 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              <Keyboard className="w-4 h-4 shrink-0" />
+              <span className="hidden md:inline">Type</span>
+            </button>
+
             {/* Reload Frame */}
             <button
               type="button"
@@ -242,7 +420,10 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
             {/* Built-in Setup Tip Toggle */}
             <button
               type="button"
-              onClick={() => setShowSetupTip((prev) => !prev)}
+              onClick={() => {
+                setShowKeyboardMenu(false);
+                setShowSetupTip((prev) => !prev);
+              }}
               title="Home Assistant Embed Setup Tip"
               aria-label="Home Assistant Embed Setup Tip"
               className={`min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 ${
@@ -272,6 +453,7 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
               type="button"
               onClick={() => {
                 setShowSetupTip(false);
+                setShowKeyboardMenu(false);
                 setIsBarCollapsed(true);
               }}
               title="Minimize Controls Bar"
@@ -283,6 +465,202 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
           </div>
         )}
       </div>
+
+      {/* Pi System Keyboard & Local Wi-Fi Typing Popover */}
+      {showKeyboardMenu && (
+        <div
+          role="dialog"
+          aria-label="Pi Keyboard and Local Wi-Fi Typing"
+          onMouseDown={preserveIframeFocus}
+          className="absolute top-20 right-3 z-40 w-[min(430px,calc(100vw-24px))] max-h-[calc(100vh-140px)] overflow-y-auto rounded-2xl bg-slate-950/95 backdrop-blur-xl border border-slate-700/85 p-5 shadow-2xl text-left"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <Keyboard className="w-4 h-4 text-emerald-400 shrink-0" />
+                <h3 className="text-sm font-bold text-white">Type into Login Fields</h3>
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                Tap a field first, then use the Pi keyboard or your phone/PC on local Wi-Fi.
+              </p>
+            </div>
+            <button
+              type="button"
+              onMouseDown={preserveIframeFocus}
+              onClick={() => setShowKeyboardMenu(false)}
+              aria-label="Close keyboard menu"
+              className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Primary On-Pi Typing Actions */}
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onMouseDown={preserveIframeFocus}
+              onPointerDown={preserveIframeFocus}
+              onClick={handleTogglePiOsKeyboard}
+              disabled={piActionBusy !== null}
+              className="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              {piActionBusy === 'toggle' ? (
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              ) : (
+                <Monitor className="w-4 h-4 shrink-0" />
+              )}
+              <span>
+                {piStatus?.oskRunning ? 'Hide Pi OS Keyboard' : 'Show Pi OS Keyboard'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onMouseDown={preserveIframeFocus}
+              onPointerDown={preserveIframeFocus}
+              onClick={handleOpenOnScreenSystemKeyboard}
+              className="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-100 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Keyboard className="w-4 h-4 text-sky-300 shrink-0" />
+              <span>On-Screen System Keys</span>
+            </button>
+          </div>
+
+          {/* Action Feedback Banner */}
+          {piNotice && (
+            <div
+              className={`mt-3 px-3 py-2 rounded-xl text-xs flex items-center gap-2 border ${
+                piNotice.type === 'ok'
+                  ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                  : 'bg-amber-500/15 border-amber-400/35 text-amber-200'
+              }`}
+            >
+              {piNotice.type === 'ok' ? (
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+              ) : (
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+              )}
+              <span>{piNotice.text}</span>
+            </div>
+          )}
+
+          {/* Local Wi-Fi Phone / Laptop Companion Section */}
+          <div className="mt-4 rounded-xl bg-slate-900/90 border border-slate-800 p-3.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-white">
+              <Smartphone className="w-4 h-4 text-sky-400 shrink-0" />
+              <span>Type from Phone or Computer (Local Wi-Fi Only)</span>
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+              Scan this code or open the address below on any device on the same home Wi-Fi to type or paste credentials directly into the Pi.
+            </p>
+
+            <div className="mt-3 flex items-center gap-3.5">
+              {remoteQrUrl ? (
+                <div className="p-1.5 bg-white rounded-xl shrink-0 shadow-md">
+                  <img
+                    src={remoteQrUrl}
+                    alt="QR code for local Pi Remote Keyboard"
+                    className="w-24 h-24 block rounded-md"
+                  />
+                </div>
+              ) : (
+                <div className="w-24 h-24 rounded-xl bg-slate-800/80 border border-slate-700 flex items-center justify-center shrink-0">
+                  <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-800 font-mono text-xs text-sky-300 break-all select-all">
+                  {effectiveRemoteUrl}
+                </div>
+                <button
+                  type="button"
+                  onMouseDown={preserveIframeFocus}
+                  onClick={() => handleCopyText(effectiveRemoteUrl, setCopiedRemoteUrl)}
+                  className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
+                >
+                  {copiedRemoteUrl ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Copied URL</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-sky-300" />
+                      <span>Copy Address</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Detected Pi Display Server & Optional 1-Tap Tool Setup */}
+          <div className="mt-3.5 rounded-xl bg-slate-900/60 border border-slate-800/90 p-3">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-slate-400 font-medium">
+                Pi Session:{' '}
+                <span className="font-mono text-slate-200 uppercase">
+                  {loadingPiStatus ? 'Detecting...' : piStatus?.displayServer || 'Unknown'}
+                </span>
+              </span>
+              <span className="font-mono text-slate-400">
+                {piStatus?.typerTool
+                  ? `Keystroke: ${piStatus.typerTool}`
+                  : 'Keystroke tool missing'}
+              </span>
+            </div>
+
+            {piStatus && (!piStatus.hasTyper || !piStatus.hasOsk) && (
+              <div className="mt-2.5 pt-2.5 border-t border-slate-800 space-y-2">
+                <p className="text-[11px] text-amber-200/90 leading-relaxed">
+                  Install the lightweight Raspberry Pi input tools once so OS keyboard &amp; phone typing work in every frame:
+                </p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[11px] text-emerald-300 overflow-x-auto whitespace-nowrap">
+                    {piStatus.installCommand}
+                  </code>
+                  <button
+                    type="button"
+                    onMouseDown={preserveIframeFocus}
+                    onClick={() => handleCopyText(piStatus.installCommand, setCopiedInstallCmd)}
+                    title="Copy install command"
+                    className="min-w-[34px] min-h-[34px] rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-200 cursor-pointer shrink-0"
+                  >
+                    {copiedInstallCmd ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+
+                {piStatus.canAutoInstall && (
+                  <button
+                    type="button"
+                    onMouseDown={preserveIframeFocus}
+                    onClick={handleInstallPiTools}
+                    disabled={piActionBusy !== null}
+                    className="w-full min-h-[38px] px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {piActionBusy === 'install' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {piActionBusy === 'install'
+                        ? 'Installing Pi Tools...'
+                        : '1-Tap Install Pi Input Tools'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Built-in Home Assistant Setup & Troubleshooting Tip Popover */}
       {showSetupTip && (
@@ -368,7 +746,7 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
                 }}
                 className="min-h-[40px] px-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
               >
-                Edit URL & Shortcuts
+                Edit URL &amp; Shortcuts
               </button>
             )}
           </div>
@@ -376,7 +754,7 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
       )}
 
       {/* Subtle Dismissible Notice Only When Viewed Over HTTPS Targeting HTTP Local HA */}
-      {resolved.valid && isMixedContentWarning && !dismissedMixedBanner && !showSetupTip && (
+      {resolved.valid && isMixedContentWarning && !dismissedMixedBanner && !showSetupTip && !showKeyboardMenu && (
         <div className="absolute bottom-4 left-4 right-4 sm:right-auto sm:max-w-md z-30 rounded-2xl bg-slate-950/92 backdrop-blur-md border border-amber-400/35 px-4 py-3 shadow-2xl flex items-start justify-between gap-3">
           <div className="text-xs text-slate-200 leading-relaxed">
             <span className="font-semibold text-amber-300">Local HTTP address on an HTTPS preview.</span>{' '}
@@ -402,3 +780,4 @@ export const HomeAssistantScreen: React.FC<HomeAssistantScreenProps> = ({
     </div>
   );
 };
+

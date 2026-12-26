@@ -148,9 +148,84 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
   const [mode, setMode] = useState<'alpha' | 'symbols' | 'more_symbols'>('alpha');
   const [soundOn, setSoundOn] = useState<boolean>(soundEnabled);
   const [lastShiftClickTime, setLastShiftClickTime] = useState<number>(0);
+  const [osStatusMessage, setOsStatusMessage] = useState<string | null>(null);
 
   const keyboardRef = useRef<HTMLDivElement | null>(null);
   const backspaceTimerRef = useRef<any>(null);
+
+  // Determine whether we are typing into a local DOM input or an external/iframe target via OS input
+  const isLocalInputActive = Boolean(activeElement && document.contains(activeElement));
+
+  const sendOsText = useCallback(async (text: string) => {
+    try {
+      const res = await fetch('/api/system/keyboard/type', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setOsStatusMessage(
+          data.message || 'Install Pi input tools from the Keyboard menu to type into embedded apps.'
+        );
+      } else {
+        setOsStatusMessage(null);
+      }
+    } catch {
+      setOsStatusMessage('Could not reach Raspberry Pi input helper.');
+    }
+  }, []);
+
+  const sendOsKey = useCallback(async (key: string) => {
+    try {
+      const res = await fetch('/api/system/keyboard/key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setOsStatusMessage(
+          data.message || 'Install Pi input tools from the Keyboard menu to type into embedded apps.'
+        );
+      } else {
+        setOsStatusMessage(null);
+      }
+    } catch {
+      setOsStatusMessage('Could not reach Raspberry Pi input helper.');
+    }
+  }, []);
+
+  const handleToggleNativeOsKeyboard = useCallback(async () => {
+    try {
+      const res = await fetch('/api/system/keyboard/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setIsOpen(false);
+      } else {
+        setOsStatusMessage(data.message || 'No OS keyboard package installed on this Pi yet.');
+      }
+    } catch {
+      setOsStatusMessage('Could not toggle system keyboard.');
+    }
+  }, []);
+
+  // Allow other screens (like Home Assistant floating bar) to summon this keyboard in OS mode
+  useEffect(() => {
+    const handleOpenSystemKeyboard = () => {
+      setActiveElement(null);
+      setFieldLabel('System Input (Embedded App)');
+      setCurrentValue('');
+      setOsStatusMessage(null);
+      setIsOpen(true);
+    };
+    window.addEventListener('lumina:open-system-keyboard', handleOpenSystemKeyboard);
+    return () => window.removeEventListener('lumina:open-system-keyboard', handleOpenSystemKeyboard);
+  }, []);
 
   // Keep track of sound state
   useEffect(() => {
@@ -265,11 +340,17 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
     [soundOn]
   );
 
-  // Insert text at cursor position
+  // Insert text at cursor position (or via Raspberry Pi OS keystroke bridge for cross-origin iframes)
   const insertText = useCallback(
     (str: string) => {
       playClick(1300);
-      if (!activeElement) return;
+      if (!activeElement || !document.contains(activeElement)) {
+        void sendOsText(str);
+        if (isShift && !isCapsLock) {
+          setIsShift(false);
+        }
+        return;
+      }
 
       const el = activeElement;
       const start = el.selectionStart ?? el.value.length;
@@ -290,13 +371,16 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
         setIsShift(false);
       }
     },
-    [activeElement, isShift, isCapsLock, playClick]
+    [activeElement, isShift, isCapsLock, playClick, sendOsText]
   );
 
   // Backspace handler
   const handleBackspace = useCallback(() => {
     playClick(850);
-    if (!activeElement) return;
+    if (!activeElement || !document.contains(activeElement)) {
+      void sendOsKey('BackSpace');
+      return;
+    }
 
     const el = activeElement;
     const start = el.selectionStart ?? el.value.length;
@@ -320,7 +404,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
         el.setSelectionRange(start, start);
       } catch {}
     }
-  }, [activeElement, playClick]);
+  }, [activeElement, playClick, sendOsKey]);
 
   // Continuous backspace on long press
   const startBackspaceRepeat = () => {
@@ -343,7 +427,10 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
   // Clear entire field
   const handleClear = () => {
     playClick(700);
-    if (!activeElement) return;
+    if (!activeElement || !document.contains(activeElement)) {
+      void sendOsKey('clear_field');
+      return;
+    }
     setNativeInputValue(activeElement, '');
     setCurrentValue('');
     try {
@@ -370,9 +457,13 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
     setLastShiftClickTime(now);
   };
 
-  // Form field navigation (Previous / Next)
+  // Form field navigation (Previous / Next, or Shift+Tab / Tab in System OS mode)
   const navigateField = (direction: 'prev' | 'next') => {
     playClick(1100);
+    if (!activeElement || !document.contains(activeElement)) {
+      void sendOsKey(direction === 'next' ? 'Tab' : 'Shift_Tab');
+      return;
+    }
     const inputs = Array.from(
       document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
         'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="range"]):not([type="color"]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])'
@@ -407,7 +498,10 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
   // Enter / Submit handler
   const handleEnter = () => {
     playClick(1000);
-    if (!activeElement) return;
+    if (!activeElement || !document.contains(activeElement)) {
+      void sendOsKey('Return');
+      return;
+    }
 
     if (activeElement instanceof HTMLTextAreaElement) {
       insertText('\n');
@@ -461,20 +555,33 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
 
   return (
     <>
-      {/* Floating Action Button: allows opening the keyboard manually anytime on touchscreens */}
+      {/* Floating Action Button: preserves iframe focus on tap so System OS Input works immediately */}
       {!isOpen && (
         <button
+          onMouseDown={(e) => e.preventDefault()}
+          onPointerDown={(e) => e.preventDefault()}
           onClick={() => {
             playClick(1200);
-            // If there's an active or last input, focus it; else just open keyboard
-            if (activeElement) {
+            const focusedIsIframe = document.activeElement?.tagName === 'IFRAME';
+            if (focusedIsIframe) {
+              setActiveElement(null);
+              setFieldLabel('System Input (Embedded App)');
+              setCurrentValue('');
+              setOsStatusMessage(null);
+            } else if (activeElement && document.contains(activeElement)) {
               activeElement.focus();
             } else {
-              const firstInput = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-                'input:not([type="hidden"]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])'
-              );
-              if (firstInput) {
-                firstInput.focus();
+              const visibleInput = Array.from(
+                document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+                  'input:not([type="hidden"]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])'
+                )
+              ).find((el) => el.offsetParent !== null && window.getComputedStyle(el).display !== 'none');
+              if (visibleInput) {
+                visibleInput.focus();
+              } else {
+                setActiveElement(null);
+                setFieldLabel('System Input (Embedded App)');
+                setCurrentValue('');
               }
             }
             setIsOpen(true);
@@ -493,7 +600,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
         <div
           ref={keyboardRef}
           onMouseDown={(e) => {
-            // Prevent taking focus away from input
+            // Prevent taking focus away from input or cross-origin iframe
             e.preventDefault();
           }}
           className="fixed bottom-0 left-0 right-0 z-[100] bg-slate-950/95 backdrop-blur-2xl border-t border-white/25 shadow-[0_-15px_40px_rgba(0,0,0,0.8)] flex flex-col select-none animate-in slide-in-from-bottom-6 duration-200"
@@ -502,34 +609,64 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
           <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2 border-b border-white/10 text-xs">
             {/* Left: Active field indicator */}
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <span className="shrink-0 px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 font-bold border border-sky-400/30 flex items-center gap-1.5 truncate max-w-[200px] sm:max-w-[260px]">
+              <span
+                className={`shrink-0 px-2.5 py-1 rounded-lg font-bold border flex items-center gap-1.5 truncate max-w-[210px] sm:max-w-[270px] ${
+                  isLocalInputActive
+                    ? 'bg-sky-500/20 text-sky-300 border-sky-400/30'
+                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
+                }`}
+              >
                 <KeyboardIcon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{fieldLabel || 'Editing Field'}</span>
+                <span className="truncate">
+                  {isLocalInputActive ? fieldLabel || 'Editing Field' : 'System OS Input'}
+                </span>
               </span>
 
-              {/* Text Preview Display with Clear Button */}
-              <div className="relative flex-1 min-w-0 max-w-md hidden sm:flex items-center bg-black/40 border border-white/10 rounded-lg px-2.5 py-1 text-slate-200 font-mono text-xs">
-                <span className="truncate flex-1">
-                  {activeElement instanceof HTMLInputElement && activeElement.type === 'password'
-                    ? '•'.repeat(currentValue.length)
-                    : currentValue || (
-                        <span className="text-slate-500 italic">Empty...</span>
-                      )}
-                </span>
-                {currentValue && (
-                  <button
-                    onClick={handleClear}
-                    className="ml-1 p-0.5 text-slate-400 hover:text-white rounded hover:bg-white/10 transition-colors cursor-pointer"
-                    title="Clear field"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+              {/* Text Preview Display OR OS Input Status */}
+              {isLocalInputActive ? (
+                <div className="relative flex-1 min-w-0 max-w-md hidden sm:flex items-center bg-black/40 border border-white/10 rounded-lg px-2.5 py-1 text-slate-200 font-mono text-xs">
+                  <span className="truncate flex-1">
+                    {activeElement instanceof HTMLInputElement && activeElement.type === 'password'
+                      ? '•'.repeat(currentValue.length)
+                      : currentValue || (
+                          <span className="text-slate-500 italic">Empty...</span>
+                        )}
+                  </span>
+                  {currentValue && (
+                    <button
+                      onClick={handleClear}
+                      className="ml-1 p-0.5 text-slate-400 hover:text-white rounded hover:bg-white/10 transition-colors cursor-pointer"
+                      title="Clear field"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex-1 min-w-0 hidden sm:flex items-center gap-2 text-xs truncate">
+                  {osStatusMessage ? (
+                    <span className="text-amber-300 truncate">{osStatusMessage}</span>
+                  ) : (
+                    <span className="text-slate-400 truncate">
+                      Sending live keystrokes to focused screen input
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Right: Sound toggle, Prev/Next navigation, Close */}
+            {/* Right: OS Overlay button, Sound toggle, Prev/Next navigation, Close */}
             <div className="flex items-center gap-1.5 shrink-0">
+              {!isLocalInputActive && (
+                <button
+                  onClick={handleToggleNativeOsKeyboard}
+                  className="px-2.5 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 rounded-lg border border-emerald-400/35 font-semibold transition-all cursor-pointer whitespace-nowrap"
+                  title="Toggle Raspberry Pi Native OS Keyboard Overlay"
+                >
+                  OS Overlay
+                </button>
+              )}
+
               {/* Sound Toggle */}
               <button
                 onClick={() => setSoundOn(!soundOn)}
@@ -543,23 +680,23 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                 {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
               </button>
 
-              {/* Prev Field */}
+              {/* Prev Field (or Shift+Tab in OS mode) */}
               <button
                 onClick={() => navigateField('prev')}
                 className="px-2.5 py-1 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white rounded-lg border border-white/15 font-semibold transition-all flex items-center gap-1 cursor-pointer"
-                title="Go to previous field"
+                title={isLocalInputActive ? 'Go to previous field' : 'Send Shift+Tab'}
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Prev</span>
+                <span className="hidden sm:inline">{isLocalInputActive ? 'Prev' : 'Shift+Tab'}</span>
               </button>
 
-              {/* Next Field */}
+              {/* Next Field (or Tab in OS mode) */}
               <button
                 onClick={() => navigateField('next')}
                 className="px-2.5 py-1 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white rounded-lg border border-white/15 font-semibold transition-all flex items-center gap-1 cursor-pointer"
-                title="Go to next field"
+                title={isLocalInputActive ? 'Go to next field' : 'Send Tab'}
               >
-                <span className="hidden sm:inline">Next</span>
+                <span className="hidden sm:inline">{isLocalInputActive ? 'Next' : 'Tab'}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
 

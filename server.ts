@@ -12,6 +12,16 @@ import { DEFAULT_CONFIG, DEFAULT_ICLOUD_SAMPLE_PHOTOS, DEFAULT_REWARD_CONFIG } f
 import { APP_VERSION } from './src/constants/version.js';
 import { AppConfig, CalendarFeed, CalendarEvent, WeatherData, WeatherAlert, NewsItem, SystemInfo, ICloudPhoto, HourlyPoint, DetailedDailyForecast, RewardConfig, ChildProfile, RewardTask, RewardShopItem } from './src/types/config.js';
 import { GoogleGenAI } from '@google/genai';
+import {
+  ALLOWED_SPECIAL_KEYS,
+  AllowedSpecialKey,
+  getPiKeyboardStatus,
+  installPiInputTools,
+  isLocalLanRequest,
+  pressKeyOnPi,
+  togglePiOsKeyboard,
+  typeTextOnPi,
+} from './server/piKeyboard.js';
 
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
@@ -1102,6 +1112,79 @@ app.post('/api/system/reboot', (_req: Request, res: Response) => {
       exec('sudo reboot', () => {});
     } catch {}
   }, 1000);
+});
+
+// ==============================================================================
+// Raspberry Pi OS-Level Keyboard Overlay & Local-LAN Typing Bridge
+// ==============================================================================
+
+app.get('/api/system/keyboard/status', async (req: Request, res: Response) => {
+  if (!isLocalLanRequest(req)) {
+    return res.status(403).json({ ok: false, message: 'Local network access only.' });
+  }
+  const status = await getPiKeyboardStatus();
+  const ips = getLocalNetworkIps();
+  const primaryIp = ips.length > 0 ? ips[0].address : 'localhost';
+  return res.json({
+    ok: true,
+    ...status,
+    remoteUrl: `http://${primaryIp}:${PORT}/remote`,
+    localDisplayUrl: `http://${primaryIp}:${PORT}`,
+  });
+});
+
+app.post('/api/system/keyboard/toggle', async (req: Request, res: Response) => {
+  if (!isLocalLanRequest(req)) {
+    return res.status(403).json({ ok: false, message: 'Local network access only.' });
+  }
+  const rawAction = req.body?.action;
+  const action: 'toggle' | 'show' | 'hide' =
+    rawAction === 'show' || rawAction === 'hide' ? rawAction : 'toggle';
+  const result = await togglePiOsKeyboard(action);
+  return res.status(result.ok ? 200 : 400).json(result);
+});
+
+app.post('/api/system/keyboard/type', async (req: Request, res: Response) => {
+  if (!isLocalLanRequest(req)) {
+    return res.status(403).json({ ok: false, message: 'Local network access only.' });
+  }
+  const text = typeof req.body?.text === 'string' ? req.body.text : '';
+  const followKeyRaw = typeof req.body?.followKey === 'string' ? req.body.followKey : null;
+
+  const typeRes = await typeTextOnPi(text);
+  if (!typeRes.ok) {
+    return res.status(400).json(typeRes);
+  }
+
+  if (followKeyRaw && ALLOWED_SPECIAL_KEYS.has(followKeyRaw as AllowedSpecialKey)) {
+    await new Promise((r) => setTimeout(r, 80));
+    const keyRes = await pressKeyOnPi(followKeyRaw as AllowedSpecialKey);
+    if (!keyRes.ok) {
+      return res.status(400).json(keyRes);
+    }
+  }
+
+  return res.json({ ok: true, tool: typeRes.tool, message: 'Typed on Raspberry Pi screen' });
+});
+
+app.post('/api/system/keyboard/key', async (req: Request, res: Response) => {
+  if (!isLocalLanRequest(req)) {
+    return res.status(403).json({ ok: false, message: 'Local network access only.' });
+  }
+  const key = req.body?.key;
+  if (typeof key !== 'string' || !ALLOWED_SPECIAL_KEYS.has(key as AllowedSpecialKey)) {
+    return res.status(400).json({ ok: false, message: 'Unsupported key command.' });
+  }
+  const result = await pressKeyOnPi(key as AllowedSpecialKey);
+  return res.status(result.ok ? 200 : 400).json(result);
+});
+
+app.post('/api/system/keyboard/install', async (req: Request, res: Response) => {
+  if (!isLocalLanRequest(req)) {
+    return res.status(403).json({ ok: false, message: 'Local network access only.' });
+  }
+  const result = await installPiInputTools();
+  return res.status(result.ok ? 200 : 400).json(result);
 });
 
 // Helper to normalize start and inclusive end for all-day events vs timed events

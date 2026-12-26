@@ -25,6 +25,7 @@ import {
   Info,
   Radio,
   FileText,
+  Keyboard,
 } from 'lucide-react';
 import { SystemInfo } from '../../types/config';
 
@@ -686,6 +687,43 @@ export const SystemSettings: React.FC = () => {
             </p>
 
             <div className="mt-5 space-y-3">
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-800/40 border border-slate-800">
+                <div className="min-w-0">
+                  <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <Keyboard className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>Local Wi-Fi Pi Keyboard</span>
+                  </h4>
+                  <p className="text-[11px] text-sky-300 font-mono truncate mt-0.5">
+                    {`http://${primaryIp}:${window.location.port || '3000'}/remote`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy(
+                        'remote-kbd-url',
+                        `http://${primaryIp}:${window.location.port || '3000'}/remote`
+                      )
+                    }
+                    className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg transition-all"
+                    title="Copy local keyboard URL"
+                  >
+                    {copiedKey === 'remote-kbd-url' ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                  <a
+                    href="/remote"
+                    className="px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 rounded-lg text-xs font-semibold transition-all whitespace-nowrap"
+                  >
+                    Open
+                  </a>
+                </div>
+              </div>
+
               <div className="flex items-center justify-between p-3 rounded-xl bg-slate-800/40 border border-slate-800">
                 <div>
                   <h4 className="text-xs font-bold text-white">Restart Lumina Service</h4>

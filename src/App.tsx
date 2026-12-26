@@ -11,13 +11,23 @@ import { RewardScreen } from './components/rewards/RewardScreen';
 import { AdventScreen } from './components/advent/AdventScreen';
 import { HomeAssistantScreen } from './components/homeassistant/HomeAssistantScreen';
 import { VirtualKeyboard } from './components/keyboard/VirtualKeyboard';
+import { RemoteKeyboardScreen } from './components/keyboard/RemoteKeyboardScreen';
 import { Monitor } from 'lucide-react';
+
+function isRemoteRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  const viewParam = params.get('view')?.toLowerCase();
+  return path === '/remote' || path.startsWith('/remote/') || viewParam === 'remote';
+}
 
 export default function App() {
   const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
+  const [isRemoteKeyboardView, setIsRemoteKeyboardView] = useState<boolean>(() => isRemoteRoute());
   const [currentTab, setCurrentTab] = useState<NavigationTab>('home');
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(() => !isRemoteRoute());
   const [notification, setNotification] = useState<string | null>(null);
   const [isScreensaverActive, setIsScreensaverActive] = useState<boolean>(false);
   const [isPartyActive, setIsPartyActive] = useState<boolean>(false);
@@ -40,43 +50,63 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const viewParam = params.get('view')?.toLowerCase();
 
-    if (path.includes('party') || viewParam === 'party') {
+    if (isRemoteRoute()) {
+      setIsRemoteKeyboardView(true);
+      setIsPartyActive(false);
+    } else if (path.includes('party') || viewParam === 'party') {
+      setIsRemoteKeyboardView(false);
       setIsPartyActive(true);
       setCurrentTab('home');
     } else if (path.includes('admin') || path.includes('settings') || viewParam === 'settings' || viewParam === 'admin') {
+      setIsRemoteKeyboardView(false);
       setCurrentTab('settings');
     } else if (path.includes('calendar') || viewParam === 'calendar') {
+      setIsRemoteKeyboardView(false);
       setCurrentTab('calendar');
     } else if (path.includes('reward') || viewParam === 'rewards' || viewParam === 'reward') {
+      setIsRemoteKeyboardView(false);
       setCurrentTab('rewards');
     } else if (path.includes('advent') || viewParam === 'advent') {
+      setIsRemoteKeyboardView(false);
       setCurrentTab('advent');
     } else if (path.includes('home-assistant') || viewParam === 'home-assistant' || viewParam === 'ha') {
+      setIsRemoteKeyboardView(false);
       setCurrentTab('home-assistant');
     } else {
+      setIsRemoteKeyboardView(false);
       setCurrentTab('home');
     }
 
     const handlePopState = () => {
       const p = window.location.pathname.toLowerCase();
-      if (p.includes('party')) {
+      if (isRemoteRoute()) {
+        setIsRemoteKeyboardView(true);
+        setIsPartyActive(false);
+      } else if (p.includes('party')) {
+        setIsRemoteKeyboardView(false);
         setIsPartyActive(true);
       } else if (p.includes('admin') || p.includes('settings')) {
+        setIsRemoteKeyboardView(false);
         setIsPartyActive(false);
         setCurrentTab('settings');
       } else if (p.includes('calendar')) {
+        setIsRemoteKeyboardView(false);
         setIsPartyActive(false);
         setCurrentTab('calendar');
       } else if (p.includes('reward')) {
+        setIsRemoteKeyboardView(false);
         setIsPartyActive(false);
         setCurrentTab('rewards');
       } else if (p.includes('advent')) {
+        setIsRemoteKeyboardView(false);
         setIsPartyActive(false);
         setCurrentTab('advent');
       } else if (p.includes('home-assistant')) {
+        setIsRemoteKeyboardView(false);
         setIsPartyActive(false);
         setCurrentTab('home-assistant');
       } else {
+        setIsRemoteKeyboardView(false);
         setIsPartyActive(false);
         setCurrentTab('home');
       }
@@ -88,6 +118,7 @@ export default function App() {
 
   // Keyboard navigation shortcuts
   useEffect(() => {
+    if (isRemoteKeyboardView) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) {
         return;
@@ -107,14 +138,14 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [config.advent?.enabled, config.homeAssistant?.enabled]);
+  }, [config.advent?.enabled, config.homeAssistant?.enabled, isRemoteKeyboardView]);
 
   // Idle detection for Screen Saver
   useEffect(() => {
     const timeoutMinutes = config.screensaver?.idleTimeoutMinutes ?? 3;
     const enabled = config.screensaver?.enabled ?? true;
 
-    if (!enabled || timeoutMinutes <= 0) {
+    if (!enabled || timeoutMinutes <= 0 || isRemoteKeyboardView) {
       return;
     }
 
@@ -153,7 +184,7 @@ export default function App() {
         window.removeEventListener(event, resetIdleTimer);
       });
     };
-  }, [config.screensaver?.idleTimeoutMinutes, config.screensaver?.enabled, isScreensaverActive]);
+  }, [config.screensaver?.idleTimeoutMinutes, config.screensaver?.enabled, isScreensaverActive, isRemoteKeyboardView]);
 
   const handleWakeFromScreensaver = () => {
     setIsScreensaverActive(false);
@@ -274,6 +305,7 @@ export default function App() {
   };
 
   const navigateTo = (tab: NavigationTab) => {
+    setIsRemoteKeyboardView(false);
     setCurrentTab(tab);
     let path = '/display';
     if (tab === 'settings') path = '/admin';
@@ -283,6 +315,16 @@ export default function App() {
     if (tab === 'home-assistant') path = '/home-assistant';
     window.history.pushState({}, '', path);
   };
+
+  if (isRemoteKeyboardView) {
+    return (
+      <RemoteKeyboardScreen
+        onBackToDisplay={() => {
+          navigateTo('home');
+        }}
+      />
+    );
+  }
 
   if (loading) {
     return (
