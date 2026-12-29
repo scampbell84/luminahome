@@ -10,8 +10,9 @@ import { NotesWidget } from '../widgets/NotesWidget';
 import { SystemWidget } from '../widgets/SystemWidget';
 import { SmartBriefingWidget } from '../widgets/SmartBriefingWidget';
 import { RewardStarsWidget } from '../widgets/RewardStarsWidget';
+import { NowPlayingBar } from '../widgets/NowPlayingBar';
 import { SmartBriefingModal } from '../modals/SmartBriefingModal';
-import { AlertCircle, Camera, Sparkles, PartyPopper } from 'lucide-react';
+import { AlertCircle, Camera, Sparkles } from 'lucide-react';
 import { createShuffledDeck, expandShuffledDeck } from '../../utils/shuffleDeck';
 import { MediaWallpaper } from './MediaWallpaper';
 
@@ -19,6 +20,7 @@ interface DisplayScreenProps {
   config: AppConfig;
   onOpenAdmin: () => void;
   onOpenRewards?: () => void;
+  onOpenMusicAssistant?: () => void;
   onRefreshConfig: () => void;
   onUpdateConfig?: (updatedConfig: AppConfig) => void;
   onTriggerPartyMode?: () => void;
@@ -28,9 +30,9 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
   config,
   onOpenAdmin,
   onOpenRewards,
+  onOpenMusicAssistant,
   onRefreshConfig,
   onUpdateConfig,
-  onTriggerPartyMode,
 }) => {
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [lastHeartbeat, setLastHeartbeat] = useState<Date | null>(new Date());
@@ -101,6 +103,21 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
     config.briefing?.afternoonTime,
     config.briefing?.eveningTime,
   ]);
+
+  // Allow Local Wi-Fi Phone Remote to open the Daily Briefing overlay
+  useEffect(() => {
+    const handleRemoteBriefing = () => {
+      const hour = new Date().getHours();
+      let label = 'Household Briefing';
+      if (hour >= 5 && hour < 12) label = 'Morning Briefing';
+      else if (hour >= 12 && hour < 17) label = 'Afternoon Briefing';
+      else if (hour >= 17) label = 'Evening Briefing';
+      setBriefingSlotLabel(label);
+      setIsBriefingOpen(true);
+    };
+    window.addEventListener('lumina:open-briefing', handleRemoteBriefing);
+    return () => window.removeEventListener('lumina:open-briefing', handleRemoteBriefing);
+  }, []);
 
   // Self-healing Heartbeat checker
   useEffect(() => {
@@ -447,26 +464,14 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
 
       {/* Main Kiosk Layout Container */}
       <div className="relative z-10 w-full h-full flex flex-col justify-between p-4 md:p-6 lg:p-8 pb-28 md:pb-32 overflow-hidden">
-        {/* Daily Smart Summary Briefing Banner or Ambient Trigger Pill */}
+        {/* Minimal Ambient Briefing Trigger (Duplicate Party Mode pill removed from top chrome) */}
         {config.briefing?.enabled !== false && (
           config.briefing?.showInHeader ? (
             <div className="w-full mb-3 shrink-0">
               <SmartBriefingWidget onEventCreated={onRefreshConfig} />
             </div>
           ) : (
-            <div className="w-full flex justify-end items-center gap-2 mb-2 shrink-0">
-              {onTriggerPartyMode && config.party?.enabled !== false && (
-                <button
-                  type="button"
-                  onClick={onTriggerPartyMode}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-500/25 via-pink-500/25 to-purple-500/25 hover:from-amber-500/40 hover:via-pink-500/40 hover:to-purple-500/40 text-amber-200 hover:text-white border border-amber-400/40 backdrop-blur-xl shadow-lg transition-all active:scale-95 cursor-pointer text-xs font-bold group"
-                  title="Switch to Party & Celebration Screen"
-                >
-                  <PartyPopper className="w-3.5 h-3.5 text-amber-300 group-hover:rotate-12 transition-transform" />
-                  <span>Party Mode</span>
-                </button>
-              )}
-
+            <div className="w-full flex justify-end items-center mb-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -479,11 +484,11 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
                   setBriefingSlotLabel(label);
                   setIsBriefingOpen(true);
                 }}
-                className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/80 hover:bg-slate-800 text-white/90 hover:text-white border border-white/15 backdrop-blur-xl shadow-lg transition-all active:scale-95 cursor-pointer text-xs font-semibold"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/25 hover:bg-slate-900/75 text-white/65 hover:text-white border border-white/10 backdrop-blur-md transition-all active:scale-95 cursor-pointer text-xs font-medium"
                 title="Open Daily Summary Briefing Overlay"
               >
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>Daily Briefing</span>
+                <Sparkles className="w-3.5 h-3.5 text-amber-300/85" />
+                <span>Briefing</span>
               </button>
             </div>
           )
@@ -584,6 +589,13 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
           </>
         )}
       </div>
+
+      {/* Subtle Floating Glass Live Now Playing Bar (appears ONLY when Music Assistant is playing) */}
+      <NowPlayingBar
+        enabled={config.homeAssistant?.showNowPlayingBar !== false}
+        hasNewsTicker={config.news.enabled}
+        onOpenMusicAssistant={onOpenMusicAssistant}
+      />
 
       {/* Docked News Ticker (Sits directly above the bottom menu buttons) */}
       {config.news.enabled && (

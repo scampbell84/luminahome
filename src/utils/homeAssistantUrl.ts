@@ -1,4 +1,5 @@
 export const DEFAULT_HOME_ASSISTANT_URL = 'http://homeassistant.local:8123';
+export const DEFAULT_MUSIC_ASSISTANT_URL = 'http://homeassistant.local:8095';
 
 export const HA_IFRAME_CONFIG_SNIPPET = `http:
   use_x_frame_options: false`;

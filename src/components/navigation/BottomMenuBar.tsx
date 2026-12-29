@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Home, Calendar, Settings, Maximize2, Minimize2, Sparkles, RefreshCw, PartyPopper, Star, Gift, Zap, Keyboard } from 'lucide-react';
+import { Home, Calendar, Settings, Maximize2, Minimize2, Sparkles, RefreshCw, PartyPopper, Star, Gift, Zap, Music, Keyboard } from 'lucide-react';
 
-export type NavigationTab = 'home' | 'calendar' | 'rewards' | 'advent' | 'home-assistant' | 'settings';
+export type NavigationTab = 'home' | 'calendar' | 'rewards' | 'advent' | 'home-assistant' | 'music-assistant' | 'settings';
 
 interface BottomMenuBarProps {
   activeTab: NavigationTab;
@@ -9,6 +9,7 @@ interface BottomMenuBarProps {
   format24?: boolean;
   showAdventTab?: boolean;
   showHomeAssistantTab?: boolean;
+  showMusicAssistantTab?: boolean;
   showKeyboardButton?: boolean;
   onTriggerScreensaver?: () => void;
   onTriggerPartyMode?: () => void;
@@ -22,6 +23,7 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
   format24 = false,
   showAdventTab = false,
   showHomeAssistantTab = true,
+  showMusicAssistantTab = true,
   showKeyboardButton = true,
   onTriggerScreensaver,
   onTriggerPartyMode,
@@ -107,6 +109,15 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
           },
         ]
       : []),
+    ...(showMusicAssistantTab
+      ? [
+          {
+            id: 'music-assistant' as NavigationTab,
+            label: 'Music Assistant',
+            icon: <Music className="w-5 h-5 text-emerald-400" />,
+          },
+        ]
+      : []),
     {
       id: 'settings',
       label: 'Settings',
@@ -117,17 +128,17 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
   return (
     <nav 
       aria-label="Smart Display Navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 border-t border-white/10 px-4 md:px-8 py-2 md:py-2.5 flex items-center justify-between select-none shadow-2xl [transform:translateZ(0)]"
+      className="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 border-t border-white/10 px-3 md:px-6 py-2 md:py-2.5 flex items-center justify-between select-none shadow-2xl [transform:translateZ(0)]"
     >
       {/* Navigation Items (Left / Center) */}
-      <div className="flex items-center gap-2 md:gap-4 overflow-x-auto scrollbar-none py-0.5">
+      <div className="flex items-center gap-1.5 md:gap-2.5 overflow-x-auto scrollbar-none py-0.5">
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
           return (
             <button
               key={item.id}
               onClick={() => onSelectTab(item.id)}
-              className={`relative flex flex-col md:flex-row items-center gap-1 md:gap-2.5 px-3.5 md:px-6 py-1.5 md:py-2 rounded-xl transition-all text-xs md:text-sm font-semibold tracking-wide ${
+              className={`relative flex flex-col md:flex-row items-center gap-1 md:gap-2 px-3 md:px-4 py-1.5 md:py-2 rounded-xl transition-all text-xs md:text-sm font-semibold tracking-wide whitespace-nowrap shrink-0 cursor-pointer ${
                 isActive
                   ? 'bg-white text-black shadow-lg shadow-white/10 scale-105'
                   : 'text-white/70 hover:text-white hover:bg-white/10 active:scale-95'

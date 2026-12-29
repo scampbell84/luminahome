@@ -429,6 +429,16 @@ export const DEFAULT_CONFIG: AppConfig = {
     photoFocalOffsetY: 20,
     icloudShuffle: true,
   },
+  ambientDimming: {
+    enabled: true,
+    dayStartTime: '07:00',
+    dayDim: 0,
+    eveningStartTime: '18:30',
+    eveningDim: 22,
+    nightStartTime: '22:00',
+    nightDim: 55,
+    manualOverrideDim: null,
+  },
   party: {
     enabled: true,
     active: false,
@@ -479,6 +489,10 @@ export const DEFAULT_CONFIG: AppConfig = {
   homeAssistant: {
     enabled: true,
     url: 'http://homeassistant.local:8123',
+    musicAssistantEnabled: true,
+    musicAssistantUrl: 'http://homeassistant.local:8095',
+    musicAssistantToken: '',
+    showNowPlayingBar: true,
     shortcuts: [],
   },
 };

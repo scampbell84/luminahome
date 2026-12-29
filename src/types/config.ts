@@ -311,6 +311,7 @@ export interface AppConfig {
     photoFocalOffsetY?: number; // 0 to 100 percentage (default: 20 for face bias)
     icloudShuffle?: boolean; // Random non-repeating shuffle (default: true) vs sequential
   };
+  ambientDimming?: AmbientDimmingConfig; // Smart Day/Evening/Night ambient auto-dimming schedule
   party?: PartyConfig;
   rewards?: RewardConfig;
   advent?: AdventConfig;
@@ -323,10 +324,25 @@ export interface HomeAssistantShortcut {
   path: string; // Relative dashboard path e.g. "/lovelace/0", "/energy", "/dashboard-lights"
 }
 
+export interface AmbientDimmingConfig {
+  enabled: boolean; // Auto-adjust wall brightness across Day / Evening / Night
+  dayStartTime: string; // HH:mm e.g. "07:00"
+  dayDim: number; // 0 to 80% dimming overlay
+  eveningStartTime: string; // HH:mm e.g. "18:30"
+  eveningDim: number; // 0 to 80% dimming overlay
+  nightStartTime: string; // HH:mm e.g. "22:00"
+  nightDim: number; // 0 to 85% dimming overlay
+  manualOverrideDim?: number | null; // null = follow schedule, number = temporary manual dim %
+}
+
 export interface HomeAssistantConfig {
-  enabled: boolean; // Controls visibility in BottomMenuBar (default: true)
+  enabled: boolean; // Controls Home Assistant tab visibility in BottomMenuBar (default: true)
   url: string; // Base Home Assistant URL (default: "http://homeassistant.local:8123")
-  shortcuts?: HomeAssistantShortcut[]; // Optional custom dashboard quick-switch shortcuts
+  musicAssistantEnabled?: boolean; // Controls Music Assistant tab visibility in BottomMenuBar (default: true)
+  musicAssistantUrl?: string; // Direct Music Assistant URL (default: "http://homeassistant.local:8095")
+  musicAssistantToken?: string; // Optional Music Assistant long-lived API token (server-side use only)
+  showNowPlayingBar?: boolean; // Show subtle floating Now Playing bar on Home screen while playing (default: true)
+  shortcuts?: HomeAssistantShortcut[]; // Legacy optional dashboard shortcuts
 }
 
 export interface AdventConfig {

@@ -10,6 +10,7 @@ import { RewardSettingsTab } from './RewardSettingsTab';
 import { AdventSettingsTab } from './AdventSettingsTab';
 import { HomeAssistantSettingsTab } from './HomeAssistantSettingsTab';
 import { generateQrDataUrl, formatWifiQrString } from '../../utils/qrCode';
+import { DEFAULT_AMBIENT_DIMMING, resolveAmbientDimming } from '../../utils/ambientDimming';
 import {
   Save,
   RotateCcw,
@@ -78,6 +79,7 @@ interface AdminDashboardProps {
   onOpenDisplay: () => void;
   onOpenAdvent?: () => void;
   onOpenHomeAssistant?: () => void;
+  onOpenMusicAssistant?: () => void;
   initialTab?: 'display' | 'layout' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'home-assistant' | 'system' | 'about';
   onTriggerScreensaver?: () => void;
   onTriggerPartyMode?: () => void;
@@ -91,6 +93,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onOpenDisplay,
   onOpenAdvent,
   onOpenHomeAssistant,
+  onOpenMusicAssistant,
   onTriggerScreensaver,
   onTriggerPartyMode,
 }) => {
@@ -1120,6 +1123,151 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Smart Day / Evening / Night Auto-Dimming Schedule */}
+            {(() => {
+              const dimCfg = { ...DEFAULT_AMBIENT_DIMMING, ...(config.ambientDimming || {}) };
+              const resolved = resolveAmbientDimming(dimCfg);
+              const updateDim = (patch: Partial<typeof dimCfg>) =>
+                setConfig((prev) => ({
+                  ...prev,
+                  ambientDimming: {
+                    ...DEFAULT_AMBIENT_DIMMING,
+                    ...(prev.ambientDimming || {}),
+                    ...patch,
+                  },
+                }));
+              return (
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                        <Moon className="w-4 h-4 text-indigo-400" />
+                        <span>Smart Day, Evening &amp; Night Auto-Dimming</span>
+                      </h3>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Automatically softens wall brightness across the day so the display stays crisp by morning and calm at night. Active right now: <span className="text-sky-300 font-semibold">{resolved.label}</span>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {dimCfg.manualOverrideDim !== null && (
+                        <button
+                          type="button"
+                          onClick={() => updateDim({ manualOverrideDim: null })}
+                          className="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-[11px] font-semibold text-indigo-200 cursor-pointer"
+                        >
+                          Resume Auto Schedule
+                        </button>
+                      )}
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={dimCfg.enabled}
+                          onChange={(e) => updateDim({ enabled: e.target.checked })}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-500" />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className={`grid grid-cols-1 md:grid-cols-3 gap-3 transition-opacity ${dimCfg.enabled ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
+                    {/* Day */}
+                    <div className="p-3.5 bg-slate-950 rounded-xl border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                          <Sun className="w-3.5 h-3.5" />
+                          Daytime
+                        </span>
+                        <input
+                          type="time"
+                          value={dimCfg.dayStartTime}
+                          onChange={(e) => updateDim({ dayStartTime: e.target.value })}
+                          className="bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-xs font-mono text-white"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                          <span>Brightness</span>
+                          <span className="font-mono text-white">{100 - dimCfg.dayDim}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={20}
+                          max={100}
+                          step={5}
+                          value={100 - dimCfg.dayDim}
+                          onChange={(e) => updateDim({ dayDim: 100 - parseInt(e.target.value, 10) })}
+                          className="w-full accent-amber-400"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Evening */}
+                    <div className="p-3.5 bg-slate-950 rounded-xl border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-sky-300 flex items-center gap-1.5">
+                          <CloudSun className="w-3.5 h-3.5" />
+                          Evening
+                        </span>
+                        <input
+                          type="time"
+                          value={dimCfg.eveningStartTime}
+                          onChange={(e) => updateDim({ eveningStartTime: e.target.value })}
+                          className="bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-xs font-mono text-white"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                          <span>Brightness</span>
+                          <span className="font-mono text-white">{100 - dimCfg.eveningDim}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={20}
+                          max={100}
+                          step={5}
+                          value={100 - dimCfg.eveningDim}
+                          onChange={(e) => updateDim({ eveningDim: 100 - parseInt(e.target.value, 10) })}
+                          className="w-full accent-sky-400"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Night */}
+                    <div className="p-3.5 bg-slate-950 rounded-xl border border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
+                          <Moon className="w-3.5 h-3.5" />
+                          Night
+                        </span>
+                        <input
+                          type="time"
+                          value={dimCfg.nightStartTime}
+                          onChange={(e) => updateDim({ nightStartTime: e.target.value })}
+                          className="bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-xs font-mono text-white"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                          <span>Brightness</span>
+                          <span className="font-mono text-white">{100 - dimCfg.nightDim}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={15}
+                          max={100}
+                          step={5}
+                          value={100 - dimCfg.nightDim}
+                          onChange={(e) => updateDim({ nightDim: 100 - parseInt(e.target.value, 10) })}
+                          className="w-full accent-indigo-400"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Background Wallpapers */}
             <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 shadow-lg">
@@ -4237,6 +4385,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               }))
             }
             onOpenHomeAssistant={onOpenHomeAssistant}
+            onOpenMusicAssistant={onOpenMusicAssistant}
           />
         )}
 

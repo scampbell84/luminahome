@@ -1,24 +1,33 @@
-import React, { useState } from 'react';
-import { HomeAssistantConfig, HomeAssistantShortcut } from '../../types/config';
+import React, { useState, useEffect, useCallback } from 'react';
+import { HomeAssistantConfig } from '../../types/config';
 import {
   DEFAULT_HOME_ASSISTANT_URL,
+  DEFAULT_MUSIC_ASSISTANT_URL,
   HA_IFRAME_CONFIG_SNIPPET,
   validateHomeAssistantBaseUrl,
-  normalizeShortcutPath,
   deriveMusicAssistantUrl,
 } from '../../utils/homeAssistantUrl';
+import { generateQrDataUrl } from '../../utils/qrCode';
 import {
   Home,
+  Music,
   Globe,
-  Plus,
-  Trash2,
   RotateCcw,
   Copy,
   Check,
   AlertCircle,
   CheckCircle2,
-  LayoutGrid,
   Info,
+  Keyboard,
+  Smartphone,
+  Monitor,
+  Download,
+  Loader2,
+  AlertTriangle,
+  ExternalLink,
+  RefreshCw,
+  Key,
+  Radio,
 } from 'lucide-react';
 
 interface HomeAssistantSettingsTabProps {
@@ -27,99 +36,202 @@ interface HomeAssistantSettingsTabProps {
     updater: (prev: HomeAssistantConfig) => HomeAssistantConfig
   ) => void;
   onOpenHomeAssistant?: () => void;
+  onOpenMusicAssistant?: () => void;
 }
 
-const PRESET_SHORTCUTS: Array<{ label: string; path: string }> = [
-  { label: 'Overview', path: '/lovelace/0' },
-  { label: 'Energy', path: '/energy' },
-  { label: 'Lights', path: '/dashboard-lights' },
-  { label: 'Media', path: '/media-browser' },
-];
+interface PiKeyboardStatusResponse {
+  platform: string;
+  isLinux: boolean;
+  displayServer: 'wayland' | 'x11' | 'unknown';
+  hasOsk: boolean;
+  oskTool: string | null;
+  oskRunning: boolean;
+  hasTyper: boolean;
+  typerTool: string | null;
+  installCommand: string;
+  canAutoInstall: boolean;
+  remoteUrl?: string;
+}
 
 export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> = ({
   homeAssistantConfig,
   onUpdateHomeAssistantConfig,
   onOpenHomeAssistant,
+  onOpenMusicAssistant,
 }) => {
-  const [newLabel, setNewLabel] = useState<string>('');
-  const [newPath, setNewPath] = useState<string>('');
-  const [shortcutError, setShortcutError] = useState<string | null>(null);
   const [copiedSnippet, setCopiedSnippet] = useState<boolean>(false);
+  const [copiedRemoteUrl, setCopiedRemoteUrl] = useState<boolean>(false);
+  const [copiedInstallCmd, setCopiedInstallCmd] = useState<boolean>(false);
+
+  // Moved "Type" (Pi Keyboard & Local Wi-Fi Typing) State
+  const [piStatus, setPiStatus] = useState<PiKeyboardStatusResponse | null>(null);
+  const [loadingPiStatus, setLoadingPiStatus] = useState<boolean>(true);
+  const [remoteQrUrl, setRemoteQrUrl] = useState<string>('');
+  const [piActionBusy, setPiActionBusy] = useState<string | null>(null);
+  const [piNotice, setPiNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [testingNowPlaying, setTestingNowPlaying] = useState<boolean>(false);
+  const [nowPlayingTestResult, setNowPlayingTestResult] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+
+  const musicAssistantEnabled = homeAssistantConfig.musicAssistantEnabled !== false;
+  const showNowPlayingBar = homeAssistantConfig.showNowPlayingBar !== false;
+  const musicAssistantUrl =
+    homeAssistantConfig.musicAssistantUrl ||
+    deriveMusicAssistantUrl(homeAssistantConfig.url) ||
+    DEFAULT_MUSIC_ASSISTANT_URL;
 
   const urlValidation = validateHomeAssistantBaseUrl(homeAssistantConfig.url);
-  const shortcuts = homeAssistantConfig.shortcuts || [];
+  const maUrlValidation = validateHomeAssistantBaseUrl(musicAssistantUrl);
 
-  const handleAddShortcut = (labelInput?: string, pathInput?: string) => {
-    const label = (labelInput ?? newLabel).trim();
-    const rawPath = (pathInput ?? newPath).trim();
-
-    if (!label) {
-      setShortcutError('Please enter a short button label (for example, Lights or Energy).');
-      return;
+  const fetchPiKeyboardStatus = useCallback(async () => {
+    setLoadingPiStatus(true);
+    try {
+      const res = await fetch('/api/system/keyboard/status');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok) {
+          setPiStatus(data);
+          const urlToEncode =
+            data.remoteUrl ||
+            (typeof window !== 'undefined' ? `${window.location.origin}/remote` : '');
+          if (urlToEncode) {
+            const qr = await generateQrDataUrl(urlToEncode, {
+              width: 200,
+              margin: 2,
+              darkColor: '#0f172a',
+              lightColor: '#ffffff',
+            });
+            setRemoteQrUrl(qr);
+          }
+        }
+      }
+    } catch {
+      // Non-fatal fallback
+    } finally {
+      setLoadingPiStatus(false);
     }
+  }, []);
 
-    if (shortcuts.length >= 12) {
-      setShortcutError('You can save up to 12 dashboard shortcuts.');
-      return;
-    }
+  useEffect(() => {
+    fetchPiKeyboardStatus();
+  }, [fetchPiKeyboardStatus]);
 
-    const safePath = normalizeShortcutPath(rawPath || '/');
-    const nextShortcut: HomeAssistantShortcut = {
-      id: `ha-shortcut-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      label: label.slice(0, 32),
-      path: safePath,
-    };
+  const effectiveRemoteUrl =
+    piStatus?.remoteUrl ||
+    (typeof window !== 'undefined'
+      ? `${window.location.origin}/remote`
+      : 'http://localhost:3000/remote');
 
-    onUpdateHomeAssistantConfig((prev) => ({
-      ...prev,
-      shortcuts: [...(prev.shortcuts || []), nextShortcut],
-    }));
-
-    if (labelInput === undefined) {
-      setNewLabel('');
-      setNewPath('');
-    }
-    setShortcutError(null);
-  };
-
-  const handleUpdateShortcut = (
-    id: string,
-    field: 'label' | 'path',
-    value: string
+  const handleCopyText = async (
+    value: string,
+    setter: React.Dispatch<React.SetStateAction<boolean>>
   ) => {
-    onUpdateHomeAssistantConfig((prev) => ({
-      ...prev,
-      shortcuts: (prev.shortcuts || []).map((item) =>
-        item.id === id ? { ...item, [field]: value } : item
-      ),
-    }));
-  };
-
-  const handleNormalizeShortcutOnBlur = (id: string) => {
-    onUpdateHomeAssistantConfig((prev) => ({
-      ...prev,
-      shortcuts: (prev.shortcuts || []).map((item) =>
-        item.id === id ? { ...item, path: normalizeShortcutPath(item.path) } : item
-      ),
-    }));
-  };
-
-  const handleRemoveShortcut = (id: string) => {
-    onUpdateHomeAssistantConfig((prev) => ({
-      ...prev,
-      shortcuts: (prev.shortcuts || []).filter((item) => item.id !== id),
-    }));
-  };
-
-  const handleCopySnippet = async () => {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(HA_IFRAME_CONFIG_SNIPPET);
+        await navigator.clipboard.writeText(value);
       }
-      setCopiedSnippet(true);
-      window.setTimeout(() => setCopiedSnippet(false), 2200);
+      setter(true);
+      window.setTimeout(() => setter(false), 2200);
     } catch {
-      setCopiedSnippet(false);
+      setter(false);
+    }
+  };
+
+  const handleTogglePiOsKeyboard = async () => {
+    setPiActionBusy('toggle');
+    setPiNotice(null);
+    try {
+      const res = await fetch('/api/system/keyboard/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle' }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setPiNotice({
+          type: 'err',
+          text: data.error || 'Could not toggle Pi OS keyboard.',
+        });
+      } else {
+        setPiNotice({
+          type: 'ok',
+          text: data.visible
+            ? `OS keyboard opened (${data.tool || 'system'}).`
+            : 'OS keyboard hidden.',
+        });
+        fetchPiKeyboardStatus();
+      }
+    } catch {
+      setPiNotice({ type: 'err', text: 'Could not reach Pi keyboard service.' });
+    } finally {
+      setPiActionBusy(null);
+    }
+  };
+
+  const handleOpenOnScreenSystemKeyboard = () => {
+    window.dispatchEvent(new CustomEvent('lumina:open-system-keyboard'));
+  };
+
+  const handleInstallPiTools = async () => {
+    setPiActionBusy('install');
+    setPiNotice(null);
+    try {
+      const res = await fetch('/api/system/keyboard/install', {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setPiNotice({
+          type: 'err',
+          text: data.error || 'Auto-install needs SSH — copy the command below.',
+        });
+      } else {
+        setPiNotice({
+          type: 'ok',
+          text: data.message || 'Pi keyboard tools installed!',
+        });
+        fetchPiKeyboardStatus();
+      }
+    } catch {
+      setPiNotice({ type: 'err', text: 'Install failed — run the SSH command below.' });
+    } finally {
+      setPiActionBusy(null);
+    }
+  };
+
+  const handleTestMusicAssistantNowPlaying = async () => {
+    setTestingNowPlaying(true);
+    setNowPlayingTestResult(null);
+    try {
+      const res = await fetch('/api/music-assistant/now-playing', {
+        headers: { Accept: 'application/json' },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.reachable) {
+        setNowPlayingTestResult({
+          type: 'err',
+          text: data.error || 'Could not reach Music Assistant on port 8095. Remember to Save Changes first if you edited the URL or token.',
+        });
+      } else if (data.track?.isPlaying && data.track?.title) {
+        setNowPlayingTestResult({
+          type: 'ok',
+          text: `Connected · Playing "${data.track.title}"${data.track.artist ? ` — ${data.track.artist}` : ''} on ${data.track.playerName || 'Music Assistant'}.`,
+        });
+      } else {
+        setNowPlayingTestResult({
+          type: 'ok',
+          text: 'Connected to Music Assistant! Nothing is currently playing — the floating bar will appear automatically when music starts.',
+        });
+      }
+    } catch {
+      setNowPlayingTestResult({
+        type: 'err',
+        text: 'Could not query the local Music Assistant bridge.',
+      });
+    } finally {
+      setTestingNowPlaying(false);
     }
   };
 
@@ -132,25 +244,36 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
             <Home className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-white">Home Assistant</h2>
+            <h2 className="text-xl font-bold text-white">Home Assistant &amp; Music Assistant</h2>
             <p className="text-sm text-slate-400 mt-0.5">
-              Access all your Home Assistant dashboards right inside the smart display with a slim floating controls bar.
+              Full-screen access to your Home Assistant dashboards and Music Assistant directly from the bottom navigation bar.
             </p>
           </div>
         </div>
 
-        {homeAssistantConfig.enabled && onOpenHomeAssistant && (
-          <button
-            type="button"
-            onClick={onOpenHomeAssistant}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            Open Home Assistant
-          </button>
-        )}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {homeAssistantConfig.enabled && onOpenHomeAssistant && (
+            <button
+              type="button"
+              onClick={onOpenHomeAssistant}
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Open Home Assistant
+            </button>
+          )}
+          {musicAssistantEnabled && onOpenMusicAssistant && (
+            <button
+              type="button"
+              onClick={onOpenMusicAssistant}
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Open Music Assistant
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Navigation Visibility & Server URL */}
+      {/* Home Assistant Configuration */}
       <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-6">
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -158,7 +281,7 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
               Show Home Assistant in Bottom Menu Bar
             </h3>
             <p className="text-sm text-slate-400 mt-0.5">
-              Enabled by default. Toggle off anytime if you want to hide the Home Assistant tab from the navigation bar.
+              Enabled by default. Tap the active tab again (or the bottom tray Refresh icon) anytime to reload Home Assistant.
             </p>
           </div>
           <label className="relative inline-flex items-center cursor-pointer shrink-0">
@@ -237,128 +360,378 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
         </div>
       </div>
 
-      {/* Optional Custom Dashboard Shortcuts */}
-      <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-5">
-        <div>
-          <h3 className="text-base font-semibold text-white flex items-center gap-2">
-            <LayoutGrid className="w-4 h-4 text-sky-400" />
-            <span>Custom Dashboard &amp; Companion Shortcuts (Optional)</span>
-          </h3>
-          <p className="text-sm text-slate-400 mt-0.5">
-            Add direct one-tap buttons in the floating controls bar for Home Assistant dashboard paths (e.g. <code className="font-mono text-slate-300">/energy</code>) or direct add-on web UIs like Music Assistant (<code className="font-mono text-slate-300">http://homeassistant.local:8095</code>).
-          </p>
+      {/* Music Assistant Bottom Bar Tab & URL */}
+      <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-6">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0 mt-0.5">
+              <Music className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-white">
+                Show Music Assistant in Bottom Menu Bar
+              </h3>
+              <p className="text-sm text-slate-400 mt-0.5">
+                Dedicated full-screen Music Assistant tab in the bottom navigation bar connecting directly to port 8095 to avoid Home Assistant Ingress 401 errors.
+              </p>
+            </div>
+          </div>
+          <label className="relative inline-flex items-center cursor-pointer shrink-0">
+            <input
+              type="checkbox"
+              checked={musicAssistantEnabled}
+              onChange={(e) =>
+                onUpdateHomeAssistantConfig((prev) => ({
+                  ...prev,
+                  musicAssistantEnabled: e.target.checked,
+                }))
+              }
+              className="sr-only peer"
+            />
+            <div className="w-12 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-500" />
+          </label>
         </div>
 
-        {/* Quick Preset Chips */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-400 mr-1">Quick add:</span>
-          {PRESET_SHORTCUTS.map((preset) => (
+        <div className="border-t border-slate-800 pt-6 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="ma-base-url" className="text-base font-semibold text-white flex items-center gap-2">
+              <Globe className="w-4 h-4 text-emerald-400" />
+              <span>Music Assistant URL</span>
+            </label>
             <button
-              key={preset.path}
               type="button"
-              onClick={() => handleAddShortcut(preset.label, preset.path)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-500/20 border border-slate-700 hover:border-sky-400/50 text-xs font-semibold text-slate-200 hover:text-sky-200 transition-colors cursor-pointer whitespace-nowrap"
+              onClick={() =>
+                onUpdateHomeAssistantConfig((prev) => ({
+                  ...prev,
+                  musicAssistantUrl: deriveMusicAssistantUrl(prev.url || DEFAULT_HOME_ASSISTANT_URL),
+                }))
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-3.5 h-3.5 text-sky-400" />
-              <span>{preset.label}</span>
-              <span className="text-slate-400 font-mono text-[11px]">{preset.path}</span>
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Match HA Host (:8095)</span>
             </button>
-          ))}
-          <button
-            type="button"
-            onClick={() =>
-              handleAddShortcut('Music Assistant', deriveMusicAssistantUrl(homeAssistantConfig.url))
+          </div>
+
+          <input
+            id="ma-base-url"
+            type="url"
+            value={homeAssistantConfig.musicAssistantUrl ?? musicAssistantUrl}
+            onChange={(e) =>
+              onUpdateHomeAssistantConfig((prev) => ({
+                ...prev,
+                musicAssistantUrl: e.target.value,
+              }))
             }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-xs font-semibold text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Music Assistant</span>
-            <span className="text-emerald-300/80 font-mono text-[11px]">:8095</span>
-          </button>
+            placeholder={DEFAULT_MUSIC_ASSISTANT_URL}
+            className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-950 border text-sm font-mono text-white placeholder-slate-500 focus:outline-none focus:ring-2 transition-colors ${
+              maUrlValidation.valid
+                ? 'border-slate-700 focus:border-emerald-400 focus:ring-emerald-500/25'
+                : 'border-rose-500/70 focus:border-rose-400 focus:ring-rose-500/25'
+            }`}
+          />
+
+          {maUrlValidation.valid ? (
+            <div className="flex items-center gap-2 text-xs text-emerald-400">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>
+                Valid address · Loads <span className="font-mono text-emerald-300">{maUrlValidation.normalizedUrl}</span>
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-xs text-rose-400">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{maUrlValidation.error}</span>
+            </div>
+          )}
         </div>
 
-        {/* Add Custom Shortcut Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-3">
-          <input
-            type="text"
-            value={newLabel}
-            onChange={(e) => {
-              setNewLabel(e.target.value);
-              if (shortcutError) setShortcutError(null);
-            }}
-            placeholder="Button label (e.g. Music Assistant)"
-            maxLength={32}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
-          />
-          <input
-            type="text"
-            value={newPath}
-            onChange={(e) => {
-              setNewPath(e.target.value);
-              if (shortcutError) setShortcutError(null);
-            }}
-            placeholder="Path (/energy) or URL (http://homeassistant.local:8095)"
-            maxLength={200}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
-          />
+        {/* Floating Live Now Playing Bar on Home Dashboard */}
+        <div className="border-t border-slate-800 pt-6 space-y-5">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0 mt-0.5">
+                <Radio className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-white">
+                  Show Floating Live Now Playing Bar on Home Screen
+                </h4>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Appears gently at the bottom of the Home dashboard only while music is actively playing in Music Assistant, with album art and quick playback controls.
+                </p>
+              </div>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={showNowPlayingBar}
+                onChange={(e) =>
+                  onUpdateHomeAssistantConfig((prev) => ({
+                    ...prev,
+                    showNowPlayingBar: e.target.checked,
+                  }))
+                }
+                className="sr-only peer"
+              />
+              <div className="w-12 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-500" />
+            </label>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="ma-api-token" className="text-sm font-semibold text-white flex items-center gap-2">
+                <Key className="w-4 h-4 text-emerald-400" />
+                <span>Music Assistant Access Token (Optional)</span>
+              </label>
+              <button
+                type="button"
+                onClick={handleTestMusicAssistantNowPlaying}
+                disabled={testingNowPlaying}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-200 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {testingNowPlaying ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Radio className="w-3.5 h-3.5 text-emerald-400" />
+                )}
+                <span>Test Live Now Playing</span>
+              </button>
+            </div>
+
+            <input
+              id="ma-api-token"
+              type="password"
+              value={homeAssistantConfig.musicAssistantToken || ''}
+              onChange={(e) =>
+                onUpdateHomeAssistantConfig((prev) => ({
+                  ...prev,
+                  musicAssistantToken: e.target.value,
+                }))
+              }
+              placeholder="Leave blank if Music Assistant allows local LAN API access"
+              className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/25 text-sm font-mono text-white placeholder-slate-500 focus:outline-none transition-colors"
+            />
+            <p className="text-xs text-slate-400">
+              Only required on Music Assistant v2.7+ servers with API authentication enabled (create a long-lived token in Music Assistant → Settings → Profile). Save Changes before testing.
+            </p>
+
+            {nowPlayingTestResult && (
+              <div
+                className={`px-3.5 py-2.5 rounded-xl text-xs flex items-center gap-2 border ${
+                  nowPlayingTestResult.type === 'ok'
+                    ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                    : 'bg-amber-500/15 border-amber-400/35 text-amber-200'
+                }`}
+              >
+                {nowPlayingTestResult.type === 'ok' ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
+                )}
+                <span>{nowPlayingTestResult.text}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Moved "Type" Section: Pi Keyboard & Local Wi-Fi Typing Companion */}
+      <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0 mt-0.5">
+              <Keyboard className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-white">
+                Type into Login Fields (Pi OS Keyboard &amp; Local Wi-Fi Typing)
+              </h3>
+              <p className="text-sm text-slate-400 mt-0.5">
+                Use the bottom system tray keyboard icon right inside Home Assistant or Music Assistant, toggle the native Raspberry Pi OS keyboard, or type/paste credentials from any phone or computer on your local Wi-Fi.
+              </p>
+            </div>
+          </div>
+
           <button
             type="button"
-            onClick={() => handleAddShortcut()}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            onClick={fetchPiKeyboardStatus}
+            disabled={loadingPiStatus}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors cursor-pointer shrink-0"
           >
-            <Plus className="w-4 h-4" />
-            <span>Add</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${loadingPiStatus ? 'animate-spin text-sky-400' : ''}`} />
+            <span>Refresh Status</span>
           </button>
         </div>
 
-        {shortcutError && (
-          <p className="text-xs text-rose-400 flex items-center gap-1.5">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{shortcutError}</span>
-          </p>
+        {/* Primary On-Pi Keyboard Controls */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={handleTogglePiOsKeyboard}
+            disabled={piActionBusy !== null}
+            className="min-h-[48px] px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            {piActionBusy === 'toggle' ? (
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            ) : (
+              <Monitor className="w-4 h-4 shrink-0" />
+            )}
+            <span>
+              {piStatus?.oskRunning ? 'Hide Pi OS Keyboard Overlay' : 'Show Pi OS Keyboard Overlay'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenOnScreenSystemKeyboard}
+            className="min-h-[48px] px-4 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-100 font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <Keyboard className="w-4 h-4 text-sky-300 shrink-0" />
+            <span>Open On-Screen System Keyboard</span>
+          </button>
+        </div>
+
+        {/* Action Feedback Banner */}
+        {piNotice && (
+          <div
+            className={`px-3.5 py-2.5 rounded-xl text-xs flex items-center gap-2 border ${
+              piNotice.type === 'ok'
+                ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                : 'bg-amber-500/15 border-amber-400/35 text-amber-200'
+            }`}
+          >
+            {piNotice.type === 'ok' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
+            )}
+            <span>{piNotice.text}</span>
+          </div>
         )}
 
-        {/* Saved Shortcuts List */}
-        {shortcuts.length > 0 ? (
-          <div className="space-y-2.5 pt-1">
-            {shortcuts.map((shortcut) => (
-              <div
-                key={shortcut.id}
-                className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-2.5 p-3 rounded-xl bg-slate-950/70 border border-slate-800 items-center"
-              >
-                <input
-                  type="text"
-                  value={shortcut.label}
-                  onChange={(e) => handleUpdateShortcut(shortcut.id, 'label', e.target.value)}
-                  aria-label="Shortcut label"
-                  maxLength={32}
-                  className="min-h-[40px] px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700/80 text-sm font-medium text-white focus:outline-none focus:border-sky-400"
+        {/* Local Wi-Fi Phone / Laptop Companion Card */}
+        <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-4">
+          <div className="flex items-center gap-2 text-sm font-semibold text-white">
+            <Smartphone className="w-4 h-4 text-sky-400 shrink-0" />
+            <span>Local Wi-Fi Phone Companion (Remote, Quick Settings &amp; Keyboard)</span>
+          </div>
+          <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+            Scan this QR code or open the address below on your phone or laptop on the same home Wi-Fi to switch wall views, trigger Screen Saver or Party Mode, adjust auto-dimming and quick settings, or type into login boxes without touching the wall screen.
+          </p>
+
+          <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            {remoteQrUrl ? (
+              <div className="p-2 bg-white rounded-xl shrink-0 shadow-md">
+                <img
+                  src={remoteQrUrl}
+                  alt="QR code for local Wi-Fi Phone Companion"
+                  className="w-28 h-28 block rounded-md"
                 />
-                <input
-                  type="text"
-                  value={shortcut.path}
-                  onChange={(e) => handleUpdateShortcut(shortcut.id, 'path', e.target.value)}
-                  onBlur={() => handleNormalizeShortcutOnBlur(shortcut.id)}
-                  aria-label="Shortcut dashboard path"
-                  maxLength={200}
-                  className="min-h-[40px] px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700/80 text-sm font-mono text-sky-200 focus:outline-none focus:border-sky-400"
-                />
+              </div>
+            ) : (
+              <div className="w-28 h-28 rounded-xl bg-slate-800/80 border border-slate-700 flex items-center justify-center shrink-0">
+                <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
+              </div>
+            )}
+
+            <div className="min-w-0 flex-1 space-y-3 w-full">
+              <div className="px-3 py-2.5 rounded-lg bg-slate-900 border border-slate-800 font-mono text-sm text-sky-300 break-all select-all">
+                {effectiveRemoteUrl}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => handleRemoveShortcut(shortcut.id)}
-                  aria-label={`Remove ${shortcut.label} shortcut`}
-                  className="min-w-[40px] min-h-[40px] rounded-lg bg-slate-900 hover:bg-rose-500/20 border border-slate-700/80 hover:border-rose-400/40 text-slate-400 hover:text-rose-300 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  onClick={() => handleCopyText(effectiveRemoteUrl, setCopiedRemoteUrl)}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  {copiedRemoteUrl ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Copied Address</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-sky-300" />
+                      <span>Copy Address</span>
+                    </>
+                  )}
+                </button>
+
+                <a
+                  href="/remote"
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-200 transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open Phone Companion</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Detected Pi Display Server & 1-Tap Tool Setup */}
+        <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-slate-400 font-medium">
+              Detected Pi Session:{' '}
+              <span className="font-mono text-slate-100 uppercase font-semibold">
+                {loadingPiStatus ? 'Detecting...' : piStatus?.displayServer || 'Unknown'}
+              </span>
+            </span>
+            <span className="font-mono text-slate-400">
+              {piStatus?.typerTool
+                ? `Keystroke tool: ${piStatus.typerTool}`
+                : 'Keystroke tool not installed yet'}
+              {piStatus?.oskTool ? ` · OSK: ${piStatus.oskTool}` : ''}
+            </span>
+          </div>
+
+          {piStatus && (!piStatus.hasTyper || !piStatus.hasOsk) && (
+            <div className="pt-3 border-t border-slate-800 space-y-2.5">
+              <p className="text-xs text-amber-200/90 leading-relaxed">
+                Install the lightweight Raspberry Pi input tools once so OS keyboard &amp; phone typing work inside every embedded frame:
+              </p>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 font-mono text-xs text-emerald-300 overflow-x-auto whitespace-nowrap">
+                  {piStatus.installCommand}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => handleCopyText(piStatus.installCommand, setCopiedInstallCmd)}
+                  title="Copy install command"
+                  className="min-w-[38px] min-h-[38px] rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-200 cursor-pointer shrink-0"
+                >
+                  {copiedInstallCmd ? (
+                    <Check className="w-4 h-4 text-emerald-400" />
+                  ) : (
+                    <Copy className="w-4 h-4" />
+                  )}
                 </button>
               </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-xs text-slate-500">
-            No custom dashboard shortcuts configured yet — the floating controls bar will stay ultra-compact with Home and Reload buttons.
-          </p>
-        )}
+
+              {piStatus.canAutoInstall && (
+                <button
+                  type="button"
+                  onClick={handleInstallPiTools}
+                  disabled={piActionBusy !== null}
+                  className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {piActionBusy === 'install' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                  <span>
+                    {piActionBusy === 'install'
+                      ? 'Installing Pi Tools...'
+                      : '1-Tap Install Pi Input Tools'}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Built-in Home Assistant Setup & Music Assistant Guide */}
@@ -375,8 +748,7 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
               <code className="text-amber-300 font-mono">configuration.yaml</code> snippet below).
             </p>
             <p className="text-sm text-slate-400">
-              <strong className="text-slate-200">Fixing Music Assistant 401 Unauthorized:</strong> Home Assistant Ingress add-ons use cross-site session cookies that Chromium blocks inside an iframe. Click{' '}
-              <span className="text-emerald-300 font-medium">+ Music Assistant :8095</span> above to open Music Assistant directly on port 8095 (and make sure the web server port is exposed in Music Assistant’s add-on Network settings).
+              <strong className="text-slate-200">Music Assistant port 8095:</strong> Connecting directly to port <code className="text-emerald-300 font-mono">8095</code> avoids Home Assistant Ingress 401 cookie blocks. Make sure the web server port is exposed in Music Assistant’s add-on Network settings.
             </p>
           </div>
         </div>
@@ -387,7 +759,7 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
           </pre>
           <button
             type="button"
-            onClick={handleCopySnippet}
+            onClick={() => handleCopyText(HA_IFRAME_CONFIG_SNIPPET, setCopiedSnippet)}
             className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {copiedSnippet ? (

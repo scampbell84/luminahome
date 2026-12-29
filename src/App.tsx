@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AppConfig, CalendarEvent } from './types/config';
 import { DEFAULT_CONFIG } from './constants/defaultConfig';
 import { DisplayScreen } from './components/display/DisplayScreen';
@@ -12,6 +12,7 @@ import { AdventScreen } from './components/advent/AdventScreen';
 import { HomeAssistantScreen } from './components/homeassistant/HomeAssistantScreen';
 import { VirtualKeyboard } from './components/keyboard/VirtualKeyboard';
 import { RemoteKeyboardScreen } from './components/keyboard/RemoteKeyboardScreen';
+import { resolveAmbientDimming } from './utils/ambientDimming';
 import { Monitor } from 'lucide-react';
 
 function isRemoteRoute(): boolean {
@@ -33,6 +34,16 @@ export default function App() {
   const [isPartyActive, setIsPartyActive] = useState<boolean>(false);
   const [visitedTabs, setVisitedTabs] = useState<Set<NavigationTab>>(() => new Set([currentTab]));
   const [adminActiveTab, setAdminActiveTab] = useState<'layout' | 'display' | 'calendar' | 'weather' | 'widgets' | 'rewards' | 'advent' | 'home-assistant' | 'screensaver' | 'party' | 'system' | 'about'>('layout');
+  const [haReloadSignal, setHaReloadSignal] = useState<number>(0);
+  const [maReloadSignal, setMaReloadSignal] = useState<number>(0);
+  const [ambientDimPercent, setAmbientDimPercent] = useState<number>(() =>
+    resolveAmbientDimming(DEFAULT_CONFIG.ambientDimming).dimPercent
+  );
+  const remoteHandlersRef = useRef<{
+    navigateTo: (tab: NavigationTab) => void;
+    handleRefresh: () => void;
+    loadConfig: () => Promise<void>;
+  } | null>(null);
 
   // Keep visited tabs in DOM to eliminate re-mount stutter and network re-fetching
   useEffect(() => {
@@ -72,6 +83,9 @@ export default function App() {
     } else if (path.includes('home-assistant') || viewParam === 'home-assistant' || viewParam === 'ha') {
       setIsRemoteKeyboardView(false);
       setCurrentTab('home-assistant');
+    } else if (path.includes('music-assistant') || viewParam === 'music-assistant' || viewParam === 'ma') {
+      setIsRemoteKeyboardView(false);
+      setCurrentTab('music-assistant');
     } else {
       setIsRemoteKeyboardView(false);
       setCurrentTab('home');
@@ -105,6 +119,10 @@ export default function App() {
         setIsRemoteKeyboardView(false);
         setIsPartyActive(false);
         setCurrentTab('home-assistant');
+      } else if (p.includes('music-assistant')) {
+        setIsRemoteKeyboardView(false);
+        setIsPartyActive(false);
+        setCurrentTab('music-assistant');
       } else {
         setIsRemoteKeyboardView(false);
         setIsPartyActive(false);
@@ -132,13 +150,16 @@ export default function App() {
       if ((e.key === '6' || e.key === 'h' || e.key === 'H') && config.homeAssistant?.enabled !== false) {
         navigateTo('home-assistant');
       }
+      if ((e.key === '7' || e.key === 'm' || e.key === 'M') && config.homeAssistant?.musicAssistantEnabled !== false) {
+        navigateTo('music-assistant');
+      }
       if (e.key === '4' || e.key === 's' || e.key === 'S') navigateTo('settings');
       if (e.key === '0') setIsScreensaverActive(true);
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [config.advent?.enabled, config.homeAssistant?.enabled, isRemoteKeyboardView]);
+  }, [config.advent?.enabled, config.homeAssistant?.enabled, config.homeAssistant?.musicAssistantEnabled, isRemoteKeyboardView]);
 
   // Idle detection for Screen Saver
   useEffect(() => {
@@ -296,6 +317,16 @@ export default function App() {
   };
 
   const handleRefresh = async () => {
+    if (currentTab === 'home-assistant') {
+      setHaReloadSignal((n) => n + 1);
+      showToast('Reloading Home Assistant');
+      return;
+    }
+    if (currentTab === 'music-assistant') {
+      setMaReloadSignal((n) => n + 1);
+      showToast('Reloading Music Assistant');
+      return;
+    }
     try {
       await Promise.all([loadConfig(), loadCalendar()]);
       showToast('Dashboard refreshed');
@@ -305,6 +336,18 @@ export default function App() {
   };
 
   const navigateTo = (tab: NavigationTab) => {
+    // Re-tapping active Home Assistant or Music Assistant tab resets/reloads back to its root URL
+    if (!isRemoteKeyboardView && tab === currentTab) {
+      if (tab === 'home-assistant') {
+        setHaReloadSignal((n) => n + 1);
+        return;
+      }
+      if (tab === 'music-assistant') {
+        setMaReloadSignal((n) => n + 1);
+        return;
+      }
+    }
+
     setIsRemoteKeyboardView(false);
     setCurrentTab(tab);
     let path = '/display';
@@ -313,8 +356,86 @@ export default function App() {
     if (tab === 'rewards') path = '/rewards';
     if (tab === 'advent') path = '/advent';
     if (tab === 'home-assistant') path = '/home-assistant';
+    if (tab === 'music-assistant') path = '/music-assistant';
     window.history.pushState({}, '', path);
   };
+
+  // Keep latest handlers accessible for SSE listener without reconnecting EventSource
+  remoteHandlersRef.current = {
+    navigateTo,
+    handleRefresh,
+    loadConfig,
+  };
+
+  // Evaluate smarter Day / Evening / Night ambient auto-dimming every 30s
+  useEffect(() => {
+    if (isRemoteKeyboardView) return;
+    const syncDim = () => {
+      setAmbientDimPercent(resolveAmbientDimming(config.ambientDimming).dimPercent);
+    };
+    syncDim();
+    const timer = window.setInterval(syncDim, 30000);
+    return () => window.clearInterval(timer);
+  }, [config.ambientDimming, isRemoteKeyboardView]);
+
+  // Listen for live commands from the local Wi-Fi phone companion (/remote)
+  useEffect(() => {
+    if (isRemoteKeyboardView || typeof EventSource === 'undefined') return;
+    const es = new EventSource('/api/remote/events');
+
+    const handleCommand = (event: MessageEvent) => {
+      try {
+        const cmd = JSON.parse(event.data);
+        const handlers = remoteHandlersRef.current;
+        if (!cmd || !handlers) return;
+
+        if (cmd.type === 'navigate' && typeof cmd.tab === 'string') {
+          setIsScreensaverActive(false);
+          setIsPartyActive(false);
+          handlers.navigateTo(cmd.tab as NavigationTab);
+        } else if (cmd.type === 'screensaver') {
+          setIsScreensaverActive(Boolean(cmd.active));
+          if (cmd.active) setIsPartyActive(false);
+        } else if (cmd.type === 'party') {
+          setIsPartyActive(Boolean(cmd.active));
+          if (cmd.active) setIsScreensaverActive(false);
+        } else if (cmd.type === 'refresh') {
+          handlers.handleRefresh();
+        } else if (cmd.type === 'briefing') {
+          setIsScreensaverActive(false);
+          setIsPartyActive(false);
+          handlers.navigateTo('home');
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('lumina:open-briefing'));
+          }, 120);
+        } else if (cmd.type === 'config_updated') {
+          handlers.loadConfig();
+        }
+      } catch {
+        // Ignore malformed SSE payloads
+      }
+    };
+
+    es.addEventListener('command', handleCommand as EventListener);
+    return () => {
+      es.removeEventListener('command', handleCommand as EventListener);
+      es.close();
+    };
+  }, [isRemoteKeyboardView]);
+
+  // Report live wall-display state back to the server so /remote stays in sync
+  useEffect(() => {
+    if (isRemoteKeyboardView || loading) return;
+    fetch('/api/remote/display-state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        activeTab: currentTab,
+        isScreensaverActive,
+        isPartyActive,
+      }),
+    }).catch(() => {});
+  }, [currentTab, isScreensaverActive, isPartyActive, isRemoteKeyboardView, loading]);
 
   if (isRemoteKeyboardView) {
     return (
@@ -348,6 +469,7 @@ export default function App() {
               config={config}
               onOpenAdmin={() => navigateTo('settings')}
               onOpenRewards={() => navigateTo('rewards')}
+              onOpenMusicAssistant={() => navigateTo('music-assistant')}
               onRefreshConfig={loadConfig}
               onUpdateConfig={handleSaveConfig}
               onTriggerPartyMode={() => setIsPartyActive(true)}
@@ -396,6 +518,22 @@ export default function App() {
           <div className={currentTab === 'home-assistant' ? 'w-full h-full overflow-hidden pb-14 md:pb-16' : 'hidden'}>
             <HomeAssistantScreen
               config={config}
+              mode="home-assistant"
+              reloadSignal={haReloadSignal}
+              onOpenSettings={() => {
+                setAdminActiveTab('home-assistant');
+                navigateTo('settings');
+              }}
+            />
+          </div>
+        )}
+
+        {visitedTabs.has('music-assistant') && (
+          <div className={currentTab === 'music-assistant' ? 'w-full h-full overflow-hidden pb-14 md:pb-16' : 'hidden'}>
+            <HomeAssistantScreen
+              config={config}
+              mode="music-assistant"
+              reloadSignal={maReloadSignal}
               onOpenSettings={() => {
                 setAdminActiveTab('home-assistant');
                 navigateTo('settings');
@@ -414,6 +552,7 @@ export default function App() {
               onOpenDisplay={() => navigateTo('home')}
               onOpenAdvent={() => navigateTo('advent')}
               onOpenHomeAssistant={() => navigateTo('home-assistant')}
+              onOpenMusicAssistant={() => navigateTo('music-assistant')}
               onTriggerScreensaver={() => setIsScreensaverActive(true)}
               onTriggerPartyMode={() => setIsPartyActive(true)}
             />
@@ -428,6 +567,7 @@ export default function App() {
         format24={config.clock.format24}
         showAdventTab={config.advent?.enabled === true}
         showHomeAssistantTab={config.homeAssistant?.enabled !== false}
+        showMusicAssistantTab={config.homeAssistant?.musicAssistantEnabled !== false}
         showKeyboardButton={config.system?.virtualKeyboard ?? true}
         onTriggerPartyMode={() => setIsPartyActive(true)}
         onTriggerScreensaver={() => setIsScreensaverActive(true)}
@@ -459,6 +599,15 @@ export default function App() {
         <div className="fixed top-5 right-5 z-50 bg-slate-800 text-white px-4 py-2 rounded-lg shadow-xl border border-slate-700 text-xs animate-bounce">
           {notification}
         </div>
+      )}
+
+      {/* Smart Day / Evening / Night Ambient Auto-Dimming Overlay */}
+      {currentTab !== 'settings' && !isScreensaverActive && ambientDimPercent > 0 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[45] bg-[#04060d] transition-opacity duration-1000"
+          style={{ opacity: Math.min(0.85, Math.max(0, ambientDimPercent / 100)) }}
+        />
       )}
 
       {/* Built-in On-Screen Virtual Keyboard for Raspberry Pi Touchscreen */}

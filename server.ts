@@ -22,6 +22,22 @@ import {
   togglePiOsKeyboard,
   typeTextOnPi,
 } from './server/piKeyboard.js';
+import {
+  ALLOWED_MA_COMMANDS,
+  MusicAssistantCommand,
+  fetchMusicAssistantNowPlaying,
+  resolveMusicAssistantArtworkTarget,
+  sendMusicAssistantCommand,
+} from './server/musicAssistant.js';
+import {
+  ALLOWED_REMOTE_TABS,
+  RemoteNavigationTab,
+  RemoteWallCommand,
+  broadcastRemoteCommand,
+  getWallDisplayState,
+  registerRemoteSseClient,
+  updateWallDisplayState,
+} from './server/remoteControl.js';
 
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
@@ -168,6 +184,55 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
         }
         return defaultCfg.homeAssistant?.url || 'http://homeassistant.local:8123';
       })(),
+      musicAssistantEnabled:
+        parsed.homeAssistant?.musicAssistantEnabled !== undefined
+          ? Boolean(parsed.homeAssistant.musicAssistantEnabled)
+          : (defaultCfg.homeAssistant?.musicAssistantEnabled ?? true),
+      musicAssistantUrl: (() => {
+        const candidate =
+          typeof parsed.homeAssistant?.musicAssistantUrl === 'string'
+            ? parsed.homeAssistant.musicAssistantUrl.trim()
+            : '';
+        if (!candidate) {
+          // Fall back to saved Music Assistant shortcut if user previously created one, else default :8095
+          const existingMaShortcut = Array.isArray(parsed.homeAssistant?.shortcuts)
+            ? parsed.homeAssistant.shortcuts.find(
+                (item: any) =>
+                  item &&
+                  typeof item.path === 'string' &&
+                  /^https?:\/\/.+:8095/i.test(item.path.trim())
+              )
+            : null;
+          if (existingMaShortcut) {
+            try {
+              const u = new URL(existingMaShortcut.path.trim());
+              if ((u.protocol === 'http:' || u.protocol === 'https:') && u.hostname) {
+                return `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
+              }
+            } catch {
+              // Fall through to default
+            }
+          }
+          return defaultCfg.homeAssistant?.musicAssistantUrl || 'http://homeassistant.local:8095';
+        }
+        try {
+          const u = new URL(candidate);
+          if ((u.protocol === 'http:' || u.protocol === 'https:') && u.hostname) {
+            return `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
+          }
+        } catch {
+          // Fall back to default URL below
+        }
+        return defaultCfg.homeAssistant?.musicAssistantUrl || 'http://homeassistant.local:8095';
+      })(),
+      musicAssistantToken:
+        typeof parsed.homeAssistant?.musicAssistantToken === 'string'
+          ? parsed.homeAssistant.musicAssistantToken.trim()
+          : (defaultCfg.homeAssistant?.musicAssistantToken ?? ''),
+      showNowPlayingBar:
+        parsed.homeAssistant?.showNowPlayingBar !== undefined
+          ? Boolean(parsed.homeAssistant.showNowPlayingBar)
+          : (defaultCfg.homeAssistant?.showNowPlayingBar ?? true),
       shortcuts: Array.isArray(parsed.homeAssistant?.shortcuts)
         ? parsed.homeAssistant.shortcuts
             .filter(
@@ -202,6 +267,40 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
               };
             })
         : [],
+    },
+    ambientDimming: {
+      enabled:
+        parsed.ambientDimming?.enabled !== undefined
+          ? Boolean(parsed.ambientDimming.enabled)
+          : (defaultCfg.ambientDimming?.enabled ?? true),
+      dayStartTime:
+        typeof parsed.ambientDimming?.dayStartTime === 'string' && /^\d{2}:\d{2}$/.test(parsed.ambientDimming.dayStartTime)
+          ? parsed.ambientDimming.dayStartTime
+          : (defaultCfg.ambientDimming?.dayStartTime ?? '07:00'),
+      dayDim:
+        typeof parsed.ambientDimming?.dayDim === 'number'
+          ? Math.max(0, Math.min(80, Math.round(parsed.ambientDimming.dayDim)))
+          : (defaultCfg.ambientDimming?.dayDim ?? 0),
+      eveningStartTime:
+        typeof parsed.ambientDimming?.eveningStartTime === 'string' && /^\d{2}:\d{2}$/.test(parsed.ambientDimming.eveningStartTime)
+          ? parsed.ambientDimming.eveningStartTime
+          : (defaultCfg.ambientDimming?.eveningStartTime ?? '18:30'),
+      eveningDim:
+        typeof parsed.ambientDimming?.eveningDim === 'number'
+          ? Math.max(0, Math.min(80, Math.round(parsed.ambientDimming.eveningDim)))
+          : (defaultCfg.ambientDimming?.eveningDim ?? 22),
+      nightStartTime:
+        typeof parsed.ambientDimming?.nightStartTime === 'string' && /^\d{2}:\d{2}$/.test(parsed.ambientDimming.nightStartTime)
+          ? parsed.ambientDimming.nightStartTime
+          : (defaultCfg.ambientDimming?.nightStartTime ?? '22:00'),
+      nightDim:
+        typeof parsed.ambientDimming?.nightDim === 'number'
+          ? Math.max(0, Math.min(85, Math.round(parsed.ambientDimming.nightDim)))
+          : (defaultCfg.ambientDimming?.nightDim ?? 55),
+      manualOverrideDim:
+        typeof parsed.ambientDimming?.manualOverrideDim === 'number'
+          ? Math.max(0, Math.min(85, Math.round(parsed.ambientDimming.manualOverrideDim)))
+          : null,
     },
   };
 }
@@ -565,6 +664,8 @@ interface BriefingData {
 
 let cachedBriefing: { data: BriefingData; timestamp: number } | null = null;
 const BRIEFING_CACHE_TTL_MS = 20 * 60 * 1000; // 20 minutes fresh
+let briefingAiCooldownUntil = 0;
+const BRIEFING_AI_COOLDOWN_MS = 30 * 60 * 1000; // Pause AI retries for 30 minutes on billing/quota exhaustion
 
 // Middleware
 app.use(express.json());
@@ -858,6 +959,7 @@ app.post('/api/config', (req: Request, res: Response) => {
       return;
     }
     saveConfig(updated);
+    broadcastRemoteCommand({ type: 'config_updated' });
     res.json({ success: true, config: updated });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to save configuration' });
@@ -866,6 +968,7 @@ app.post('/api/config', (req: Request, res: Response) => {
 
 app.post('/api/config/reset', (_req: Request, res: Response) => {
   saveConfig(DEFAULT_CONFIG);
+  broadcastRemoteCommand({ type: 'config_updated' });
   res.json({ success: true, config: DEFAULT_CONFIG });
 });
 
@@ -1185,6 +1288,134 @@ app.post('/api/system/keyboard/install', async (req: Request, res: Response) => 
   }
   const result = await installPiInputTools();
   return res.status(result.ok ? 200 : 400).json(result);
+});
+
+// ==============================================================================
+// Music Assistant Port 8095 Live Now Playing Proxy & Playback Controls
+// ==============================================================================
+
+app.get('/api/music-assistant/now-playing', async (_req: Request, res: Response) => {
+  const cfg = loadConfig();
+  const maUrl = cfg.homeAssistant?.musicAssistantUrl || 'http://homeassistant.local:8095';
+  const maToken = cfg.homeAssistant?.musicAssistantToken || '';
+  const data = await fetchMusicAssistantNowPlaying(maUrl, maToken);
+  return res.json(data);
+});
+
+app.post('/api/music-assistant/command', async (req: Request, res: Response) => {
+  if (!isLocalLanRequest(req)) {
+    return res.status(403).json({ ok: false, error: 'Local network access only.' });
+  }
+  const playerId = typeof req.body?.playerId === 'string' ? req.body.playerId : '';
+  const command = req.body?.command;
+  if (typeof command !== 'string' || !ALLOWED_MA_COMMANDS.has(command as MusicAssistantCommand)) {
+    return res.status(400).json({ ok: false, error: 'Unsupported Music Assistant command.' });
+  }
+  const cfg = loadConfig();
+  const maUrl = cfg.homeAssistant?.musicAssistantUrl || 'http://homeassistant.local:8095';
+  const maToken = cfg.homeAssistant?.musicAssistantToken || '';
+  const result = await sendMusicAssistantCommand(maUrl, playerId, command as MusicAssistantCommand, maToken);
+  return res.status(result.ok ? 200 : 400).json(result);
+});
+
+app.get('/api/music-assistant/artwork', async (req: Request, res: Response) => {
+  const rawSrc = typeof req.query.src === 'string' ? req.query.src : '';
+  const cfg = loadConfig();
+  const maUrl = cfg.homeAssistant?.musicAssistantUrl || 'http://homeassistant.local:8095';
+  const maToken = cfg.homeAssistant?.musicAssistantToken || '';
+  const target = resolveMusicAssistantArtworkTarget(maUrl, rawSrc);
+  if (!target) {
+    return res.status(400).end();
+  }
+  try {
+    const headers: Record<string, string> = {};
+    if (maToken && target.startsWith(new URL(maUrl).origin)) {
+      headers['Authorization'] = `Bearer ${maToken}`;
+    }
+    const imgRes = await fetch(target, { headers, signal: AbortSignal.timeout(4000) });
+    if (!imgRes.ok) {
+      return res.status(404).end();
+    }
+    const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
+    if (!contentType.startsWith('image/')) {
+      return res.status(400).end();
+    }
+    const buf = Buffer.from(await imgRes.arrayBuffer());
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.send(buf);
+  } catch {
+    return res.status(404).end();
+  }
+});
+
+// ==============================================================================
+// Local Wi-Fi Live Wall Display Remote Control (SSE + Allowlisted Commands)
+// ==============================================================================
+
+app.get('/api/remote/events', (req: Request, res: Response) => {
+  if (!isLocalLanRequest(req)) {
+    return res.status(403).json({ ok: false, message: 'Local network access only.' });
+  }
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  const cleanup = registerRemoteSseClient(res);
+  req.on('close', cleanup);
+});
+
+app.get('/api/remote/state', (req: Request, res: Response) => {
+  if (!isLocalLanRequest(req)) {
+    return res.status(403).json({ ok: false, message: 'Local network access only.' });
+  }
+  return res.json({ ok: true, state: getWallDisplayState() });
+});
+
+app.post('/api/remote/display-state', (req: Request, res: Response) => {
+  if (!isLocalLanRequest(req)) {
+    return res.status(403).json({ ok: false, message: 'Local network access only.' });
+  }
+  const { activeTab, isScreensaverActive, isPartyActive } = req.body || {};
+  const next = updateWallDisplayState({
+    activeTab:
+      typeof activeTab === 'string' && ALLOWED_REMOTE_TABS.has(activeTab as RemoteNavigationTab)
+        ? (activeTab as RemoteNavigationTab)
+        : undefined,
+    isScreensaverActive: typeof isScreensaverActive === 'boolean' ? isScreensaverActive : undefined,
+    isPartyActive: typeof isPartyActive === 'boolean' ? isPartyActive : undefined,
+  });
+  return res.json({ ok: true, state: next });
+});
+
+app.post('/api/remote/command', (req: Request, res: Response) => {
+  if (!isLocalLanRequest(req)) {
+    return res.status(403).json({ ok: false, message: 'Local network access only.' });
+  }
+  const body = req.body || {};
+  let command: RemoteWallCommand | null = null;
+
+  if (body.type === 'navigate' && typeof body.tab === 'string' && ALLOWED_REMOTE_TABS.has(body.tab as RemoteNavigationTab)) {
+    command = { type: 'navigate', tab: body.tab as RemoteNavigationTab };
+  } else if (body.type === 'screensaver' && typeof body.active === 'boolean') {
+    command = { type: 'screensaver', active: body.active };
+  } else if (body.type === 'party' && typeof body.active === 'boolean') {
+    command = { type: 'party', active: body.active };
+  } else if (body.type === 'refresh') {
+    command = { type: 'refresh' };
+  } else if (body.type === 'briefing') {
+    command = { type: 'briefing' };
+  } else if (body.type === 'config_updated') {
+    command = { type: 'config_updated' };
+  }
+
+  if (!command) {
+    return res.status(400).json({ ok: false, message: 'Unsupported remote command.' });
+  }
+
+  const delivered = broadcastRemoteCommand(command);
+  return res.json({ ok: true, delivered, state: getWallDisplayState() });
 });
 
 // Helper to normalize start and inclusive end for all-day events vs timed events
@@ -1882,14 +2113,18 @@ app.get(['/api/briefing', '/api/briefing/'], async (req: Request, res: Response)
       highlights.push(`${nearestCountdown.title}: ${nearestCountdown.days === 0 ? 'Today!' : `${nearestCountdown.days}d away`}`);
     }
 
-    // 6. Gemini Synthesis with Template Fallback
+    // 6. Gemini Synthesis with Local Circadian Fallback & Quota Cooldown
     let briefingText = '';
     let isAiGenerated = false;
 
     const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-    if (apiKey && config.briefing?.useAiSynthesis !== false) {
+    const isAiCoolingDown = now < briefingAiCooldownUntil;
+    if (apiKey && config.briefing?.useAiSynthesis !== false && !isAiCoolingDown) {
       try {
-        const ai = new GoogleGenAI();
+        const ai = new GoogleGenAI({
+          apiKey,
+          httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+        });
         const prompt = `You are Lumina Home, a warm, ambient family display assistant.
 Generate a concise, natural daily briefing (2 to 3 sentences maximum, under 50 words) for the household.
 Context:
@@ -1906,18 +2141,34 @@ Rules:
 2. If rain or chill, gently suggest an umbrella or warm layer.
 3. Output plain text only (no asterisks, quotes, markdown, or lists) so it reads smoothly via voice text-to-speech.`;
 
-        const response = await ai.models.generateContent({
-          model: 'gemini-3.8-flash',
-          contents: prompt,
+        const interaction = await ai.interactions.create({
+          model: 'gemini-helium',
+          input: prompt,
+          store: false,
         });
 
-        const text = response.text?.trim();
+        const text = interaction.output_text?.trim();
         if (text && text.length > 15) {
           briefingText = text;
           isAiGenerated = true;
+          briefingAiCooldownUntil = 0;
         }
       } catch (err: any) {
-        console.warn('[Briefing] AI synthesis fallback:', err.message);
+        const status = err?.status || err?.code;
+        const rawMsg = typeof err?.message === 'string' ? err.message : '';
+        const isQuotaOrBillingError =
+          status === 402 ||
+          status === 429 ||
+          status === 403 ||
+          rawMsg.includes('402') ||
+          rawMsg.includes('RESOURCE_EXHAUSTED') ||
+          rawMsg.includes('prepayment') ||
+          rawMsg.includes('API_KEY_INVALID') ||
+          rawMsg.includes('PERMISSION_DENIED');
+
+        if (isQuotaOrBillingError) {
+          briefingAiCooldownUntil = now + BRIEFING_AI_COOLDOWN_MS;
+        }
       }
     }
 
