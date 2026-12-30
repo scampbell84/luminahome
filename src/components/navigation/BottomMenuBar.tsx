@@ -3,6 +3,7 @@ import {
   Home,
   Calendar,
   CloudSun,
+  UtensilsCrossed,
   Settings,
   Maximize2,
   Minimize2,
@@ -20,6 +21,7 @@ export type NavigationTab =
   | 'home'
   | 'calendar'
   | 'weather'
+  | 'kitchen'
   | 'rewards'
   | 'advent'
   | 'home-assistant'
@@ -32,6 +34,7 @@ interface BottomMenuBarProps {
   format24?: boolean;
   showCalendarTab?: boolean;
   showWeatherTab?: boolean;
+  showKitchenTab?: boolean;
   showRewardsTab?: boolean;
   showAdventTab?: boolean;
   showHomeAssistantTab?: boolean;
@@ -51,6 +54,7 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
   format24 = false,
   showCalendarTab = true,
   showWeatherTab = false,
+  showKitchenTab = false,
   showRewardsTab = false,
   showAdventTab = false,
   showHomeAssistantTab = false,
@@ -133,6 +137,9 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
       : []),
     ...(showWeatherTab
       ? [{ id: 'weather' as NavigationTab, label: 'Weather', icon: CloudSun }]
+      : []),
+    ...(showKitchenTab
+      ? [{ id: 'kitchen' as NavigationTab, label: 'Kitchen', icon: UtensilsCrossed }]
       : []),
     ...(showRewardsTab
       ? [{ id: 'rewards' as NavigationTab, label: 'Rewards', icon: Star }]

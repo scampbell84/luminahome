@@ -7,14 +7,33 @@ export interface ReleaseNote {
   details: string[];
 }
 
-export const APP_VERSION = '3.8.0';
+export const APP_VERSION = '3.9.0';
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: 'v3.9.0',
+    releaseDate: 'December 2026',
+    title: 'Apple HIG Redesign, Dedicated Weather & Kitchen Screens, and Rebuilt Phone Companion',
+    isCurrent: true,
+    highlights: [
+      'Complete Apple Human Interface Guidelines visual refresh across every screen: Home dashboard, Floating Liquid Glass Dock, Calendar, Weather, Kitchen, Rewards, Settings, Screen Saver, Party Mode, and Phone Companion',
+      'New Kitchen & Household screen with a Monday–Sunday Weekly Meal Planner, aisle-grouped Shared Grocery List, and synchronized Multi-Kitchen Timers with an ambient floating timer pill across all screens',
+      'New full-screen Apple Weather experience with dynamic sky backdrops, hourly & 10-day drill-down charts, interactive key-free live precipitation radar & animated wind map, and full atmospheric metrics (UV, humidity, sunrise/sunset, dew point, pressure, visibility, AQI, moon phase)',
+      'Customizable Home Bar screen toggles in Settings (Home, Calendar, and Settings shown by default on new installs; toggle Weather, Kitchen, Rewards, Advent, Home Assistant, Music, Party, and Screen Saver anytime)',
+      'Rebuilt Local Wi-Fi Phone Companion (/remote) with Apple HIG styling and full live editing for groceries, weekly meals, kitchen timers, calendar events, home reminders, Home Bar toggles, auto-dimming, and remote keyboard',
+    ],
+    details: [
+      'Unified Apple Liquid Glass Craft: Harmonized materials, typography, tabular numerals, calm unified sky accent tint, and 44px+ touch targets across Home, Calendar, Rewards, Settings, StandBy Screen Saver, Party Mode, and Phone Companion.',
+      'Kitchen & Household Hub: Plan breakfast, lunch, and dinner across Monday–Sunday, maintain a shared grocery list organized by supermarket aisle with instant check-off, and run multiple named cooking timers synchronized in real time between the wall display and every phone on Wi-Fi—complete with a gentle chime and floating top-right banner.',
+      'Dedicated Full-Screen Weather & Live Maps: Explore current conditions, hourly and 10-day forecasts, expandable day-detail sheets with temperature/precipitation/wind charts, and interactive live RainViewer precipitation radar plus animated wind vector particle maps requiring zero API keys.',
+      'Full-Control Phone Companion (/remote): Manage day-to-day household content directly from your phone or laptop on home Wi-Fi—add groceries, update tonight’s dinner, start/pause timers, create wall calendar events, check off reminders, toggle Home Bar screens, and type into the Raspberry Pi display with instant SSE sync.',
+    ],
+  },
   {
     version: 'v3.8.0',
     releaseDate: 'December 2026',
     title: 'Ambient Home Polish, Floating Live Now Playing, Phone Companion & Smart Auto-Dimming',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Subtle floating frosted-glass Live Now Playing bar on the Home screen powered directly by Music Assistant (port 8095), appearing only while music is actively playing',
       'Upgraded /remote into a 3-tab Local Wi-Fi Phone Companion (Remote, Quick Settings, Keyboard) for switching wall views, modes, brightness, and settings from your phone',

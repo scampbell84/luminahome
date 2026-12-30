@@ -85,13 +85,13 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({ config, onChecklistCha
   };
 
   return (
-    <div className="hig-content-surface p-4 text-white select-none text-kiosk-shadow">
-      <div className="flex items-center justify-between mb-2.5 pb-2.5 border-b border-white/10">
+    <div className="hig-content-surface p-4 md:p-5 h-full min-h-0 flex flex-col text-white select-none text-kiosk-shadow">
+      <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10 shrink-0">
         <div className="flex items-center gap-2">
           {config.mode === 'quote' && <Quote className="w-4 h-4 text-sky-300" />}
           {config.mode === 'custom_note' && <StickyNote className="w-4 h-4 text-sky-300" />}
           {config.mode === 'checklist' && <CheckSquare className="w-4 h-4 text-sky-300" />}
-          <span className="text-[14px] font-semibold tracking-[-0.01em] text-white">
+          <span className="text-[15px] font-semibold tracking-[-0.015em] text-white">
             {config.mode === 'quote' && 'Daily Inspiration'}
             {config.mode === 'custom_note' && 'Family Notes'}
             {config.mode === 'checklist' && 'Reminders'}
@@ -132,9 +132,9 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({ config, onChecklistCha
 
       {/* Checklist Mode — Apple Reminders circular checkboxes & 44px touch rows */}
       {config.mode === 'checklist' && (
-        <div className="space-y-2">
+        <div className="flex-1 min-h-0 flex flex-col space-y-2">
           {isAdding && (
-            <form onSubmit={handleAddNewTask} className="flex items-center gap-2 pb-1.5">
+            <form onSubmit={handleAddNewTask} className="flex items-center gap-2 pb-1.5 shrink-0">
               <input
                 type="text"
                 value={newText}
@@ -157,7 +157,7 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({ config, onChecklistCha
           {items.length === 0 ? (
             <p className="text-[13px] text-white/50 py-2">All reminders completed</p>
           ) : (
-            <div className="divide-y divide-white/[0.07] max-h-[190px] overflow-y-auto agenda-scroll pr-1">
+            <div className="flex-1 min-h-0 divide-y divide-white/[0.07] overflow-y-auto agenda-scroll pr-1">
               {items.map((item) => (
                 <button
                   type="button"

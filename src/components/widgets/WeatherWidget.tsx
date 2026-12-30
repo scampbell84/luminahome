@@ -94,83 +94,87 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ config }) => {
     weather.activeAlert || (weather.alerts && weather.alerts.length > 0 ? weather.alerts[0] : null);
 
   return (
-    <div className="flex flex-col text-white select-none relative">
-      {/* Single Calm High-Contrast Weather Alert Banner (no duplicate badges or pulsing) */}
+    <div className="h-full flex flex-col justify-center text-white select-none relative">
+      {/* Compact Single-Line High-Contrast Weather Alert Banner */}
       {activeAlert && (
-        <div className="mb-3">
+        <div className="mb-2.5">
           <button
             type="button"
             onClick={() => setShowAlertModal(true)}
-            className="w-full min-h-[44px] group flex items-center justify-between gap-3 px-3.5 py-2 rounded-2xl bg-amber-400/95 hover:bg-amber-300 text-slate-950 transition-[background-color,transform] duration-150 active:scale-[0.98] text-left cursor-pointer shadow-lg"
+            className="w-full min-h-[38px] group flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-xl bg-amber-400/95 hover:bg-amber-300 text-slate-950 transition-[background-color,transform] duration-150 active:scale-[0.98] text-left cursor-pointer shadow-md"
             title="Active Weather Alert — tap for details"
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <AlertTriangle className="w-4 h-4 shrink-0 text-slate-950" />
-              <div className="min-w-0">
-                <span className="text-[11px] font-semibold text-slate-900/80 block leading-none">
-                  Weather Alert
-                </span>
-                <span className="font-semibold text-slate-950 text-[13px] truncate block mt-0.5">
+              <div className="flex items-center gap-1.5 min-w-0 text-[12.5px] leading-tight">
+                <span className="font-bold text-slate-950 shrink-0">Weather Alert</span>
+                <span className="text-slate-900/45 shrink-0" aria-hidden="true">·</span>
+                <span className="font-medium text-slate-950 truncate">
                   {activeAlert.event}
                 </span>
               </div>
             </div>
-            <ChevronRight className="w-4 h-4 text-slate-900/70 group-hover:translate-x-0.5 transition-transform shrink-0" />
+            <ChevronRight className="w-4 h-4 text-slate-900/75 group-hover:translate-x-0.5 transition-transform shrink-0" />
           </button>
         </div>
       )}
 
-      {/* Current Conditions Block — tappable for detailed hourly forecast */}
+      {/* Current Conditions Block — aligned flush with 5-day strip & lower cards */}
       <button
         type="button"
         onClick={() => {
           setSelectedDetailDayIndex(0);
           setShowDetailsModal(true);
         }}
-        className="w-full text-left flex items-start justify-between gap-4 cursor-pointer group rounded-[18px] p-2.5 -m-2.5 transition-[background-color,transform] duration-150 hover:bg-white/[0.08] active:scale-[0.99] min-h-[44px]"
+        className="w-full text-left flex items-center justify-between gap-4 cursor-pointer group rounded-2xl px-1.5 py-1 transition-[background-color,transform] duration-150 hover:bg-white/[0.07] active:scale-[0.99] min-h-[44px]"
         title="Tap to view hourly forecast and details"
       >
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-3.5 min-w-0">
           <WeatherIcon
             icon={weather.icon}
-            className="w-12 h-12 md:w-16 md:h-16 drop-shadow-md group-hover:scale-[1.03] transition-transform duration-150 shrink-0"
+            className="w-12 h-12 lg:w-14 lg:h-14 drop-shadow-md group-hover:scale-[1.03] transition-transform duration-150 shrink-0"
           />
-          <div>
+          <div className="min-w-0">
             <div className="flex items-baseline gap-1 hig-tabular text-kiosk-shadow leading-none">
-              <span className="text-4xl md:text-5xl lg:text-[56px] font-light tracking-[-0.03em] text-white">
+              <span className="text-[clamp(2.25rem,3.6vw,3.25rem)] font-light tracking-[-0.03em] text-white">
                 {weather.temp}
               </span>
-              <span className="text-2xl md:text-3xl font-light text-white/70">
+              <span className="text-[clamp(1.25rem,1.9vw,1.75rem)] font-light text-white/70">
                 {weather.tempUnit}
               </span>
             </div>
-            <div className="text-[14px] md:text-[15px] font-medium text-white/90 text-kiosk-shadow mt-1">
-              {weather.condition}
-            </div>
-            <div className="flex items-center gap-1 text-[12px] text-white/55 group-hover:text-sky-300 transition-colors mt-0.5">
-              <span>Hourly forecast</span>
-              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
+              <span className="text-[14px] font-medium text-white/90 text-kiosk-shadow">
+                {weather.condition}
+              </span>
+              <span className="text-white/30 text-[12px]" aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-0.5 text-[12px] text-white/60 group-hover:text-sky-300 transition-colors">
+                <span>Hourly</span>
+                <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </span>
             </div>
           </div>
         </div>
 
-        <div className="text-right text-[13px] text-white/80 space-y-1 text-kiosk-shadow pt-0.5 max-w-[52%] hig-tabular">
-          <div className="font-semibold text-white leading-tight break-words">
+        <div className="text-right text-[12.5px] text-white/80 space-y-0.5 text-kiosk-shadow max-w-[50%] hig-tabular shrink-0">
+          <div className="font-semibold text-[13.5px] text-white leading-tight truncate">
             {weather.city}
           </div>
-          <div className="flex items-center justify-end gap-1.5 text-white/75">
-            <Droplets className="w-3.5 h-3.5 text-sky-300/90" />
-            <span>{weather.humidity}%</span>
-          </div>
-          <div className="flex items-center justify-end gap-1.5 text-white/75">
-            <Wind className="w-3.5 h-3.5 text-white/60" />
-            <span>
-              {weather.windSpeed} {weather.windUnit}
+          <div className="flex items-center justify-end gap-3 text-white/75">
+            <span className="inline-flex items-center gap-1">
+              <Droplets className="w-3.5 h-3.5 text-sky-300/90" />
+              <span>{weather.humidity}%</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Wind className="w-3.5 h-3.5 text-white/60" />
+              <span>
+                {weather.windSpeed} {weather.windUnit}
+              </span>
             </span>
           </div>
           {weather.modelSource && (
             <div
-              className="text-[11px] text-white/45 pt-0.5 truncate"
+              className="text-[11px] text-white/45 truncate"
               title={`Forecast model: ${weather.modelSource}`}
             >
               {weather.modelSource.replace(' (Fallback)', '')}
@@ -179,9 +183,9 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ config }) => {
         </div>
       </button>
 
-      {/* 5-Day Forecast Strip — Concentric 12px Tiles with 44px+ Hit Areas */}
+      {/* 5-Day Forecast Strip — Balanced equal-height tiles */}
       {config.show5Day && weather.daily && weather.daily.length > 0 && (
-        <div className="mt-3.5 pt-3.5 border-t border-white/12 grid grid-cols-5 gap-2 text-center text-kiosk-shadow">
+        <div className="mt-2.5 pt-2.5 border-t border-white/12 grid grid-cols-5 gap-2 text-center text-kiosk-shadow">
           {weather.daily.slice(0, 5).map((day, idx) => (
             <button
               key={day.date || idx}
@@ -190,24 +194,22 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ config }) => {
                 setSelectedDetailDayIndex(idx);
                 setShowDetailsModal(true);
               }}
-              className="min-h-[76px] flex flex-col items-center justify-center bg-white/[0.06] hover:bg-white/[0.14] active:scale-[0.97] transition-[background-color,transform] duration-150 rounded-xl py-2 px-1 border border-white/10 cursor-pointer text-center group"
+              className="min-h-[68px] flex flex-col items-center justify-center bg-white/[0.06] hover:bg-white/[0.14] active:scale-[0.97] transition-[background-color,transform] duration-150 rounded-xl py-1.5 px-1 border border-white/10 cursor-pointer text-center group"
               title={`Tap for hourly conditions on ${day.dayName}`}
             >
-              <span className="text-[12px] font-medium text-white/85 group-hover:text-white transition-colors">
+              <span className="text-[11.5px] font-medium text-white/85 group-hover:text-white transition-colors">
                 {day.dayName}
               </span>
               <div className="my-1">
-                <WeatherIcon icon={day.icon} className="w-5 h-5 md:w-6 md:h-6" />
+                <WeatherIcon icon={day.icon} className="w-5 h-5" />
               </div>
-              <div className="text-[12px] font-medium text-white flex items-center justify-center gap-1 hig-tabular">
+              <div className="text-[11.5px] font-medium text-white flex items-center justify-center gap-1 hig-tabular">
                 <span>{day.maxTemp}°</span>
                 <span className="text-white/50">{day.minTemp}°</span>
               </div>
-              {day.precipitationProb > 15 && (
-                <span className="text-[11px] text-sky-300 font-medium mt-0.5 hig-tabular">
-                  {day.precipitationProb}%
-                </span>
-              )}
+              <span className="text-[10.5px] text-sky-300 font-medium mt-0.5 hig-tabular min-h-[14px]">
+                {day.precipitationProb > 15 ? `${day.precipitationProb}%` : ''}
+              </span>
             </button>
           ))}
         </div>

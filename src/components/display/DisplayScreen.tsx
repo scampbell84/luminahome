@@ -353,11 +353,41 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
     }
   };
 
+  const openBriefingNow = () => {
+    const now = new Date();
+    const hour = now.getHours();
+    let label = 'Household Briefing';
+    if (hour >= 5 && hour < 12) label = 'Morning Briefing';
+    else if (hour >= 12 && hour < 17) label = 'Afternoon Briefing';
+    else if (hour >= 17) label = 'Evening Briefing';
+    setBriefingSlotLabel(label);
+    setIsBriefingOpen(true);
+  };
+
+  const showCompactBriefingButton =
+    config.briefing?.enabled !== false && !config.briefing?.showInHeader;
+
+  const compactBriefingButton = showCompactBriefingButton ? (
+    <button
+      type="button"
+      onClick={openBriefingNow}
+      className="min-h-[38px] inline-flex items-center gap-2 px-3.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/85 hover:text-white border border-white/12 backdrop-blur-md transition-[background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer text-[12.5px] font-medium whitespace-nowrap"
+      title="Open Daily Summary Briefing"
+    >
+      <Sparkles className="w-3.5 h-3.5 text-sky-300" />
+      <span>Daily Briefing</span>
+    </button>
+  ) : null;
+
   const renderWidgetContent = (id: string) => {
     switch (id) {
       case 'clock':
         return config.clock.enabled ? (
-          <ClockWidget config={config.clock} orientation={config.general.orientation} />
+          <ClockWidget
+            config={config.clock}
+            orientation={config.general.orientation}
+            footerSlot={compactBriefingButton}
+          />
         ) : null;
       case 'weather':
         return config.weather.enabled ? (
@@ -400,6 +430,137 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
         return null;
     }
   };
+
+  // Compute adaptive band-aware grid tracks so top header widgets (Clock / Weather)
+  // never overflow into lower widgets and lower widgets stretch cleanly to 100% height.
+  const adaptiveGrid = useMemo(() => {
+    if (!gridItems || gridItems.length === 0) return null;
+
+    const visibleItems = gridItems
+      .filter((item) => item.i !== 'news')
+      .map((item) => ({ item, content: renderWidgetContent(item.i) }))
+      .filter(
+        (entry): entry is { item: (typeof gridItems)[number]; content: React.JSX.Element } =>
+          entry.content !== null
+      );
+
+    if (visibleItems.length === 0) return null;
+
+    const minY = Math.min(...visibleItems.map((e) => e.item.y));
+    const maxY = Math.max(...visibleItems.map((e) => e.item.y + e.item.h));
+
+    // Identify horizontal cut-lines where no visible widget strictly spans across the boundary
+    const cutPoints: number[] = [minY];
+    for (let y = minY + 1; y < maxY; y += 1) {
+      const crossed = visibleItems.some(({ item }) => item.y < y && item.y + item.h > y);
+      if (!crossed) {
+        cutPoints.push(y);
+      }
+    }
+    cutPoints.push(maxY);
+
+    const HEADER_WIDGET_IDS = new Set(['clock', 'weather', 'system']);
+    const tracks: string[] = [];
+    const placements: Array<{
+      id: string;
+      content: React.ReactNode;
+      colStart: number;
+      colSpan: number;
+      rowStart: number;
+      rowSpan: number;
+      w: number;
+    }> = [];
+
+    for (let b = 0; b < cutPoints.length - 1; b += 1) {
+      const bandStart = cutPoints[b];
+      const bandEnd = cutPoints[b + 1];
+      const bandEntries = visibleItems.filter(
+        ({ item }) => item.y >= bandStart && item.y + item.h <= bandEnd
+      );
+      if (bandEntries.length === 0) continue;
+
+      const trackOffset = tracks.length;
+      const hasVerticalStackInBand = bandEntries.some((a, i) =>
+        bandEntries.some(
+          (bEntry, j) =>
+            i !== j &&
+            a.item.x < bEntry.item.x + bEntry.item.w &&
+            bEntry.item.x < a.item.x + a.item.w
+        )
+      );
+
+      const isPureHeaderBand =
+        b === 0 &&
+        !hasVerticalStackInBand &&
+        bandEntries.every(
+          ({ item }) => HEADER_WIDGET_IDS.has(item.i) && item.y === bandStart
+        );
+
+      const allSpanFullBand =
+        !hasVerticalStackInBand &&
+        bandEntries.every(({ item }) => item.y === bandStart);
+
+      if (isPureHeaderBand) {
+        tracks.push('auto');
+        bandEntries.forEach(({ item, content }) => {
+          placements.push({
+            id: item.i,
+            content,
+            colStart: item.x + 1,
+            colSpan: item.w,
+            rowStart: trackOffset + 1,
+            rowSpan: 1,
+            w: item.w,
+          });
+        });
+      } else if (allSpanFullBand) {
+        const weight = Math.max(1, bandEnd - bandStart);
+        tracks.push(`minmax(0, ${weight}fr)`);
+        bandEntries.forEach(({ item, content }) => {
+          placements.push({
+            id: item.i,
+            content,
+            colStart: item.x + 1,
+            colSpan: item.w,
+            rowStart: trackOffset + 1,
+            rowSpan: 1,
+            w: item.w,
+          });
+        });
+      } else {
+        // Compress sub-intervals inside the band so stacked widgets align without dead row gaps
+        const ySet = new Set<number>([bandStart, bandEnd]);
+        bandEntries.forEach(({ item }) => {
+          ySet.add(item.y);
+          ySet.add(item.y + item.h);
+        });
+        const sortedYs = Array.from(ySet).sort((a, c) => a - c);
+        for (let k = 0; k < sortedYs.length - 1; k += 1) {
+          const spanWeight = Math.max(1, sortedYs[k + 1] - sortedYs[k]);
+          tracks.push(`minmax(0, ${spanWeight}fr)`);
+        }
+        bandEntries.forEach(({ item, content }) => {
+          const startIdx = sortedYs.indexOf(item.y);
+          const endIdx = sortedYs.indexOf(item.y + item.h);
+          placements.push({
+            id: item.i,
+            content,
+            colStart: item.x + 1,
+            colSpan: item.w,
+            rowStart: trackOffset + startIdx + 1,
+            rowSpan: Math.max(1, endIdx - startIdx),
+            w: item.w,
+          });
+        });
+      }
+    }
+
+    return {
+      gridTemplateRows: tracks.join(' '),
+      placements,
+      hasClockVisible: visibleItems.some(({ item }) => item.i === 'clock'),
+    };
+  }, [gridItems, config, isOnline, lastHeartbeat, onOpenRewards, onRefreshConfig]);
 
   const wallpaperFocalY = config.general.photoFocalBias === 'center'
     ? 50
@@ -466,102 +627,97 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
         </div>
       )}
 
-      {/* Main Kiosk Layout Container */}
-      <div className="relative z-10 w-full h-full flex flex-col justify-between p-4 md:p-6 lg:p-8 pb-[96px] md:pb-[108px] overflow-hidden">
-        {/* Minimal Ambient Briefing Trigger (44px touch target, calm glass) */}
-        {config.briefing?.enabled !== false && (
-          config.briefing?.showInHeader ? (
-            <div className="w-full mb-3 shrink-0">
-              <SmartBriefingWidget onEventCreated={onRefreshConfig} />
-            </div>
-          ) : (
-            <div className="w-full flex justify-end items-center mb-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  const now = new Date();
-                  const hour = now.getHours();
-                  let label = 'Household Briefing';
-                  if (hour >= 5 && hour < 12) label = 'Morning Briefing';
-                  else if (hour >= 12 && hour < 17) label = 'Afternoon Briefing';
-                  else if (hour >= 17) label = 'Evening Briefing';
-                  setBriefingSlotLabel(label);
-                  setIsBriefingOpen(true);
-                }}
-                className="min-h-[44px] flex items-center gap-2 px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/85 hover:text-white border border-white/12 backdrop-blur-md transition-[background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer text-[13px] font-medium whitespace-nowrap"
-                title="Open Daily Summary Briefing"
-              >
-                <Sparkles className="w-4 h-4 text-sky-300" />
-                <span>Briefing</span>
-              </button>
-            </div>
-          )
+      {/* Main Kiosk Layout Container — Balanced outer margins & full viewport flex scaling */}
+      <div
+        className={`relative z-10 w-full h-full flex flex-col px-4 md:px-6 lg:px-7 pt-4 md:pt-5 lg:pt-6 ${
+          config.news.enabled ? 'pb-[126px] md:pb-[134px]' : 'pb-[80px] md:pb-[86px]'
+        } overflow-hidden`}
+      >
+        {/* Full-width Briefing Banner (only if explicitly enabled in header) or compact fallback when Clock is hidden */}
+        {config.briefing?.enabled !== false && config.briefing?.showInHeader && (
+          <div className="w-full mb-3.5 shrink-0">
+            <SmartBriefingWidget onEventCreated={onRefreshConfig} />
+          </div>
+        )}
+        {showCompactBriefingButton && !config.clock.enabled && (
+          <div className="w-full flex justify-end items-center mb-3 shrink-0">
+            {compactBriefingButton}
+          </div>
         )}
 
-        {gridItems && gridItems.length > 0 ? (
-          <div 
-            className={`w-full h-full grid grid-cols-12 gap-4 items-start ${
-              isPortrait ? 'auto-rows-auto' : ''
+        {adaptiveGrid ? (
+          <div
+            className={`flex-1 min-h-0 w-full grid grid-cols-12 gap-4 lg:gap-5 items-stretch ${
+              isPortrait ? 'auto-rows-auto overflow-y-auto agenda-scroll pr-1' : ''
             }`}
             style={
               !isPortrait
                 ? {
-                    gridTemplateRows: 'repeat(9, minmax(0, 1fr))',
+                    gridTemplateRows: adaptiveGrid.gridTemplateRows,
                   }
                 : undefined
             }
           >
-            {gridItems
-              .filter((item) => item.i !== 'news')
-              .map((item) => {
-                const content = renderWidgetContent(item.i);
-                if (!content) return null;
-
-                return (
-                  <div
-                    key={item.i}
-                    className="w-full"
-                    style={
-                      !isPortrait
-                        ? {
-                            gridColumn: `${item.x + 1} / span ${item.w}`,
-                            gridRow: `${item.y + 1} / span ${item.h}`,
-                          }
-                        : {
-                            gridColumn: `span ${Math.min(12, item.w)}`,
-                          }
-                    }
-                  >
-                    {content}
-                  </div>
-                );
-              })}
+            {adaptiveGrid.placements.map((entry) => (
+              <div
+                key={entry.id}
+                className="w-full h-full min-h-0 min-w-0 flex flex-col"
+                style={
+                  !isPortrait
+                    ? {
+                        gridColumn: `${entry.colStart} / span ${entry.colSpan}`,
+                        gridRow: `${entry.rowStart} / span ${entry.rowSpan}`,
+                      }
+                    : {
+                        gridColumn: `span ${Math.min(12, entry.w)}`,
+                      }
+                }
+              >
+                {entry.content}
+              </div>
+            ))}
           </div>
         ) : (
-          <>
+          <div className="flex-1 min-h-0 w-full flex flex-col gap-4 lg:gap-5">
             {/* Classic Fallback Layout */}
-            <header className="w-full flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4">
+            <header className="w-full flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shrink-0">
               {config.clock.enabled && (
                 <div className="shrink-0">
-                  <ClockWidget config={config.clock} orientation={config.general.orientation} />
+                  <ClockWidget
+                    config={config.clock}
+                    orientation={config.general.orientation}
+                    footerSlot={compactBriefingButton}
+                  />
                 </div>
               )}
 
               {config.weather.enabled && (
-                <div className="shrink-0 self-end sm:self-auto max-w-md w-full sm:w-auto">
+                <div className="shrink-0 self-end sm:self-auto max-w-lg w-full sm:w-auto">
                   <WeatherWidget config={config.weather} />
                 </div>
               )}
             </header>
 
-            <main className={`flex-1 w-full my-auto ${isPortrait ? 'space-y-4' : 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start'}`}>
+            <main
+              className={`flex-1 min-h-0 w-full ${
+                isPortrait
+                  ? 'space-y-4 overflow-y-auto'
+                  : 'grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch'
+              }`}
+            >
               {config.calendar.enabled && (
-                <div className={isPortrait ? 'w-full' : 'lg:col-span-8'}>
+                <div className={isPortrait ? 'w-full' : 'lg:col-span-8 h-full min-h-0 flex flex-col'}>
                   <CalendarWidget config={config.calendar} />
                 </div>
               )}
 
-              <div className={`${isPortrait ? 'w-full space-y-4' : 'lg:col-span-4 space-y-4'}`}>
+              <div
+                className={`${
+                  isPortrait
+                    ? 'w-full space-y-4'
+                    : 'lg:col-span-4 h-full min-h-0 flex flex-col gap-4'
+                }`}
+              >
                 {config.rewards?.enabled !== false && config.rewards?.showWidget !== false && (
                   <RewardStarsWidget
                     config={config.rewards}
@@ -571,26 +727,30 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
                 )}
 
                 {config.countdown.enabled && (
-                  <CountdownWidget config={config.countdown} onUpdateItems={handleUpdateCountdownItems} />
+                  <div className="flex-1 min-h-0 flex flex-col">
+                    <CountdownWidget
+                      config={config.countdown}
+                      onUpdateItems={handleUpdateCountdownItems}
+                    />
+                  </div>
                 )}
 
                 {config.notes.enabled && (
                   <NotesWidget config={config.notes} />
                 )}
 
-
                 {config.system.enabled && (
-                  <div className="pt-2">
-                    <SystemWidget 
-                      config={config.system} 
-                      isOnline={isOnline} 
-                      lastHeartbeat={lastHeartbeat} 
+                  <div className="pt-1 shrink-0">
+                    <SystemWidget
+                      config={config.system}
+                      isOnline={isOnline}
+                      lastHeartbeat={lastHeartbeat}
                     />
                   </div>
                 )}
               </div>
             </main>
-          </>
+          </div>
         )}
       </div>
 

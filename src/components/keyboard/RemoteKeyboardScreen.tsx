@@ -1,6 +1,25 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { AppConfig, AmbientDimmingConfig } from '../../types/config';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  AppConfig,
+  AmbientDimmingConfig,
+  DayMealPlan,
+  GroceryAisle,
+  KitchenConfig,
+  MealDayKey,
+  NavigationConfig,
+} from '../../types/config';
+import { DEFAULT_KITCHEN_CONFIG, DEFAULT_NAVIGATION_CONFIG } from '../../constants/defaultConfig';
 import { DEFAULT_AMBIENT_DIMMING, resolveAmbientDimming } from '../../utils/ambientDimming';
+import {
+  AISLE_LABELS,
+  GROCERY_AISLES,
+  MEAL_DAYS,
+  QUICK_TIMER_PRESETS,
+  formatDurationClock,
+  getTodayMealKey,
+  getTimerRemainingSeconds,
+  isTimerComplete,
+} from '../../utils/kitchenHelpers';
 import { NowPlayingState } from '../widgets/NowPlayingBar';
 import {
   Keyboard,
@@ -22,16 +41,17 @@ import {
   Check,
   RefreshCw,
   Trash2,
-  Smartphone,
   Sliders,
   Home,
   Calendar,
+  CloudSun,
+  UtensilsCrossed,
   Star,
   Gift,
   Zap,
   Music,
   Settings,
-  Sparkles,
+  MoonStar,
   PartyPopper,
   Moon,
   Sun,
@@ -42,8 +62,14 @@ import {
   SkipForward,
   Volume1,
   Volume2,
-  ExternalLink,
   Save,
+  Plus,
+  Timer,
+  RotateCcw,
+  CheckCheck,
+  BellRing,
+  CalendarPlus,
+  ListChecks,
 } from 'lucide-react';
 
 interface KeyboardStatus {
@@ -72,7 +98,15 @@ interface RemoteKeyboardScreenProps {
   onBackToDisplay: () => void;
 }
 
-type CompanionTab = 'remote' | 'settings' | 'keyboard';
+type CompanionTab = 'remote' | 'household' | 'controls' | 'keyboard';
+
+function formatTodayIso(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
   onBackToDisplay,
@@ -84,6 +118,31 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [nowPlaying, setNowPlaying] = useState<NowPlayingState | null>(null);
   const [savingSettings, setSavingSettings] = useState<boolean>(false);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  // Household editing states
+  const todayMealKey = useMemo(() => getTodayMealKey(), []);
+  const [selectedMealDay, setSelectedMealDay] = useState<MealDayKey>(todayMealKey);
+  const [mealDraft, setMealDraft] = useState<DayMealPlan>({
+    breakfast: '',
+    lunch: '',
+    dinner: '',
+    notes: '',
+  });
+  const [newGroceryName, setNewGroceryName] = useState<string>('');
+  const [newGroceryQty, setNewGroceryQty] = useState<string>('');
+  const [newGroceryAisle, setNewGroceryAisle] = useState<GroceryAisle>('produce');
+  const [newChecklistText, setNewChecklistText] = useState<string>('');
+
+  // Quick Calendar Event form state
+  const [eventTitle, setEventTitle] = useState<string>('');
+  const [eventDate, setEventDate] = useState<string>(() => formatTodayIso());
+  const [eventAllDay, setEventAllDay] = useState<boolean>(false);
+  const [eventStartTime, setEventStartTime] = useState<string>('18:00');
+  const [eventEndTime, setEventEndTime] = useState<string>('19:00');
+  const [eventLocation, setEventLocation] = useState<string>('');
 
   // Keyboard tab state
   const [status, setStatus] = useState<KeyboardStatus | null>(null);
@@ -92,15 +151,13 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [freeText, setFreeText] = useState<string>('');
-  const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [copiedInstall, setCopiedInstall] = useState<boolean>(false);
 
   const showNotice = useCallback((type: 'success' | 'error', text: string) => {
     setFeedback({ type, text });
     window.setTimeout(() => {
       setFeedback((prev) => (prev?.text === text ? null : prev));
-    }, 3200);
+    }, 3000);
   }, []);
 
   const loadCompanionData = useCallback(async () => {
@@ -136,7 +193,7 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
         setStatus(data);
       }
     } catch {
-      // Ignore transient network errors
+      // Non-fatal
     } finally {
       setLoadingStatus(false);
     }
@@ -146,7 +203,6 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
     loadCompanionData();
     loadKeyboardStatus();
     const interval = window.setInterval(() => {
-      // Refresh live wall state & Now Playing gently while phone remote is open
       fetch('/api/remote/state')
         .then((r) => (r.ok ? r.json() : null))
         .then((s) => {
@@ -163,7 +219,31 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
     return () => window.clearInterval(interval);
   }, [loadCompanionData, loadKeyboardStatus]);
 
-  // Send live command to the wall display
+  // Keep meal draft synced when selected day or server config changes
+  const kitchen: KitchenConfig = config?.kitchen || DEFAULT_KITCHEN_CONFIG;
+  useEffect(() => {
+    const plan = kitchen.meals?.[selectedMealDay] || DEFAULT_KITCHEN_CONFIG.meals[selectedMealDay];
+    setMealDraft({
+      breakfast: plan.breakfast || '',
+      lunch: plan.lunch || '',
+      dinner: plan.dinner || '',
+      notes: plan.notes || '',
+    });
+  }, [selectedMealDay, kitchen.meals]);
+
+  // Live tick while timers are running
+  const hasRunningTimers = useMemo(
+    () => (kitchen.timers || []).some((t) => t.status === 'running'),
+    [kitchen.timers]
+  );
+
+  useEffect(() => {
+    if (!hasRunningTimers) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 500);
+    return () => window.clearInterval(id);
+  }, [hasRunningTimers]);
+
   const sendWallCommand = async (
     payload: Record<string, unknown>,
     successLabel: string,
@@ -190,8 +270,7 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
     }
   };
 
-  // Persist config updates from phone directly to the Pi (server auto-broadcasts config_updated to wall)
-  const saveUpdatedConfig = async (nextConfig: AppConfig, toastText = 'Updated wall display') => {
+  const saveUpdatedConfig = async (nextConfig: AppConfig, toastText = 'Synced with wall display') => {
     setSavingSettings(true);
     setConfig(nextConfig);
     try {
@@ -203,10 +282,10 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
       if (res.ok) {
         showNotice('success', toastText);
       } else {
-        showNotice('error', 'Failed to save changes to Raspberry Pi.');
+        showNotice('error', 'Failed to save changes.');
       }
     } catch {
-      showNotice('error', 'Network error saving settings.');
+      showNotice('error', 'Network error saving changes.');
     } finally {
       setSavingSettings(false);
     }
@@ -215,7 +294,7 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
   const updateAmbientDimming = (
     patch: Partial<AmbientDimmingConfig>,
     persistImmediately = false,
-    toastText = 'Updated brightness schedule'
+    toastText = 'Updated brightness'
   ) => {
     if (!config) return;
     const current: AmbientDimmingConfig = {
@@ -230,6 +309,224 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
     if (persistImmediately) {
       void saveUpdatedConfig(nextConfig, toastText);
     }
+  };
+
+  const updateNavigationToggle = (key: keyof NavigationConfig, checked: boolean, label: string) => {
+    if (!config) return;
+    const nextNav: NavigationConfig = {
+      ...DEFAULT_NAVIGATION_CONFIG,
+      ...(config.navigation || {}),
+      [key]: checked,
+    };
+    const nextConfig: AppConfig = {
+      ...config,
+      navigation: nextNav,
+      ...(key === 'showAdvent' && config.advent
+        ? { advent: { ...config.advent, enabled: checked } }
+        : {}),
+      ...(key === 'showHomeAssistant' && config.homeAssistant
+        ? { homeAssistant: { ...config.homeAssistant, enabled: checked } }
+        : {}),
+      ...(key === 'showMusicAssistant' && config.homeAssistant
+        ? { homeAssistant: { ...config.homeAssistant, musicAssistantEnabled: checked } }
+        : {}),
+    };
+    void saveUpdatedConfig(nextConfig, `${label} ${checked ? 'added to' : 'hidden from'} Home Bar`);
+  };
+
+  // Kitchen API handlers
+  const handleAddGrocery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newGroceryName.trim();
+    if (!clean) return;
+    setBusyAction('add-grocery');
+    try {
+      const res = await fetch('/api/kitchen/groceries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: clean,
+          quantity: newGroceryQty.trim() || undefined,
+          aisle: newGroceryAisle,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.kitchen) {
+        setConfig((prev) => (prev ? { ...prev, kitchen: data.kitchen } : prev));
+        setNewGroceryName('');
+        setNewGroceryQty('');
+        showNotice('success', `Added "${clean}" to Grocery List`);
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleToggleGrocery = async (id: string, checked: boolean) => {
+    const res = await fetch(`/api/kitchen/groceries/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ checked }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.kitchen) {
+      setConfig((prev) => (prev ? { ...prev, kitchen: data.kitchen } : prev));
+    }
+  };
+
+  const handleDeleteGrocery = async (id: string) => {
+    const res = await fetch(`/api/kitchen/groceries/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.kitchen) {
+      setConfig((prev) => (prev ? { ...prev, kitchen: data.kitchen } : prev));
+    }
+  };
+
+  const handleClearCheckedGroceries = async () => {
+    const res = await fetch('/api/kitchen/groceries/clear-checked', { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.kitchen) {
+      setConfig((prev) => (prev ? { ...prev, kitchen: data.kitchen } : prev));
+      showNotice('success', 'Cleared checked items');
+    }
+  };
+
+  const handleSaveMealPlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusyAction('save-meal');
+    try {
+      const res = await fetch('/api/kitchen/meals', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          day: selectedMealDay,
+          ...mealDraft,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.kitchen) {
+        setConfig((prev) => (prev ? { ...prev, kitchen: data.kitchen } : prev));
+        const dayLabel = MEAL_DAYS.find((d) => d.key === selectedMealDay)?.label || 'Day';
+        showNotice('success', `Saved ${dayLabel} meal plan`);
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleStartPresetTimer = async (label: string, seconds: number) => {
+    setBusyAction(`timer-${seconds}`);
+    try {
+      const res = await fetch('/api/kitchen/timers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label, durationSeconds: seconds, autoStart: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.kitchen) {
+        setConfig((prev) => (prev ? { ...prev, kitchen: data.kitchen } : prev));
+        showNotice('success', `Started ${label} timer on wall`);
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleTimerAction = async (
+    id: string,
+    action: 'pause' | 'resume' | 'reset' | 'add',
+    addSeconds?: number
+  ) => {
+    const res = await fetch(`/api/kitchen/timers/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, addSeconds }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.kitchen) {
+      setConfig((prev) => (prev ? { ...prev, kitchen: data.kitchen } : prev));
+    }
+  };
+
+  const handleDeleteTimer = async (id: string) => {
+    const res = await fetch(`/api/kitchen/timers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.kitchen) {
+      setConfig((prev) => (prev ? { ...prev, kitchen: data.kitchen } : prev));
+    }
+  };
+
+  // Calendar event quick-add
+  const handleCreateCalendarEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const title = eventTitle.trim();
+    if (!title || !eventDate) return;
+    setBusyAction('add-event');
+    try {
+      const start = eventAllDay ? `${eventDate}T00:00:00` : `${eventDate}T${eventStartTime}:00`;
+      const end = eventAllDay ? `${eventDate}T23:59:59` : `${eventDate}T${eventEndTime}:00`;
+      const res = await fetch('/api/calendar/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          start,
+          end,
+          allDay: eventAllDay,
+          location: eventLocation.trim() || undefined,
+          color: '#38bdf8',
+        }),
+      });
+      if (res.ok) {
+        setEventTitle('');
+        setEventLocation('');
+        showNotice('success', `Added "${title}" to wall calendar`);
+      } else {
+        showNotice('error', 'Could not add calendar event.');
+      }
+    } catch {
+      showNotice('error', 'Network error adding event.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  // Home Dashboard Checklist quick edit
+  const handleAddChecklistItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = newChecklistText.trim();
+    if (!config || !text) return;
+    const nextList = [
+      ...(config.notes?.checklist || []),
+      { id: `chk-${Date.now()}`, text, completed: false },
+    ];
+    setNewChecklistText('');
+    await saveUpdatedConfig(
+      { ...config, notes: { ...config.notes, checklist: nextList } },
+      'Added to Home checklist'
+    );
+  };
+
+  const handleToggleChecklistItem = async (id: string) => {
+    if (!config) return;
+    const nextList = (config.notes?.checklist || []).map((item) =>
+      item.id === id ? { ...item, completed: !item.completed } : item
+    );
+    await saveUpdatedConfig(
+      { ...config, notes: { ...config.notes, checklist: nextList } },
+      'Updated Home checklist'
+    );
+  };
+
+  const handleDeleteChecklistItem = async (id: string) => {
+    if (!config) return;
+    const nextList = (config.notes?.checklist || []).filter((item) => item.id !== id);
+    await saveUpdatedConfig(
+      { ...config, notes: { ...config.notes, checklist: nextList } },
+      'Removed checklist item'
+    );
   };
 
   const sendMusicCommand = async (
@@ -281,16 +578,16 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
         showNotice(
           'success',
           followKey === 'Tab'
-            ? 'Sent username and pressed Tab on Pi'
+            ? 'Sent username and pressed Tab'
             : followKey === 'Return'
-            ? 'Sent password and pressed Enter on Pi'
-            : 'Sent text to Pi screen'
+            ? 'Sent password and pressed Enter'
+            : 'Sent text to wall display'
         );
       } else {
-        showNotice('error', data.message || 'Could not send keystrokes to Raspberry Pi.');
+        showNotice('error', data.message || 'Could not send keystrokes.');
       }
     } catch {
-      showNotice('error', 'Network error contacting the Raspberry Pi.');
+      showNotice('error', 'Network error contacting device.');
     } finally {
       setBusyAction(null);
     }
@@ -306,12 +603,12 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        showNotice('success', `Sent ${label} to Pi`);
+        showNotice('success', `Sent ${label}`);
       } else {
         showNotice('error', data.message || `Failed to send ${label}.`);
       }
     } catch {
-      showNotice('error', 'Network error contacting the Raspberry Pi.');
+      showNotice('error', 'Network error contacting device.');
     } finally {
       setBusyAction(null);
     }
@@ -327,13 +624,13 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        showNotice('success', data.message || 'Toggled Raspberry Pi OS keyboard');
+        showNotice('success', data.message || 'Toggled on-screen keyboard');
         loadKeyboardStatus();
       } else {
-        showNotice('error', data.message || 'Could not toggle Pi OS keyboard.');
+        showNotice('error', data.message || 'Could not toggle keyboard.');
       }
     } catch {
-      showNotice('error', 'Network error contacting the Raspberry Pi.');
+      showNotice('error', 'Network error contacting device.');
     } finally {
       setBusyAction(null);
     }
@@ -371,246 +668,156 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
     ...(config?.ambientDimming || {}),
   };
   const resolvedDim = resolveAmbientDimming(ambientCfg);
+  const navCfg: NavigationConfig = {
+    ...DEFAULT_NAVIGATION_CONFIG,
+    ...(config?.navigation || {}),
+  };
   const needsPiKeyTools = status && !status.hasTyper && !status.hasOsk;
 
   const wallNavButtons: Array<{
     id: string;
     label: string;
-    icon: React.ReactNode;
-    visible: boolean;
+    icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: 'home', label: 'Home', icon: <Home className="w-5 h-5 text-sky-400" />, visible: true },
-    { id: 'calendar', label: 'Calendar', icon: <Calendar className="w-5 h-5 text-indigo-400" />, visible: true },
-    { id: 'rewards', label: 'Reward Chart', icon: <Star className="w-5 h-5 text-amber-400" />, visible: true },
-    {
-      id: 'home-assistant',
-      label: 'Home Assistant',
-      icon: <Zap className="w-5 h-5 text-sky-400" />,
-      visible: config?.homeAssistant?.enabled !== false,
-    },
-    {
-      id: 'music-assistant',
-      label: 'Music Assistant',
-      icon: <Music className="w-5 h-5 text-emerald-400" />,
-      visible: config?.homeAssistant?.musicAssistantEnabled !== false,
-    },
-    {
-      id: 'advent',
-      label: 'Advent',
-      icon: <Gift className="w-5 h-5 text-emerald-400" />,
-      visible: config?.advent?.enabled === true,
-    },
-    { id: 'settings', label: 'Wall Settings', icon: <Settings className="w-5 h-5 text-slate-300" />, visible: true },
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'calendar', label: 'Calendar', icon: Calendar },
+    { id: 'weather', label: 'Weather', icon: CloudSun },
+    { id: 'kitchen', label: 'Kitchen', icon: UtensilsCrossed },
+    { id: 'rewards', label: 'Rewards', icon: Star },
+    { id: 'advent', label: 'Advent', icon: Gift },
+    { id: 'home-assistant', label: 'Home Assistant', icon: Zap },
+    { id: 'music-assistant', label: 'Music', icon: Music },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
+  const groceries = kitchen.groceries || [];
+  const uncheckedGroceries = groceries.filter((g) => !g.checked).length;
+  const checkedGroceries = groceries.filter((g) => g.checked).length;
+
+  const currentWallLabel = wallState?.isScreensaverActive
+    ? 'Screen Saver'
+    : wallState?.isPartyActive
+    ? 'Party Mode'
+    : (wallState?.activeTab || 'home')
+        .split('-')
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+
   return (
-    <div className="min-h-screen w-full bg-[#090d16] text-white overflow-y-auto px-4 pt-5 pb-24">
-      <div className="max-w-xl mx-auto space-y-5">
-        {/* Compact Header */}
-        <header className="flex items-center justify-between gap-3">
+    <div className="min-h-screen w-full bg-[#090d16] text-white overflow-y-auto">
+      {/* Subtle Calm Ambient Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 80% 45% at 50% -10%, rgba(56, 189, 248, 0.12), transparent 70%)',
+        }}
+      />
+
+      {/* Compact Sticky Top App Bar */}
+      <header className="sticky top-0 z-30 bg-[#090d16]/80 backdrop-blur-xl border-b border-white/[0.08]">
+        <div className="max-w-5xl mx-auto px-4 md:px-6 h-[56px] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-center text-sky-400 shrink-0">
-              <Smartphone className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white truncate">
-                Lumina Home Remote
-              </h1>
-              <p className="text-xs text-slate-400 truncate">
-                Local Wi-Fi Companion ·{' '}
-                {wallState?.isScreensaverActive
-                  ? 'Wall: Screen Saver'
-                  : wallState?.isPartyActive
-                  ? 'Wall: Party Mode'
-                  : `Wall: ${(wallState?.activeTab || 'home').replace('-', ' ')}`}
-              </p>
-            </div>
+            <span className="text-[16px] font-semibold tracking-[-0.02em] text-white whitespace-nowrap shrink-0">
+              Lumina Companion
+            </span>
+            <span aria-hidden="true" className="text-white/25 hidden sm:inline">·</span>
+            <span className="text-[13px] text-white/55 truncate hidden sm:inline">
+              Wall: {currentWallLabel}
+            </span>
           </div>
+
+          {/* Desktop Inline Tabs */}
+          <nav
+            aria-label="Companion Sections"
+            className="hidden md:flex items-center gap-1 p-1 rounded-full bg-white/[0.05] border border-white/[0.08]"
+          >
+            {(
+              [
+                { id: 'remote', label: 'Remote' },
+                { id: 'household', label: 'Household' },
+                { id: 'controls', label: 'Controls' },
+                { id: 'keyboard', label: 'Keyboard' },
+              ] as Array<{ id: CompanionTab; label: string }>
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`min-h-[34px] px-4 rounded-full text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeTab === t.id
+                    ? 'bg-sky-400/22 text-white border border-sky-300/30'
+                    : 'text-white/65 hover:text-white border border-transparent'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
 
           <button
             type="button"
             onClick={onBackToDisplay}
-            className="min-h-[40px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            className="min-h-[38px] px-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.10] text-[13px] font-medium text-white flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <Monitor className="w-4 h-4 text-sky-400" />
-            <span>Display</span>
-          </button>
-        </header>
-
-        {/* Segmented Companion Tab Switcher */}
-        <div
-          role="tablist"
-          aria-label="Remote Companion Sections"
-          className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-slate-900 border border-slate-800"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'remote'}
-            onClick={() => setActiveTab('remote')}
-            className={`min-h-[44px] rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'remote'
-                ? 'bg-sky-500 text-slate-950 shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
-            }`}
-          >
-            <Monitor className="w-4 h-4 shrink-0" />
-            <span>Remote</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'settings'}
-            onClick={() => setActiveTab('settings')}
-            className={`min-h-[44px] rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'settings'
-                ? 'bg-sky-500 text-slate-950 shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
-            }`}
-          >
-            <Sliders className="w-4 h-4 shrink-0" />
-            <span>Quick Settings</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'keyboard'}
-            onClick={() => setActiveTab('keyboard')}
-            className={`min-h-[44px] rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'keyboard'
-                ? 'bg-sky-500 text-slate-950 shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
-            }`}
-          >
-            <Keyboard className="w-4 h-4 shrink-0" />
-            <span>Keyboard</span>
+            <Monitor className="w-4 h-4 text-sky-300" />
+            <span>Wall View</span>
           </button>
         </div>
+      </header>
 
-        {/* Live Feedback Toast */}
+      {/* Main Content Workspace */}
+      <main className="relative z-10 max-w-5xl mx-auto px-4 md:px-6 pt-5 pb-28 md:pb-10 space-y-5">
+        {/* Live Toast Feedback */}
         {feedback && (
           <div
-            className={`px-4 py-3 rounded-2xl border text-xs sm:text-sm font-medium flex items-center gap-2.5 ${
-              feedback.type === 'success'
-                ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
-                : 'bg-rose-500/15 border-rose-400/40 text-rose-200'
+            role="status"
+            aria-live="polite"
+            className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 hig-liquid-glass hig-sheet-enter px-4 py-2.5 rounded-full text-[13px] font-medium flex items-center gap-2 whitespace-nowrap ${
+              feedback.type === 'success' ? 'text-white border-sky-300/30' : 'text-rose-200 border-rose-400/40'
             }`}
           >
             {feedback.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-sky-300 shrink-0" />
             ) : (
-              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
+              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
             )}
             <span>{feedback.text}</span>
           </div>
         )}
 
         {/* ================================================================= */}
-        {/* TAB 1: LIVE WALL SCREEN REMOTE                                    */}
+        {/* TAB 1: REMOTE                                                     */}
         {/* ================================================================= */}
         {activeTab === 'remote' && (
-          <div className="space-y-4">
-            {/* Live Now Playing Controller (when Music Assistant has active media) */}
-            {nowPlaying?.available && nowPlaying.title && (
-              <section className="rounded-2xl bg-slate-900 border border-emerald-500/30 p-4 space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl overflow-hidden bg-emerald-500/15 border border-white/10 shrink-0 flex items-center justify-center">
-                    {nowPlaying.artworkUrl ? (
-                      <img
-                        src={nowPlaying.artworkUrl}
-                        alt={nowPlaying.title}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <Music className="w-5 h-5 text-emerald-300" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
-                      {nowPlaying.isPlaying ? 'Now Playing' : 'Paused'} · {nowPlaying.playerName || 'Music Assistant'}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-7 space-y-5">
+              {/* Wall Screen Switcher */}
+              <section className="hig-content-surface p-5 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-[16px] font-semibold text-white tracking-[-0.015em]">
+                      Wall Display Screen
+                    </h2>
+                    <p className="text-[12.5px] text-white/50 mt-0.5">
+                      Currently showing {currentWallLabel}
                     </p>
-                    <p className="text-sm font-bold text-white truncate mt-0.5">{nowPlaying.title}</p>
-                    {nowPlaying.artist && (
-                      <p className="text-xs text-slate-400 truncate">{nowPlaying.artist}</p>
-                    )}
                   </div>
-                </div>
-
-                <div className="grid grid-cols-5 gap-2">
                   <button
                     type="button"
-                    onClick={() => sendMusicCommand('volume_down')}
+                    onClick={() => sendWallCommand({ type: 'refresh' }, 'Refreshed wall display', 'refresh')}
                     disabled={busyAction !== null}
-                    className="min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center cursor-pointer active:scale-95"
-                    aria-label="Volume down"
+                    className="min-h-[40px] px-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.10] text-[13px] font-medium text-white flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Volume1 className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => sendMusicCommand('previous')}
-                    disabled={busyAction !== null}
-                    className="min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center cursor-pointer active:scale-95"
-                    aria-label="Previous track"
-                  >
-                    <SkipBack className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => sendMusicCommand('play_pause')}
-                    disabled={busyAction !== null}
-                    className="min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold flex items-center justify-center cursor-pointer active:scale-95"
-                    aria-label={nowPlaying.isPlaying ? 'Pause' : 'Play'}
-                  >
-                    {nowPlaying.isPlaying ? (
-                      <Pause className="w-4 h-4 fill-current" />
-                    ) : (
-                      <Play className="w-4 h-4 fill-current ml-0.5" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => sendMusicCommand('next')}
-                    disabled={busyAction !== null}
-                    className="min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center cursor-pointer active:scale-95"
-                    aria-label="Next track"
-                  >
-                    <SkipForward className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => sendMusicCommand('volume_up')}
-                    disabled={busyAction !== null}
-                    className="min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center cursor-pointer active:scale-95"
-                    aria-label="Volume up"
-                  >
-                    <Volume2 className="w-4 h-4" />
+                    <RefreshCw className={`w-3.5 h-3.5 text-sky-300 ${busyAction === 'refresh' ? 'animate-spin' : ''}`} />
+                    <span>Refresh</span>
                   </button>
                 </div>
-              </section>
-            )}
 
-            {/* Switch Wall Display Screen */}
-            <section className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-white">Switch Wall Screen</h2>
-                <button
-                  type="button"
-                  onClick={() => sendWallCommand({ type: 'refresh' }, 'Refreshed wall display', 'refresh')}
-                  disabled={busyAction !== null}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${busyAction === 'refresh' ? 'animate-spin text-sky-400' : ''}`} />
-                  <span>Refresh Wall</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                {wallNavButtons
-                  .filter((btn) => btn.visible)
-                  .map((btn) => {
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {wallNavButtons.map((btn) => {
+                    const Icon = btn.icon;
                     const isCurrent =
                       wallState?.activeTab === btn.id &&
                       !wallState.isScreensaverActive &&
@@ -627,334 +834,897 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
                           )
                         }
                         disabled={busyAction !== null}
-                        className={`min-h-[54px] px-3.5 py-2.5 rounded-xl border text-left flex items-center gap-3 transition-all active:scale-95 cursor-pointer ${
+                        className={`min-h-[54px] px-3.5 rounded-2xl border text-left flex items-center gap-3 transition-colors active:scale-[0.98] cursor-pointer ${
                           isCurrent
-                            ? 'bg-sky-500/20 border-sky-400/60 text-white shadow-sm'
-                            : 'bg-slate-950/70 hover:bg-slate-800 border-slate-800 text-slate-200'
+                            ? 'bg-sky-400/20 border-sky-300/40 text-white'
+                            : 'bg-white/[0.03] hover:bg-white/[0.08] border-white/[0.08] text-white/80'
                         }`}
                       >
-                        <span className="shrink-0">{btn.icon}</span>
-                        <span className="text-sm font-semibold truncate">{btn.label}</span>
+                        <Icon className={`w-[18px] h-[18px] shrink-0 ${isCurrent ? 'text-sky-300' : 'text-white/60'}`} />
+                        <span className="text-[13.5px] font-medium truncate">{btn.label}</span>
                       </button>
                     );
                   })}
-              </div>
-            </section>
+                </div>
+              </section>
 
-            {/* Instant Display Modes */}
-            <section className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
-              <h2 className="text-sm font-bold text-white">Display Modes</h2>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    sendWallCommand(
-                      { type: 'screensaver', active: !wallState?.isScreensaverActive },
-                      wallState?.isScreensaverActive ? 'Woke wall from Screen Saver' : 'Started Screen Saver',
-                      'screensaver'
-                    )
-                  }
-                  disabled={busyAction !== null}
-                  className={`min-h-[52px] px-3.5 rounded-xl border font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer ${
-                    wallState?.isScreensaverActive
-                      ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
-                      : 'bg-slate-950/70 hover:bg-slate-800 border-slate-800 text-slate-200'
-                  }`}
-                >
-                  <Sparkles className="w-4 h-4 shrink-0" />
-                  <span>{wallState?.isScreensaverActive ? 'Wake Screen' : 'Screen Saver'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    sendWallCommand(
-                      { type: 'party', active: !wallState?.isPartyActive },
-                      wallState?.isPartyActive ? 'Exited Party Mode' : 'Launched Party Mode',
-                      'party'
-                    )
-                  }
-                  disabled={busyAction !== null}
-                  className={`min-h-[52px] px-3.5 rounded-xl border font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer ${
-                    wallState?.isPartyActive
-                      ? 'bg-pink-500 text-white border-pink-300 font-bold'
-                      : 'bg-slate-950/70 hover:bg-slate-800 border-slate-800 text-slate-200'
-                  }`}
-                >
-                  <PartyPopper className="w-4 h-4 shrink-0" />
-                  <span>{wallState?.isPartyActive ? 'Exit Party' : 'Party Mode'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => sendWallCommand({ type: 'briefing' }, 'Opened Daily Briefing on wall', 'briefing')}
-                  disabled={busyAction !== null}
-                  className="min-h-[52px] px-3.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 text-slate-200 font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
-                >
-                  <Sun className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span>Daily Briefing</span>
-                </button>
-
-                {config && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextNight = !config.screensaver?.nightMode;
-                      void saveUpdatedConfig(
-                        {
-                          ...config,
-                          screensaver: { ...config.screensaver, nightMode: nextNight },
-                        },
-                        nextNight ? 'Night Mode enabled' : 'Night Mode disabled'
-                      );
-                    }}
-                    disabled={savingSettings}
-                    className={`min-h-[52px] px-3.5 rounded-xl border font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer ${
-                      config.screensaver?.nightMode
-                        ? 'bg-rose-500/25 border-rose-400/60 text-rose-200 font-bold'
-                        : 'bg-slate-950/70 hover:bg-slate-800 border-slate-800 text-slate-200'
-                    }`}
-                  >
-                    <Moon className="w-4 h-4 shrink-0" />
-                    <span>{config.screensaver?.nightMode ? 'Night Mode On' : 'Night Mode'}</span>
-                  </button>
-                )}
-              </div>
-            </section>
-
-            {/* Live Ambient Brightness / Dimming Control */}
-            {config && (
-              <section className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-sm font-bold text-white">Wall Screen Brightness</h2>
-                    <p className="text-xs text-slate-400 mt-0.5">{resolvedDim.label}</p>
-                  </div>
+              {/* Display Modes */}
+              <section className="hig-content-surface p-5 space-y-3.5">
+                <h2 className="text-[16px] font-semibold text-white tracking-[-0.015em]">
+                  Display Modes
+                </h2>
+                <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() =>
-                      updateAmbientDimming(
-                        { manualOverrideDim: null },
-                        true,
-                        'Switched wall back to Auto schedule'
+                      sendWallCommand(
+                        { type: 'screensaver', active: !wallState?.isScreensaverActive },
+                        wallState?.isScreensaverActive ? 'Woke wall display' : 'Started Screen Saver',
+                        'screensaver'
                       )
                     }
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                      ambientCfg.manualOverrideDim == null
-                        ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200'
-                        : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'
+                    disabled={busyAction !== null}
+                    className={`min-h-[52px] px-4 rounded-2xl border text-[13.5px] font-medium flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer ${
+                      wallState?.isScreensaverActive
+                        ? 'bg-sky-400 text-slate-950 border-sky-300 font-semibold'
+                        : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-white'
                     }`}
                   >
-                    Auto Schedule
+                    <MoonStar className="w-4 h-4 shrink-0" />
+                    <span>{wallState?.isScreensaverActive ? 'Wake Screen' : 'Screen Saver'}</span>
                   </button>
-                </div>
 
-                <div className="flex items-center gap-3 pt-1">
-                  <Moon className="w-4 h-4 text-slate-400 shrink-0" />
-                  <input
-                    type="range"
-                    min={15}
-                    max={100}
-                    step={5}
-                    value={100 - resolvedDim.dimPercent}
-                    onChange={(e) => {
-                      const brightness = Number(e.target.value);
-                      updateAmbientDimming({ manualOverrideDim: 100 - brightness }, false);
-                    }}
-                    onMouseUp={(e) => {
-                      const brightness = Number((e.target as HTMLInputElement).value);
-                      updateAmbientDimming(
-                        { manualOverrideDim: 100 - brightness },
-                        true,
-                        `Wall brightness set to ${brightness}%`
-                      );
-                    }}
-                    onTouchEnd={(e) => {
-                      const brightness = Number((e.target as HTMLInputElement).value);
-                      updateAmbientDimming(
-                        { manualOverrideDim: 100 - brightness },
-                        true,
-                        `Wall brightness set to ${brightness}%`
-                      );
-                    }}
-                    aria-label="Wall screen brightness"
-                    className="flex-1 accent-sky-400 h-2 cursor-pointer"
-                  />
-                  <Sun className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span className="text-xs font-mono text-sky-300 w-10 text-right shrink-0">
-                    {100 - resolvedDim.dimPercent}%
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      sendWallCommand(
+                        { type: 'party', active: !wallState?.isPartyActive },
+                        wallState?.isPartyActive ? 'Exited Party Mode' : 'Launched Party Mode',
+                        'party'
+                      )
+                    }
+                    disabled={busyAction !== null}
+                    className={`min-h-[52px] px-4 rounded-2xl border text-[13.5px] font-medium flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer ${
+                      wallState?.isPartyActive
+                        ? 'bg-sky-400 text-slate-950 border-sky-300 font-semibold'
+                        : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-white'
+                    }`}
+                  >
+                    <PartyPopper className="w-4 h-4 shrink-0" />
+                    <span>{wallState?.isPartyActive ? 'Exit Party' : 'Party Mode'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => sendWallCommand({ type: 'briefing' }, 'Opened Daily Briefing', 'briefing')}
+                    disabled={busyAction !== null}
+                    className="min-h-[52px] px-4 rounded-2xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-white text-[13.5px] font-medium flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer"
+                  >
+                    <Sun className="w-4 h-4 text-sky-300 shrink-0" />
+                    <span>Daily Briefing</span>
+                  </button>
+
+                  {config && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextNight = !config.screensaver?.nightMode;
+                        void saveUpdatedConfig(
+                          {
+                            ...config,
+                            screensaver: { ...config.screensaver, nightMode: nextNight },
+                          },
+                          nextNight ? 'Night Mode enabled' : 'Night Mode disabled'
+                        );
+                      }}
+                      disabled={savingSettings}
+                      className={`min-h-[52px] px-4 rounded-2xl border text-[13.5px] font-medium flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer ${
+                        config.screensaver?.nightMode
+                          ? 'bg-rose-500/22 border-rose-400/45 text-rose-200 font-semibold'
+                          : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-white'
+                      }`}
+                    >
+                      <Moon className="w-4 h-4 shrink-0" />
+                      <span>{config.screensaver?.nightMode ? 'Night Mode On' : 'Night Mode'}</span>
+                    </button>
+                  )}
                 </div>
               </section>
-            )}
+            </div>
+
+            <div className="lg:col-span-5 space-y-5">
+              {/* Live Wall Brightness */}
+              {config && (
+                <section className="hig-content-surface p-5 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-[16px] font-semibold text-white tracking-[-0.015em]">
+                        Wall Brightness
+                      </h2>
+                      <p className="text-[12.5px] text-white/50 mt-0.5">{resolvedDim.label}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateAmbientDimming(
+                          { manualOverrideDim: null },
+                          true,
+                          'Returned to Auto Schedule'
+                        )
+                      }
+                      className={`min-h-[36px] px-3.5 rounded-full text-[12.5px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                        ambientCfg.manualOverrideDim == null
+                          ? 'bg-sky-400/20 border-sky-300/35 text-sky-200'
+                          : 'bg-white/[0.06] hover:bg-white/[0.11] border-white/[0.09] text-white/75'
+                      }`}
+                    >
+                      Auto
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <Moon className="w-4 h-4 text-white/50 shrink-0" />
+                    <input
+                      type="range"
+                      min={15}
+                      max={100}
+                      step={5}
+                      value={100 - resolvedDim.dimPercent}
+                      onChange={(e) => {
+                        const brightness = Number(e.target.value);
+                        updateAmbientDimming({ manualOverrideDim: 100 - brightness }, false);
+                      }}
+                      onMouseUp={(e) => {
+                        const brightness = Number((e.target as HTMLInputElement).value);
+                        updateAmbientDimming(
+                          { manualOverrideDim: 100 - brightness },
+                          true,
+                          `Brightness set to ${brightness}%`
+                        );
+                      }}
+                      onTouchEnd={(e) => {
+                        const brightness = Number((e.target as HTMLInputElement).value);
+                        updateAmbientDimming(
+                          { manualOverrideDim: 100 - brightness },
+                          true,
+                          `Brightness set to ${brightness}%`
+                        );
+                      }}
+                      aria-label="Wall screen brightness"
+                      className="flex-1 accent-sky-400 h-2 cursor-pointer"
+                    />
+                    <Sun className="w-4 h-4 text-sky-300 shrink-0" />
+                    <span className="text-[13px] font-semibold hig-tabular text-white w-10 text-right shrink-0">
+                      {100 - resolvedDim.dimPercent}%
+                    </span>
+                  </div>
+                </section>
+              )}
+
+              {/* Live Now Playing Controller */}
+              {nowPlaying?.available && nowPlaying.title && (
+                <section className="hig-content-surface p-5 space-y-4">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-xl overflow-hidden bg-white/[0.06] border border-white/[0.10] shrink-0 flex items-center justify-center">
+                      {nowPlaying.artworkUrl ? (
+                        <img
+                          src={nowPlaying.artworkUrl}
+                          alt={nowPlaying.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Music className="w-5 h-5 text-sky-300" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[12px] text-sky-300 font-medium truncate">
+                        {nowPlaying.isPlaying ? 'Now Playing' : 'Paused'} · {nowPlaying.playerName || 'Music Assistant'}
+                      </p>
+                      <p className="text-[15px] font-semibold text-white truncate">{nowPlaying.title}</p>
+                      {nowPlaying.artist && (
+                        <p className="text-[12.5px] text-white/55 truncate">{nowPlaying.artist}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-5 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => sendMusicCommand('volume_down')}
+                      disabled={busyAction !== null}
+                      className="min-h-[44px] rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-white/85 flex items-center justify-center cursor-pointer"
+                      aria-label="Volume down"
+                    >
+                      <Volume1 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => sendMusicCommand('previous')}
+                      disabled={busyAction !== null}
+                      className="min-h-[44px] rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-white flex items-center justify-center cursor-pointer"
+                      aria-label="Previous track"
+                    >
+                      <SkipBack className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => sendMusicCommand('play_pause')}
+                      disabled={busyAction !== null}
+                      className="min-h-[44px] rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 flex items-center justify-center cursor-pointer"
+                      aria-label={nowPlaying.isPlaying ? 'Pause' : 'Play'}
+                    >
+                      {nowPlaying.isPlaying ? (
+                        <Pause className="w-4 h-4 fill-current" />
+                      ) : (
+                        <Play className="w-4 h-4 fill-current ml-0.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => sendMusicCommand('next')}
+                      disabled={busyAction !== null}
+                      className="min-h-[44px] rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-white flex items-center justify-center cursor-pointer"
+                      aria-label="Next track"
+                    >
+                      <SkipForward className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => sendMusicCommand('volume_up')}
+                      disabled={busyAction !== null}
+                      className="min-h-[44px] rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-white/85 flex items-center justify-center cursor-pointer"
+                      aria-label="Volume up"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </section>
+              )}
+
+              {/* Quick Household Summary Card */}
+              <section className="hig-content-surface p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[16px] font-semibold text-white">Household Snapshot</h2>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('household')}
+                    className="text-[13px] font-medium text-sky-300 hover:text-sky-200 cursor-pointer"
+                  >
+                    Open Editor
+                  </button>
+                </div>
+                <div className="divide-y divide-white/[0.08] border-t border-white/[0.08] text-[13.5px]">
+                  <div className="py-3 flex items-center justify-between gap-3">
+                    <span className="text-white/55">Tonight’s Dinner</span>
+                    <span className="text-white font-medium truncate max-w-[60%] text-right">
+                      {kitchen.meals?.[todayMealKey]?.dinner || 'Not planned'}
+                    </span>
+                  </div>
+                  <div className="py-3 flex items-center justify-between gap-3">
+                    <span className="text-white/55">Grocery List</span>
+                    <span className="text-white font-medium hig-tabular">
+                      {uncheckedGroceries} to buy
+                    </span>
+                  </div>
+                  <div className="py-3 flex items-center justify-between gap-3">
+                    <span className="text-white/55">Kitchen Timers</span>
+                    <span className="text-white font-medium hig-tabular">
+                      {(kitchen.timers || []).filter((t) => t.status === 'running').length} running
+                    </span>
+                  </div>
+                </div>
+              </section>
+            </div>
           </div>
         )}
 
         {/* ================================================================= */}
-        {/* TAB 2: QUICK SETTINGS (NO MORE FIDDLY WALL EDITING)               */}
+        {/* TAB 2: HOUSEHOLD (FULL LIVE EDITING FROM PHONE)                   */}
         {/* ================================================================= */}
-        {activeTab === 'settings' && (
-          <div className="space-y-4">
-            {!config ? (
-              <div className="rounded-2xl bg-slate-900 border border-slate-800 p-8 flex items-center justify-center gap-2 text-sm text-slate-400">
-                <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
-                <span>Loading Lumina Home settings...</span>
-              </div>
-            ) : (
-              <>
-                {/* Smarter Day / Evening / Night Auto-Dimming Schedule */}
-                <section className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-bold text-white">Auto-Dimming Schedule</h2>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        Automatically softens wall brightness across Day, Evening, and Night.
-                      </p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
+        {activeTab === 'household' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Left Column: Groceries + Timers */}
+            <div className="lg:col-span-6 space-y-5">
+              {/* Shared Grocery List */}
+              <section className="hig-content-surface p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-[16px] font-semibold text-white">Shared Grocery List</h2>
+                    <p className="text-[12.5px] text-white/50 mt-0.5 hig-tabular">
+                      {uncheckedGroceries} to buy · {checkedGroceries} checked
+                    </p>
+                  </div>
+                  {checkedGroceries > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearCheckedGroceries}
+                      className="min-h-[38px] px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] text-[12.5px] font-medium text-white flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <CheckCheck className="w-3.5 h-3.5 text-sky-300" />
+                      <span>Clear Checked</span>
+                    </button>
+                  )}
+                </div>
+
+                <form onSubmit={handleAddGrocery} className="space-y-2.5">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newGroceryName}
+                      onChange={(e) => setNewGroceryName(e.target.value)}
+                      placeholder="Add grocery item..."
+                      className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-xl bg-black/45 border border-white/[0.12] text-[14px] text-white placeholder:text-white/40 focus:outline-none focus:border-sky-400/60"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!newGroceryName.trim() || busyAction === 'add-grocery'}
+                      className="min-h-[44px] px-4 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:opacity-45 text-slate-950 font-semibold text-[13.5px] flex items-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newGroceryQty}
+                      onChange={(e) => setNewGroceryQty(e.target.value)}
+                      placeholder="Qty"
+                      className="w-28 min-h-[40px] px-3 rounded-xl bg-black/40 border border-white/[0.10] text-[13px] text-white placeholder:text-white/40 focus:outline-none focus:border-sky-400/60"
+                    />
+                    <select
+                      value={newGroceryAisle}
+                      onChange={(e) => setNewGroceryAisle(e.target.value as GroceryAisle)}
+                      className="flex-1 min-h-[40px] px-3 rounded-xl bg-black/40 border border-white/[0.10] text-[13px] text-white focus:outline-none focus:border-sky-400/60"
+                    >
+                      {GROCERY_AISLES.map((a) => (
+                        <option key={a.key} value={a.key} className="bg-slate-950">
+                          {a.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </form>
+
+                {groceries.length === 0 ? (
+                  <p className="py-6 text-center text-[13.5px] text-white/50">
+                    Your grocery list is empty.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-white/[0.07] border-t border-white/[0.07] max-h-[360px] overflow-y-auto agenda-scroll">
+                    {groceries.map((item) => (
+                      <div key={item.id} className="min-h-[50px] py-1.5 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleGrocery(item.id, !item.checked)}
+                          className="flex-1 min-w-0 min-h-[44px] flex items-center gap-3 text-left cursor-pointer"
+                        >
+                          <span
+                            className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 ${
+                              item.checked
+                                ? 'bg-sky-400 border-sky-400 text-slate-950'
+                                : 'border-white/30 bg-white/[0.04]'
+                            }`}
+                          >
+                            {item.checked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                          </span>
+                          <div className="min-w-0">
+                            <div
+                              className={`text-[14px] truncate ${
+                                item.checked ? 'line-through text-white/40' : 'text-white font-medium'
+                              }`}
+                            >
+                              {item.name}
+                            </div>
+                            <div className="text-[11.5px] text-white/45">
+                              {AISLE_LABELS[item.aisle]}
+                              {item.quantity ? ` · ${item.quantity}` : ''}
+                            </div>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteGrocery(item.id)}
+                          className="min-h-[44px] min-w-[44px] rounded-full text-white/40 hover:text-rose-300 flex items-center justify-center cursor-pointer shrink-0"
+                          aria-label={`Delete ${item.name}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* Kitchen Timers */}
+              <section className="hig-content-surface p-5 space-y-4">
+                <div>
+                  <h2 className="text-[16px] font-semibold text-white">Kitchen Timers</h2>
+                  <p className="text-[12.5px] text-white/50 mt-0.5">
+                    Start timers remotely — alerts chime on the wall display
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {QUICK_TIMER_PRESETS.map((preset) => (
+                    <button
+                      key={preset.seconds}
+                      type="button"
+                      onClick={() => handleStartPresetTimer(preset.defaultTitle, preset.seconds)}
+                      disabled={busyAction !== null}
+                      className="min-h-[48px] rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.08] px-2.5 py-2 flex flex-col items-center justify-center cursor-pointer active:scale-[0.98]"
+                    >
+                      <span className="text-[14px] font-semibold text-white hig-tabular">
+                        {preset.label}
+                      </span>
+                      <span className="text-[11px] text-white/50 truncate max-w-full">
+                        {preset.defaultTitle}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {(kitchen.timers || []).length > 0 && (
+                  <div className="space-y-2.5 pt-1">
+                    {kitchen.timers.map((timer) => {
+                      const remaining = getTimerRemainingSeconds(timer, nowMs);
+                      const done = isTimerComplete(timer, nowMs);
+                      return (
+                        <div
+                          key={timer.id}
+                          className={`rounded-2xl px-3.5 py-3 border flex items-center justify-between gap-2 ${
+                            done
+                              ? 'bg-amber-400/15 border-amber-300/40'
+                              : 'bg-white/[0.03] border-white/[0.08]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            {done ? (
+                              <BellRing className="w-4 h-4 text-amber-300 shrink-0" />
+                            ) : (
+                              <Timer className="w-4 h-4 text-sky-300 shrink-0" />
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-[13.5px] font-medium text-white truncate">
+                                {timer.label}
+                              </div>
+                              <div className="text-[18px] font-semibold hig-tabular text-white">
+                                {done ? 'Done' : formatDurationClock(remaining)}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {!done && (
+                              <button
+                                type="button"
+                                onClick={() => handleTimerAction(timer.id, 'add', 60)}
+                                className="min-h-[40px] px-2.5 rounded-full bg-white/[0.07] text-[12px] font-medium hig-tabular text-white cursor-pointer"
+                              >
+                                +1m
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleTimerAction(
+                                  timer.id,
+                                  done ? 'reset' : timer.status === 'running' ? 'pause' : 'resume'
+                                )
+                              }
+                              className="min-h-[40px] min-w-[40px] rounded-full bg-sky-400 text-slate-950 flex items-center justify-center cursor-pointer"
+                              aria-label={done ? 'Reset' : timer.status === 'running' ? 'Pause' : 'Start'}
+                            >
+                              {done ? (
+                                <RotateCcw className="w-4 h-4" />
+                              ) : timer.status === 'running' ? (
+                                <Pause className="w-4 h-4" />
+                              ) : (
+                                <Play className="w-4 h-4 ml-0.5" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTimer(timer.id)}
+                              className="min-h-[40px] min-w-[40px] rounded-full text-white/50 hover:text-rose-300 flex items-center justify-center cursor-pointer"
+                              aria-label="Delete timer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Right Column: Weekly Meal Editor + Quick Calendar Event + Home Checklist */}
+            <div className="lg:col-span-6 space-y-5">
+              {/* Weekly Meal Planner Editor */}
+              <section className="hig-content-surface p-5 space-y-4">
+                <div>
+                  <h2 className="text-[16px] font-semibold text-white">Weekly Meal Planner</h2>
+                  <p className="text-[12.5px] text-white/50 mt-0.5">
+                    Pick a day and update meals live on the wall display
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-7 gap-1">
+                  {MEAL_DAYS.map((day) => (
+                    <button
+                      key={day.key}
+                      type="button"
+                      onClick={() => setSelectedMealDay(day.key)}
+                      className={`min-h-[40px] rounded-xl text-[12.5px] font-medium transition-colors cursor-pointer ${
+                        selectedMealDay === day.key
+                          ? 'bg-sky-400/22 text-white border border-sky-300/35'
+                          : 'bg-white/[0.03] hover:bg-white/[0.07] text-white/60 border border-white/[0.06]'
+                      }`}
+                    >
+                      {day.short}
+                    </button>
+                  ))}
+                </div>
+
+                <form onSubmit={handleSaveMealPlan} className="space-y-3">
+                  <div>
+                    <label className="block text-[12px] text-white/55 mb-1">Breakfast</label>
+                    <input
+                      type="text"
+                      value={mealDraft.breakfast}
+                      onChange={(e) => setMealDraft({ ...mealDraft, breakfast: e.target.value })}
+                      className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/45 border border-white/[0.12] text-[14px] text-white focus:outline-none focus:border-sky-400/60"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] text-white/55 mb-1">Lunch</label>
+                    <input
+                      type="text"
+                      value={mealDraft.lunch}
+                      onChange={(e) => setMealDraft({ ...mealDraft, lunch: e.target.value })}
+                      className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/45 border border-white/[0.12] text-[14px] text-white focus:outline-none focus:border-sky-400/60"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] text-white/55 mb-1">Dinner</label>
+                    <input
+                      type="text"
+                      value={mealDraft.dinner}
+                      onChange={(e) => setMealDraft({ ...mealDraft, dinner: e.target.value })}
+                      className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/45 border border-white/[0.12] text-[14px] text-white focus:outline-none focus:border-sky-400/60"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] text-white/55 mb-1">Prep Note</label>
+                    <input
+                      type="text"
+                      value={mealDraft.notes || ''}
+                      onChange={(e) => setMealDraft({ ...mealDraft, notes: e.target.value })}
+                      placeholder="Optional note..."
+                      className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/45 border border-white/[0.12] text-[13.5px] text-white placeholder:text-white/35 focus:outline-none focus:border-sky-400/60"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busyAction === 'save-meal'}
+                    className="w-full min-h-[44px] rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-[13.5px] flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>Save {MEAL_DAYS.find((d) => d.key === selectedMealDay)?.label} Meals</span>
+                  </button>
+                </form>
+              </section>
+
+              {/* Quick Calendar Event Creator */}
+              <section className="hig-content-surface p-5 space-y-4">
+                <div className="flex items-center gap-2.5">
+                  <CalendarPlus className="w-4 h-4 text-sky-300" />
+                  <h2 className="text-[16px] font-semibold text-white">Add Calendar Event</h2>
+                </div>
+
+                <form onSubmit={handleCreateCalendarEvent} className="space-y-3">
+                  <input
+                    type="text"
+                    value={eventTitle}
+                    onChange={(e) => setEventTitle(e.target.value)}
+                    placeholder="Event title (e.g. Dentist, Football Practice)"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-black/45 border border-white/[0.12] text-[14px] text-white placeholder:text-white/40 focus:outline-none focus:border-sky-400/60"
+                  />
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <input
+                      type="date"
+                      value={eventDate}
+                      onChange={(e) => setEventDate(e.target.value)}
+                      className="min-h-[44px] px-3 rounded-xl bg-black/45 border border-white/[0.12] text-[13.5px] hig-tabular text-white focus:outline-none focus:border-sky-400/60"
+                    />
+                    <label className="min-h-[44px] px-3.5 rounded-xl bg-white/[0.04] border border-white/[0.09] flex items-center justify-between gap-2 text-[13px] text-white/80 cursor-pointer">
+                      <span>All Day</span>
                       <input
                         type="checkbox"
-                        checked={ambientCfg.enabled}
-                        onChange={(e) =>
-                          updateAmbientDimming(
-                            { enabled: e.target.checked, manualOverrideDim: null },
-                            true,
-                            e.target.checked ? 'Auto-dimming schedule enabled' : 'Auto-dimming disabled'
-                          )
-                        }
-                        className="sr-only peer"
+                        checked={eventAllDay}
+                        onChange={(e) => setEventAllDay(e.target.checked)}
+                        className="accent-sky-400 w-4 h-4"
                       />
-                      <div className="w-12 h-7 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-sky-500" />
                     </label>
                   </div>
 
-                  {ambientCfg.enabled && (
-                    <div className="space-y-3 pt-2 border-t border-slate-800">
-                      {/* Day Row */}
-                      <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
-                            <Sun className="w-3.5 h-3.5 text-amber-300" />
-                            <span>Day Start</span>
-                          </span>
-                          <input
-                            type="time"
-                            value={ambientCfg.dayStartTime}
-                            onChange={(e) => updateAmbientDimming({ dayStartTime: e.target.value })}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-white"
-                          />
-                        </div>
-                        <div className="flex items-center gap-2.5 text-xs text-slate-400">
-                          <span className="w-20 shrink-0">Brightness</span>
-                          <input
-                            type="range"
-                            min={20}
-                            max={100}
-                            step={5}
-                            value={100 - ambientCfg.dayDim}
-                            onChange={(e) => updateAmbientDimming({ dayDim: 100 - Number(e.target.value) })}
-                            className="flex-1 accent-amber-400"
-                          />
-                          <span className="font-mono text-slate-200 w-10 text-right">
-                            {100 - ambientCfg.dayDim}%
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Evening Row */}
-                      <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-orange-200 flex items-center gap-1.5">
-                            <Sunset className="w-3.5 h-3.5 text-orange-400" />
-                            <span>Evening Start</span>
-                          </span>
-                          <input
-                            type="time"
-                            value={ambientCfg.eveningStartTime}
-                            onChange={(e) => updateAmbientDimming({ eveningStartTime: e.target.value })}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-white"
-                          />
-                        </div>
-                        <div className="flex items-center gap-2.5 text-xs text-slate-400">
-                          <span className="w-20 shrink-0">Brightness</span>
-                          <input
-                            type="range"
-                            min={20}
-                            max={100}
-                            step={5}
-                            value={100 - ambientCfg.eveningDim}
-                            onChange={(e) => updateAmbientDimming({ eveningDim: 100 - Number(e.target.value) })}
-                            className="flex-1 accent-orange-400"
-                          />
-                          <span className="font-mono text-slate-200 w-10 text-right">
-                            {100 - ambientCfg.eveningDim}%
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Night Row */}
-                      <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-indigo-200 flex items-center gap-1.5">
-                            <Moon className="w-3.5 h-3.5 text-indigo-400" />
-                            <span>Night Start</span>
-                          </span>
-                          <input
-                            type="time"
-                            value={ambientCfg.nightStartTime}
-                            onChange={(e) => updateAmbientDimming({ nightStartTime: e.target.value })}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-white"
-                          />
-                        </div>
-                        <div className="flex items-center gap-2.5 text-xs text-slate-400">
-                          <span className="w-20 shrink-0">Brightness</span>
-                          <input
-                            type="range"
-                            min={15}
-                            max={100}
-                            step={5}
-                            value={100 - ambientCfg.nightDim}
-                            onChange={(e) => updateAmbientDimming({ nightDim: 100 - Number(e.target.value) })}
-                            className="flex-1 accent-indigo-400"
-                          />
-                          <span className="font-mono text-slate-200 w-10 text-right">
-                            {100 - ambientCfg.nightDim}%
-                          </span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          saveUpdatedConfig(
-                            { ...config, ambientDimming: { ...ambientCfg, manualOverrideDim: null } },
-                            'Saved auto-dimming schedule to wall display'
-                          )
-                        }
-                        disabled={savingSettings}
-                        className="w-full min-h-[44px] rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        {savingSettings ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Save className="w-4 h-4" />
-                        )}
-                        <span>Save Brightness Schedule</span>
-                      </button>
+                  {!eventAllDay && (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <input
+                        type="time"
+                        value={eventStartTime}
+                        onChange={(e) => setEventStartTime(e.target.value)}
+                        aria-label="Start time"
+                        className="min-h-[42px] px-3 rounded-xl bg-black/45 border border-white/[0.12] text-[13.5px] hig-tabular text-white"
+                      />
+                      <input
+                        type="time"
+                        value={eventEndTime}
+                        onChange={(e) => setEventEndTime(e.target.value)}
+                        aria-label="End time"
+                        className="min-h-[42px] px-3 rounded-xl bg-black/45 border border-white/[0.12] text-[13.5px] hig-tabular text-white"
+                      />
                     </div>
                   )}
+
+                  <input
+                    type="text"
+                    value={eventLocation}
+                    onChange={(e) => setEventLocation(e.target.value)}
+                    placeholder="Location (optional)"
+                    className="w-full min-h-[42px] px-3.5 rounded-xl bg-black/45 border border-white/[0.12] text-[13.5px] text-white placeholder:text-white/40 focus:outline-none focus:border-sky-400/60"
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={!eventTitle.trim() || busyAction === 'add-event'}
+                    className="w-full min-h-[44px] rounded-full bg-white/[0.10] hover:bg-white/[0.16] disabled:opacity-45 text-white font-semibold text-[13.5px] flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4 text-sky-300" />
+                    <span>Add to Wall Calendar</span>
+                  </button>
+                </form>
+              </section>
+
+              {/* Home Dashboard Checklist Editor */}
+              {config && (
+                <section className="hig-content-surface p-5 space-y-3.5">
+                  <div className="flex items-center gap-2.5">
+                    <ListChecks className="w-4 h-4 text-sky-300" />
+                    <h2 className="text-[16px] font-semibold text-white">Home Reminders</h2>
+                  </div>
+
+                  <form onSubmit={handleAddChecklistItem} className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newChecklistText}
+                      onChange={(e) => setNewChecklistText(e.target.value)}
+                      placeholder="Add reminder to Home screen..."
+                      className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-xl bg-black/45 border border-white/[0.12] text-[14px] text-white placeholder:text-white/40 focus:outline-none focus:border-sky-400/60"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!newChecklistText.trim()}
+                      className="min-h-[44px] px-4 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:opacity-45 text-slate-950 font-semibold text-[13.5px] cursor-pointer"
+                    >
+                      Add
+                    </button>
+                  </form>
+
+                  <div className="divide-y divide-white/[0.07] border-t border-white/[0.07]">
+                    {(config.notes?.checklist || []).map((item) => (
+                      <div key={item.id} className="min-h-[48px] py-1 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleChecklistItem(item.id)}
+                          className="flex-1 min-w-0 min-h-[44px] flex items-center gap-3 text-left cursor-pointer"
+                        >
+                          <span
+                            className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
+                              item.completed
+                                ? 'bg-sky-400 border-sky-400 text-slate-950'
+                                : 'border-white/30'
+                            }`}
+                          >
+                            {item.completed && <Check className="w-3 h-3 stroke-[3]" />}
+                          </span>
+                          <span
+                            className={`text-[14px] truncate ${
+                              item.completed ? 'line-through text-white/40' : 'text-white'
+                            }`}
+                          >
+                            {item.text}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteChecklistItem(item.id)}
+                          className="min-h-[40px] min-w-[40px] rounded-full text-white/40 hover:text-rose-300 flex items-center justify-center cursor-pointer"
+                          aria-label={`Remove ${item.text}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================= */}
+        {/* TAB 3: CONTROLS (HOME BAR + AUTO-DIMMING + SCREENSAVER)           */}
+        {/* ================================================================= */}
+        {activeTab === 'controls' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {!config ? (
+              <div className="lg:col-span-12 hig-content-surface p-10 flex items-center justify-center gap-2.5 text-[14px] text-white/60">
+                <Loader2 className="w-4 h-4 animate-spin text-sky-300" />
+                <span>Loading wall configuration...</span>
+              </div>
+            ) : (
+              <>
+                {/* Home Bar Visibility Toggles */}
+                <section className="lg:col-span-6 hig-content-surface overflow-hidden">
+                  <div className="p-5 border-b border-white/[0.08]">
+                    <h2 className="text-[16px] font-semibold text-white">Home Bar Screens</h2>
+                    <p className="text-[12.5px] text-white/50 mt-0.5">
+                      Toggle which screens appear in the floating dock on the wall display
+                    </p>
+                  </div>
+                  <div className="divide-y divide-white/[0.07]">
+                    {(
+                      [
+                        { key: 'showCalendar', label: 'Calendar', desc: 'Monthly grid and family agenda' },
+                        { key: 'showWeather', label: 'Weather', desc: 'Forecasts, radar, and wind maps' },
+                        { key: 'showKitchen', label: 'Kitchen', desc: 'Meal planner, groceries, and timers' },
+                        { key: 'showRewards', label: 'Rewards', desc: 'Star bank and children habit chart' },
+                        { key: 'showAdvent', label: 'Advent Calendar', desc: 'Seasonal 24-door winter countdown' },
+                        { key: 'showHomeAssistant', label: 'Home Assistant', desc: 'Embedded smart home dashboard' },
+                        { key: 'showMusicAssistant', label: 'Music Assistant', desc: 'Full-screen music library & speakers' },
+                        { key: 'showParty', label: 'Party Mode Button', desc: 'Quick launch in right utility capsule' },
+                        { key: 'showScreensaver', label: 'Screen Saver Button', desc: 'Quick launch in right utility capsule' },
+                      ] as Array<{ key: keyof NavigationConfig; label: string; desc: string }>
+                    ).map((row) => {
+                      const checked = Boolean(navCfg[row.key]);
+                      return (
+                        <div
+                          key={row.key}
+                          className="min-h-[60px] px-5 py-3 flex items-center justify-between gap-4"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[14px] font-medium text-white">{row.label}</div>
+                            <div className="text-[12px] text-white/50 truncate">{row.desc}</div>
+                          </div>
+                          <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => updateNavigationToggle(row.key, e.target.checked, row.label)}
+                              className="sr-only peer"
+                            />
+                            <div className="w-12 h-7 bg-white/[0.14] rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-transform peer-checked:bg-sky-400" />
+                          </label>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </section>
 
-                {/* Screen Saver & Home Display Toggles */}
-                <section className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
-                  <h2 className="text-sm font-bold text-white">Home &amp; Navigation Quick Toggles</h2>
+                {/* Auto-Dimming & Screen Saver */}
+                <div className="lg:col-span-6 space-y-5">
+                  <section className="hig-content-surface p-5 space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-[16px] font-semibold text-white">Auto-Dimming Schedule</h2>
+                        <p className="text-[12.5px] text-white/50 mt-0.5">
+                          Smoothly adjusts brightness across Day, Evening, and Night
+                        </p>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={ambientCfg.enabled}
+                          onChange={(e) =>
+                            updateAmbientDimming(
+                              { enabled: e.target.checked, manualOverrideDim: null },
+                              true,
+                              e.target.checked ? 'Auto-dimming enabled' : 'Auto-dimming disabled'
+                            )
+                          }
+                          className="sr-only peer"
+                        />
+                        <div className="w-12 h-7 bg-white/[0.14] rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-transform peer-checked:bg-sky-400" />
+                      </label>
+                    </div>
 
-                  {/* Idle Timeout Chips */}
-                  <div className="space-y-2">
-                    <span className="text-xs font-semibold text-slate-300 block">
-                      Screen Saver Idle Timeout
-                    </span>
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                    {ambientCfg.enabled && (
+                      <div className="space-y-3 pt-2 border-t border-white/[0.08]">
+                        {[
+                          {
+                            label: 'Day Start',
+                            icon: Sun,
+                            time: ambientCfg.dayStartTime,
+                            dim: ambientCfg.dayDim,
+                            onTime: (v: string) => updateAmbientDimming({ dayStartTime: v }),
+                            onDim: (v: number) => updateAmbientDimming({ dayDim: v }),
+                          },
+                          {
+                            label: 'Evening Start',
+                            icon: Sunset,
+                            time: ambientCfg.eveningStartTime,
+                            dim: ambientCfg.eveningDim,
+                            onTime: (v: string) => updateAmbientDimming({ eveningStartTime: v }),
+                            onDim: (v: number) => updateAmbientDimming({ eveningDim: v }),
+                          },
+                          {
+                            label: 'Night Start',
+                            icon: Moon,
+                            time: ambientCfg.nightStartTime,
+                            dim: ambientCfg.nightDim,
+                            onTime: (v: string) => updateAmbientDimming({ nightStartTime: v }),
+                            onDim: (v: number) => updateAmbientDimming({ nightDim: v }),
+                          },
+                        ].map((slot) => {
+                          const SlotIcon = slot.icon;
+                          return (
+                            <div key={slot.label} className="py-2 space-y-2 border-b border-white/[0.06] last:border-b-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[13px] font-medium text-white flex items-center gap-2">
+                                  <SlotIcon className="w-4 h-4 text-sky-300" />
+                                  <span>{slot.label}</span>
+                                </span>
+                                <input
+                                  type="time"
+                                  value={slot.time}
+                                  onChange={(e) => slot.onTime(e.target.value)}
+                                  className="min-h-[36px] px-2.5 rounded-lg bg-black/45 border border-white/[0.12] text-[13px] hig-tabular text-white"
+                                />
+                              </div>
+                              <div className="flex items-center gap-3 text-[12.5px] text-white/55">
+                                <span className="w-20 shrink-0">Brightness</span>
+                                <input
+                                  type="range"
+                                  min={15}
+                                  max={100}
+                                  step={5}
+                                  value={100 - slot.dim}
+                                  onChange={(e) => slot.onDim(100 - Number(e.target.value))}
+                                  className="flex-1 accent-sky-400"
+                                />
+                                <span className="hig-tabular text-white font-medium w-10 text-right">
+                                  {100 - slot.dim}%
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            saveUpdatedConfig(
+                              { ...config, ambientDimming: { ...ambientCfg, manualOverrideDim: null } },
+                              'Saved brightness schedule'
+                            )
+                          }
+                          disabled={savingSettings}
+                          className="w-full min-h-[44px] rounded-full bg-sky-400 hover:bg-sky-300 disabled:opacity-60 text-slate-950 font-semibold text-[13.5px] flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          {savingSettings ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                          <span>Save Schedule</span>
+                        </button>
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="hig-content-surface p-5 space-y-4">
+                    <h2 className="text-[16px] font-semibold text-white">Screen Saver Timeout</h2>
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                       {[
                         { label: 'Off', mins: 0 },
                         { label: '1m', mins: 1 },
@@ -982,13 +1752,13 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
                                 },
                                 opt.mins === 0
                                   ? 'Screen Saver disabled'
-                                  : `Screen Saver set to ${opt.mins} min`
+                                  : `Screen Saver timeout set to ${opt.mins} min`
                               )
                             }
-                            className={`min-h-[40px] rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                            className={`min-h-[44px] rounded-xl text-[13px] font-medium hig-tabular border transition-colors cursor-pointer ${
                               active
-                                ? 'bg-sky-500 text-slate-950 border-sky-300'
-                                : 'bg-slate-950/70 hover:bg-slate-800 text-slate-300 border-slate-800'
+                                ? 'bg-sky-400 text-slate-950 border-sky-300 font-semibold'
+                                : 'bg-white/[0.04] hover:bg-white/[0.09] text-white/75 border-white/[0.08]'
                             }`}
                           >
                             {opt.label}
@@ -996,397 +1766,316 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
                         );
                       })}
                     </div>
-                  </div>
 
-                  {/* Quick Switch Rows */}
-                  <div className="divide-y divide-slate-800 pt-1">
-                    {[
-                      {
-                        label: 'Floating Now Playing Bar on Home',
-                        desc: 'Appears only while Music Assistant is playing',
-                        checked: config.homeAssistant?.showNowPlayingBar !== false,
-                        onToggle: (val: boolean) =>
-                          saveUpdatedConfig(
-                            {
-                              ...config,
-                              homeAssistant: {
-                                ...(config.homeAssistant || { enabled: true, url: 'http://homeassistant.local:8123' }),
-                                showNowPlayingBar: val,
-                              },
-                            },
-                            val ? 'Live Now Playing bar enabled' : 'Live Now Playing bar hidden'
-                          ),
-                      },
-                      {
-                        label: 'Home Assistant Tab',
-                        desc: 'Show in bottom navigation bar',
-                        checked: config.homeAssistant?.enabled !== false,
-                        onToggle: (val: boolean) =>
-                          saveUpdatedConfig(
-                            {
-                              ...config,
-                              homeAssistant: {
-                                ...(config.homeAssistant || { enabled: true, url: 'http://homeassistant.local:8123' }),
-                                enabled: val,
-                              },
-                            },
-                            val ? 'Home Assistant tab shown' : 'Home Assistant tab hidden'
-                          ),
-                      },
-                      {
-                        label: 'Music Assistant Tab',
-                        desc: 'Show in bottom navigation bar',
-                        checked: config.homeAssistant?.musicAssistantEnabled !== false,
-                        onToggle: (val: boolean) =>
-                          saveUpdatedConfig(
-                            {
-                              ...config,
-                              homeAssistant: {
-                                ...(config.homeAssistant || { enabled: true, url: 'http://homeassistant.local:8123' }),
-                                musicAssistantEnabled: val,
-                              },
-                            },
-                            val ? 'Music Assistant tab shown' : 'Music Assistant tab hidden'
-                          ),
-                      },
-                      {
-                        label: 'Advent Calendar Tab',
-                        desc: 'Show seasonal Advent screen',
-                        checked: config.advent?.enabled === true,
-                        onToggle: (val: boolean) =>
-                          saveUpdatedConfig(
-                            {
-                              ...config,
-                              advent: {
-                                ...(config.advent || {
-                                  enabled: false,
-                                  doorOrder: 'shuffled',
-                                  enableAnimations: true,
-                                  enableSoundEffects: true,
-                                  parentPreviewMode: false,
-                                  openedYear: new Date().getFullYear(),
-                                  openedDoors: [],
-                                }),
-                                enabled: val,
-                              },
-                            },
-                            val ? 'Advent tab shown' : 'Advent tab hidden'
-                          ),
-                      },
-                    ].map((row) => (
-                      <div key={row.label} className="py-3 flex items-center justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-semibold text-white">{row.label}</p>
-                          <p className="text-xs text-slate-400">{row.desc}</p>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                          <input
-                            type="checkbox"
-                            checked={row.checked}
-                            onChange={(e) => row.onToggle(e.target.checked)}
-                            className="sr-only peer"
-                          />
-                          <div className="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-500" />
-                        </label>
+                    <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-4">
+                      <div>
+                        <div className="text-[14px] font-medium text-white">Floating Now Playing Bar</div>
+                        <div className="text-[12px] text-white/50">Show on Home while music is playing</div>
                       </div>
-                    ))}
-                  </div>
-                </section>
-
-                {/* Open Full Settings Right on Phone */}
-                <a
-                  href="/admin"
-                  className="w-full min-h-[52px] px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300 font-bold text-sm flex items-center justify-center gap-2 transition-colors"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                  <span>Open Full Lumina Settings on This Phone</span>
-                </a>
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={config.homeAssistant?.showNowPlayingBar !== false}
+                          onChange={(e) =>
+                            saveUpdatedConfig(
+                              {
+                                ...config,
+                                homeAssistant: {
+                                  ...(config.homeAssistant || { enabled: false, url: 'http://homeassistant.local:8123' }),
+                                  showNowPlayingBar: e.target.checked,
+                                },
+                              },
+                              e.target.checked ? 'Now Playing bar enabled' : 'Now Playing bar hidden'
+                            )
+                          }
+                          className="sr-only peer"
+                        />
+                        <div className="w-12 h-7 bg-white/[0.14] rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-transform peer-checked:bg-sky-400" />
+                      </label>
+                    </div>
+                  </section>
+                </div>
               </>
             )}
           </div>
         )}
 
         {/* ================================================================= */}
-        {/* TAB 3: RASPBERRY PI LOCAL KEYBOARD                                */}
+        {/* TAB 4: RASPBERRY PI REMOTE KEYBOARD                               */}
         {/* ================================================================= */}
         {activeTab === 'keyboard' && (
-          <div className="space-y-4">
-            {/* Pi Display Server & OS Keyboard Status */}
-            <section className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 text-xs">
-                  <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 font-mono text-slate-200 uppercase">
-                    {loadingStatus ? 'Checking...' : status?.displayServer || 'Unknown'}
-                  </span>
-                  {status?.hasTyper ? (
-                    <span className="text-emerald-300 font-medium">
-                      Keystroke ready ({status.typerTool})
-                    </span>
-                  ) : (
-                    <span className="text-amber-300 font-medium">Pi input tools needed</span>
-                  )}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-7 space-y-5">
+              {/* Quick Sign-In Sender */}
+              <section className="hig-content-surface p-5 space-y-4">
+                <div>
+                  <h2 className="text-[16px] font-semibold text-white">Quick Sign-In Helper</h2>
+                  <p className="text-[12.5px] text-white/50 mt-0.5">
+                    Tap the input field on the wall display first, then send credentials from your phone
+                  </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleToggleOsk}
-                  disabled={busyAction !== null}
-                  className="min-h-[40px] px-3.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                >
-                  {busyAction === 'osk' ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Monitor className="w-3.5 h-3.5" />
-                  )}
-                  <span>{status?.oskRunning ? 'Hide Pi OS Keyboard' : 'Show Pi OS Keyboard'}</span>
-                </button>
-              </div>
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-[12px] text-white/55 mb-1">Username or Email</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder="Enter username"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-xl bg-black/45 border border-white/[0.12] text-[14px] text-white placeholder:text-white/40 focus:outline-none focus:border-sky-400/60"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => sendText(username, 'Tab', 'username', () => setUsername(''))}
+                        disabled={!username || busyAction !== null}
+                        className="min-h-[44px] px-4 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:opacity-45 text-slate-950 font-semibold text-[13px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Send + Tab</span>
+                      </button>
+                    </div>
+                  </div>
 
-              {needsPiKeyTools && status && (
-                <div className="pt-3 border-t border-slate-800 space-y-2.5">
-                  <p className="text-xs text-amber-200/90 leading-relaxed">
-                    Install the Raspberry Pi input tools once so typing from your phone reaches every login box:
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <code className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs text-emerald-300 overflow-x-auto whitespace-nowrap">
-                      {status.installCommand}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={handleCopyCommand}
-                      className="min-w-[40px] min-h-[40px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-200 cursor-pointer shrink-0"
-                      title="Copy command"
-                    >
-                      {copiedInstall ? (
-                        <Check className="w-4 h-4 text-emerald-400" />
-                      ) : (
-                        <Copy className="w-4 h-4" />
-                      )}
-                    </button>
+                  <div>
+                    <label className="block text-[12px] text-white/55 mb-1">Password</label>
+                    <div className="flex gap-2">
+                      <div className="relative flex-1 min-w-0">
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Enter password"
+                          className="w-full min-h-[44px] pl-3.5 pr-11 rounded-xl bg-black/45 border border-white/[0.12] text-[14px] text-white placeholder:text-white/40 focus:outline-none focus:border-sky-400/60"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] rounded-lg text-white/55 hover:text-white flex items-center justify-center cursor-pointer"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => sendText(password, 'Return', 'password', () => setPassword(''))}
+                        disabled={!password || busyAction !== null}
+                        className="min-h-[44px] px-4 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:opacity-45 text-slate-950 font-semibold text-[13px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Send + Enter</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Free Text Typer */}
+              <section className="hig-content-surface p-5 space-y-3">
+                <h2 className="text-[16px] font-semibold text-white">Send Text to Wall</h2>
+                <textarea
+                  rows={3}
+                  value={freeText}
+                  onChange={(e) => setFreeText(e.target.value)}
+                  placeholder="Type a URL, Wi-Fi password, or note to inject into the active wall input..."
+                  className="w-full p-3.5 rounded-xl bg-black/45 border border-white/[0.12] text-[14px] text-white placeholder:text-white/40 focus:outline-none focus:border-sky-400/60 resize-none"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFreeText('')}
+                    disabled={!freeText}
+                    className="min-h-[42px] px-4 rounded-full bg-white/[0.06] hover:bg-white/[0.11] disabled:opacity-40 text-white/80 text-[13px] font-medium flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Clear</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendText(freeText, undefined, 'freetext', () => setFreeText(''))}
+                    disabled={!freeText || busyAction !== null}
+                    className="min-h-[42px] px-5 rounded-full bg-sky-400 hover:bg-sky-300 disabled:opacity-45 text-slate-950 font-semibold text-[13.5px] flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Type on Wall</span>
+                  </button>
+                </div>
+              </section>
+            </div>
+
+            <div className="lg:col-span-5 space-y-5">
+              {/* Special Keys & Navigation */}
+              <section className="hig-content-surface p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[16px] font-semibold text-white">Navigation &amp; Keys</h2>
+                  <button
+                    type="button"
+                    onClick={handleToggleOsk}
+                    disabled={busyAction !== null}
+                    className="min-h-[38px] px-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.10] text-[12.5px] font-medium text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <Keyboard className="w-3.5 h-3.5 text-sky-300" />
+                    <span>Toggle Pi OSK</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => sendKey('Tab', 'Tab')}
+                    className="min-h-[44px] rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] text-[13px] font-medium text-white cursor-pointer"
+                  >
+                    Tab
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendKey('Up', 'Up')}
+                    className="min-h-[44px] rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] text-white flex items-center justify-center cursor-pointer"
+                    aria-label="Up arrow"
+                  >
+                    <ArrowUp className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendKey('BackSpace', 'Backspace')}
+                    className="min-h-[44px] rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] text-white flex items-center justify-center cursor-pointer"
+                    aria-label="Backspace"
+                  >
+                    <Delete className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendKey('Left', 'Left')}
+                    className="min-h-[44px] rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] text-white flex items-center justify-center cursor-pointer"
+                    aria-label="Left arrow"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendKey('Down', 'Down')}
+                    className="min-h-[44px] rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] text-white flex items-center justify-center cursor-pointer"
+                    aria-label="Down arrow"
+                  >
+                    <ArrowDown className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendKey('Right', 'Right')}
+                    className="min-h-[44px] rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] text-white flex items-center justify-center cursor-pointer"
+                    aria-label="Right arrow"
+                  >
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => sendKey('Escape', 'Escape')}
+                    className="min-h-[44px] rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] text-[13px] font-medium text-white cursor-pointer"
+                  >
+                    Escape
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendKey('Return', 'Enter')}
+                    className="min-h-[44px] rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-[13px] flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <CornerDownLeft className="w-4 h-4" />
+                    <span>Enter</span>
+                  </button>
+                </div>
+              </section>
+
+              {/* Host Input Tools Setup (only when needed on Linux Pi) */}
+              {!loadingStatus && needsPiKeyTools && (
+                <section className="hig-content-surface p-5 space-y-3 border-amber-300/30">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                    <div>
+                      <h3 className="text-[14px] font-semibold text-white">Pi Input Tools Needed</h3>
+                      <p className="text-[12.5px] text-white/60 mt-0.5">
+                        Install {status.displayServer === 'wayland' ? 'wtype / squeekboard' : 'xdotool / onboard'} to inject keystrokes into embedded login frames.
+                      </p>
+                    </div>
                   </div>
                   {status.canAutoInstall && (
                     <button
                       type="button"
                       onClick={handleInstallTools}
-                      disabled={busyAction !== null}
-                      className="w-full min-h-[42px] px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+                      disabled={busyAction === 'install'}
+                      className="w-full min-h-[44px] rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-[13px] flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      {busyAction === 'install' ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Download className="w-4 h-4" />
-                      )}
-                      <span>1-Tap Install Pi Input Tools</span>
+                      {busyAction === 'install' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                      <span>Install Input Tools Automatically</span>
                     </button>
                   )}
-                </div>
+                  {status.installCommand && (
+                    <div className="flex items-center gap-2 p-2.5 rounded-xl bg-black/45 border border-white/[0.08]">
+                      <code className="flex-1 text-[11.5px] font-mono text-white/75 truncate">
+                        {status.installCommand}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={handleCopyCommand}
+                        className="min-h-[34px] min-w-[34px] rounded-lg bg-white/[0.08] text-white flex items-center justify-center cursor-pointer"
+                        aria-label="Copy install command"
+                      >
+                        {copiedInstall ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  )}
+                </section>
               )}
-            </section>
-
-            {/* Quick Login Helper */}
-            <section className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
-              <div>
-                <h2 className="text-sm font-bold text-white">Quick Login Helper</h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Tap the username box on the Pi screen, send your username (+ Tab), then send your password (+ Enter). Cleared immediately after sending.
-                </p>
-              </div>
-
-              {/* Username Row */}
-              <div className="space-y-1.5">
-                <label htmlFor="remote-username" className="text-xs font-semibold text-slate-300">
-                  Username / Email
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="remote-username"
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Enter or paste username"
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    className="flex-1 min-h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
-                  />
-                  <button
-                    type="button"
-                    disabled={!username || busyAction !== null}
-                    onClick={() => sendText(username, 'Tab', 'user', () => setUsername(''))}
-                    className="min-h-[46px] px-4 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Send + Tab</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Password Row */}
-              <div className="space-y-1.5">
-                <label htmlFor="remote-password" className="text-xs font-semibold text-slate-300">
-                  Password
-                </label>
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <input
-                      id="remote-password"
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter or paste password"
-                      autoComplete="off"
-                      className="w-full min-h-[46px] pl-3.5 pr-11 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((p) => !p)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={!password || busyAction !== null}
-                    onClick={() => sendText(password, 'Return', 'pass', () => setPassword(''))}
-                    className="min-h-[46px] px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <CornerDownLeft className="w-3.5 h-3.5" />
-                    <span>Send + Enter</span>
-                  </button>
-                </div>
-              </div>
-            </section>
-
-            {/* Free Text & Tactile Control Keys */}
-            <section className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
-              <div className="space-y-1.5">
-                <label htmlFor="remote-free-text" className="text-xs font-semibold text-slate-300">
-                  Type Any Text
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="remote-free-text"
-                    type="text"
-                    value={freeText}
-                    onChange={(e) => setFreeText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && freeText) {
-                        e.preventDefault();
-                        void sendText(freeText, undefined, 'free', () => setFreeText(''));
-                      }
-                    }}
-                    placeholder="Type text to send directly to Pi..."
-                    className="flex-1 min-h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
-                  />
-                  <button
-                    type="button"
-                    disabled={!freeText || busyAction !== null}
-                    onClick={() => sendText(freeText, undefined, 'free', () => setFreeText(''))}
-                    className="min-h-[46px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 disabled:opacity-40 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Send className="w-3.5 h-3.5 text-sky-400" />
-                    <span>Type</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => sendKey('Tab', 'Tab')}
-                  disabled={busyAction !== null}
-                  className="min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white cursor-pointer"
-                >
-                  Tab
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sendKey('Shift_Tab', 'Shift+Tab')}
-                  disabled={busyAction !== null}
-                  className="min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white cursor-pointer"
-                >
-                  Prev
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sendKey('BackSpace', 'Backspace')}
-                  disabled={busyAction !== null}
-                  className="min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-rose-200 flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <Delete className="w-4 h-4" />
-                  <span>Del</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sendKey('clear_field', 'Clear Field')}
-                  disabled={busyAction !== null}
-                  className="min-h-[44px] rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-xs font-bold text-rose-200 flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Clear</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sendKey('Escape', 'Escape')}
-                  disabled={busyAction !== null}
-                  className="min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
-                >
-                  Esc
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sendKey('Return', 'Enter')}
-                  disabled={busyAction !== null}
-                  className="min-h-[44px] rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <CornerDownLeft className="w-3.5 h-3.5" />
-                  <span>Enter</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-4 gap-2">
-                <button
-                  type="button"
-                  onClick={() => sendKey('Left', 'Left')}
-                  disabled={busyAction !== null}
-                  aria-label="Left arrow"
-                  className="min-h-[42px] rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 flex items-center justify-center text-slate-200 cursor-pointer"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sendKey('Up', 'Up')}
-                  disabled={busyAction !== null}
-                  aria-label="Up arrow"
-                  className="min-h-[42px] rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 flex items-center justify-center text-slate-200 cursor-pointer"
-                >
-                  <ArrowUp className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sendKey('Down', 'Down')}
-                  disabled={busyAction !== null}
-                  aria-label="Down arrow"
-                  className="min-h-[42px] rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 flex items-center justify-center text-slate-200 cursor-pointer"
-                >
-                  <ArrowDown className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sendKey('Right', 'Right')}
-                  disabled={busyAction !== null}
-                  aria-label="Right arrow"
-                  className="min-h-[42px] rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 flex items-center justify-center text-slate-200 cursor-pointer"
-                >
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </section>
+            </div>
           </div>
         )}
-      </div>
+      </main>
+
+      {/* Mobile Fixed Apple Liquid Glass Bottom Tab Bar (<= 15% mobile viewport height) */}
+      <nav
+        aria-label="Companion Navigation"
+        className="md:hidden fixed bottom-3 left-3 right-3 z-40"
+      >
+        <div className="hig-liquid-glass rounded-full p-1.5 grid grid-cols-4 gap-1">
+          {(
+            [
+              { id: 'remote', label: 'Remote', icon: Monitor },
+              { id: 'household', label: 'Household', icon: UtensilsCrossed },
+              { id: 'controls', label: 'Controls', icon: Sliders },
+              { id: 'keyboard', label: 'Keyboard', icon: Keyboard },
+            ] as Array<{
+              id: CompanionTab;
+              label: string;
+              icon: React.ComponentType<{ className?: string }>;
+            }>
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`min-h-[48px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-sky-400/22 text-white border border-sky-300/30'
+                    : 'text-white/60 hover:text-white border border-transparent'
+                }`}
+              >
+                <Icon className={`w-[18px] h-[18px] ${active ? 'text-sky-300' : ''}`} />
+                <span className="text-[10.5px] font-medium leading-none">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 };

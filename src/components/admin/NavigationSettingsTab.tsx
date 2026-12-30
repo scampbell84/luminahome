@@ -5,6 +5,7 @@ import {
   Home,
   Calendar,
   CloudSun,
+  UtensilsCrossed,
   Star,
   Gift,
   Zap,
@@ -43,6 +44,13 @@ const PRIMARY_SCREEN_ROWS: ScreenToggleRow[] = [
     dockLabel: 'Weather',
     description: 'Full-screen hourly & 10-day forecast, live radar/wind maps, and atmospheric metrics.',
     icon: CloudSun,
+  },
+  {
+    key: 'showKitchen',
+    label: 'Kitchen & Meals',
+    dockLabel: 'Kitchen',
+    description: 'Weekly meal planner, shared grocery list, and synchronized kitchen timers.',
+    icon: UtensilsCrossed,
   },
   {
     key: 'showRewards',
@@ -98,6 +106,7 @@ export const NavigationSettingsTab: React.FC<NavigationSettingsTabProps> = ({
   const isDefault =
     navigationConfig.showCalendar === DEFAULT_NAVIGATION_CONFIG.showCalendar &&
     Boolean(navigationConfig.showWeather) === Boolean(DEFAULT_NAVIGATION_CONFIG.showWeather) &&
+    Boolean(navigationConfig.showKitchen) === Boolean(DEFAULT_NAVIGATION_CONFIG.showKitchen) &&
     navigationConfig.showRewards === DEFAULT_NAVIGATION_CONFIG.showRewards &&
     navigationConfig.showAdvent === DEFAULT_NAVIGATION_CONFIG.showAdvent &&
     navigationConfig.showHomeAssistant === DEFAULT_NAVIGATION_CONFIG.showHomeAssistant &&

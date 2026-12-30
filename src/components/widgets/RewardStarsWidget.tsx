@@ -78,12 +78,12 @@ export const RewardStarsWidget: React.FC<RewardStarsWidgetProps> = ({
   };
 
   return (
-    <div className="hig-content-surface p-4 text-white select-none text-kiosk-shadow h-full flex flex-col justify-between">
+    <div className="hig-content-surface p-4 md:p-5 text-white select-none text-kiosk-shadow h-full min-h-0 flex flex-col">
       {/* Widget Header */}
-      <div className="flex items-center justify-between mb-2.5 pb-2.5 border-b border-white/10 shrink-0">
+      <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10 shrink-0">
         <div className="flex items-center gap-2">
           <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-          <span className="text-[14px] font-semibold tracking-[-0.01em] text-white">
+          <span className="text-[15px] font-semibold tracking-[-0.015em] text-white">
             Star Bank
           </span>
         </div>
@@ -92,7 +92,7 @@ export const RewardStarsWidget: React.FC<RewardStarsWidgetProps> = ({
           <button
             type="button"
             onClick={onOpenRewards}
-            className="min-h-[38px] flex items-center gap-1 px-2.5 rounded-full text-sky-300 hover:text-sky-200 hover:bg-white/[0.08] text-[12px] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer"
+            className="min-h-[36px] flex items-center gap-1 px-2.5 rounded-full text-sky-300 hover:text-sky-200 hover:bg-white/[0.08] text-[12px] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer"
             title="Open Family Reward Chart"
           >
             <span>Open Chart</span>
@@ -102,7 +102,7 @@ export const RewardStarsWidget: React.FC<RewardStarsWidgetProps> = ({
       </div>
 
       {/* Children Star Bank Rows — Hairline-separated, 52px touch height */}
-      <div className="divide-y divide-white/[0.07] flex-1 flex flex-col justify-center">
+      <div className="divide-y divide-white/[0.07] flex-1 min-h-0 overflow-y-auto agenda-scroll pr-1">
         {childrenList.map((child) => {
           const weekStars = getChildWeekStars(child.id);
           const nextGoal = getNextGoal(child.currentStars);

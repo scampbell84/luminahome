@@ -394,6 +394,7 @@ export interface AppConfig {
     icloudShuffle?: boolean; // Random non-repeating shuffle (default: true) vs sequential
   };
   navigation?: NavigationConfig;
+  kitchen?: KitchenConfig;
   ambientDimming?: AmbientDimmingConfig; // Smart Day/Evening/Night ambient auto-dimming schedule
   party?: PartyConfig;
   rewards?: RewardConfig;
@@ -404,12 +405,57 @@ export interface AppConfig {
 export interface NavigationConfig {
   showCalendar: boolean;       // Default: true (only extra screen enabled on new install)
   showWeather?: boolean;       // Default: false
+  showKitchen?: boolean;       // Default: false
   showRewards: boolean;        // Default: false
   showAdvent: boolean;         // Default: false
   showHomeAssistant: boolean;  // Default: false
   showMusicAssistant: boolean; // Default: false
   showParty: boolean;          // Default: false
   showScreensaver: boolean;    // Default: false
+}
+
+export type MealDayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+export interface DayMealPlan {
+  breakfast: string;
+  lunch: string;
+  dinner: string;
+  notes?: string;
+}
+
+export type GroceryAisle =
+  | 'produce'
+  | 'dairy'
+  | 'bakery'
+  | 'pantry'
+  | 'meat'
+  | 'frozen'
+  | 'household';
+
+export interface GroceryItem {
+  id: string;
+  name: string;
+  quantity?: string;
+  aisle: GroceryAisle;
+  checked: boolean;
+  addedAt: string;
+}
+
+export interface KitchenTimer {
+  id: string;
+  label: string;
+  durationSeconds: number;
+  remainingSeconds: number;
+  status: 'idle' | 'running' | 'paused' | 'done';
+  endAt?: number; // Epoch ms when timer completes (while running)
+  createdAt: string;
+}
+
+export interface KitchenConfig {
+  meals: Record<MealDayKey, DayMealPlan>;
+  groceries: GroceryItem[];
+  timers: KitchenTimer[];
+  enableTimerSound?: boolean;
 }
 
 export interface HomeAssistantShortcut {

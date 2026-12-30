@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import http from 'http';
 import { createServer as createViteServer } from 'vite';
 import { Readable } from 'stream';
 import path from 'path';
@@ -8,9 +9,9 @@ import { exec, spawn, execSync } from 'child_process';
 import { promisify } from 'util';
 import ical from 'node-ical';
 import Parser from 'rss-parser';
-import { DEFAULT_CONFIG, DEFAULT_ICLOUD_SAMPLE_PHOTOS, DEFAULT_NAVIGATION_CONFIG, DEFAULT_REWARD_CONFIG } from './src/constants/defaultConfig.js';
+import { DEFAULT_CONFIG, DEFAULT_ICLOUD_SAMPLE_PHOTOS, DEFAULT_KITCHEN_CONFIG, DEFAULT_NAVIGATION_CONFIG, DEFAULT_REWARD_CONFIG } from './src/constants/defaultConfig.js';
 import { APP_VERSION, RELEASE_NOTES } from './src/constants/version.js';
-import { AppConfig, CalendarFeed, CalendarEvent, WeatherData, WeatherAlert, AirQualityData, WeatherRadarData, WeatherWindFieldData, WindFieldPoint, NewsItem, SystemInfo, ICloudPhoto, HourlyPoint, DetailedDailyForecast, RewardConfig, ChildProfile, RewardTask, RewardShopItem } from './src/types/config.js';
+import { AppConfig, CalendarFeed, CalendarEvent, WeatherData, WeatherAlert, AirQualityData, WeatherRadarData, WeatherWindFieldData, WindFieldPoint, NewsItem, SystemInfo, ICloudPhoto, HourlyPoint, DetailedDailyForecast, RewardConfig, ChildProfile, RewardTask, RewardShopItem, KitchenConfig, MealDayKey, GroceryAisle, GroceryItem, KitchenTimer } from './src/types/config.js';
 import { GoogleGenAI } from '@google/genai';
 import {
   ALLOWED_SPECIAL_KEYS,
@@ -39,8 +40,26 @@ import {
   updateWallDisplayState,
 } from './server/remoteControl.js';
 
+function resolveServerPort(): number {
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--port' && argv[i + 1]) {
+      const parsed = parseInt(argv[i + 1], 10);
+      if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+    } else if (argv[i].startsWith('--port=')) {
+      const parsed = parseInt(argv[i].slice('--port='.length), 10);
+      if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+    }
+  }
+  if (process.env.PORT) {
+    const parsed = parseInt(process.env.PORT, 10);
+    if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+  }
+  return 3000;
+}
+
 const app = express();
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const PORT = resolveServerPort();
 const isProduction = process.env.NODE_ENV === 'production';
 const execAsync = promisify(exec);
 
@@ -132,6 +151,10 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
       parsed.navigation?.showWeather !== undefined
         ? Boolean(parsed.navigation.showWeather)
         : (defaultNav.showWeather ?? false),
+    showKitchen:
+      parsed.navigation?.showKitchen !== undefined
+        ? Boolean(parsed.navigation.showKitchen)
+        : (defaultNav.showKitchen ?? false),
     showRewards:
       parsed.navigation?.showRewards !== undefined
         ? Boolean(parsed.navigation.showRewards)
@@ -196,6 +219,31 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
     system: { ...defaultCfg.system, ...(parsed.system || {}) },
     screensaver: { ...defaultCfg.screensaver, ...(parsed.screensaver || {}) },
     navigation: mergedNavigation,
+    kitchen: (() => {
+      const defKitchen = defaultCfg.kitchen || DEFAULT_KITCHEN_CONFIG;
+      const parsedKitchen = parsed.kitchen && typeof parsed.kitchen === 'object' ? parsed.kitchen : null;
+      if (!parsedKitchen) return defKitchen;
+      const dayKeys: MealDayKey[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+      const mergedMeals = { ...defKitchen.meals };
+      if (parsedKitchen.meals && typeof parsedKitchen.meals === 'object') {
+        for (const day of dayKeys) {
+          if (parsedKitchen.meals[day] && typeof parsedKitchen.meals[day] === 'object') {
+            mergedMeals[day] = {
+              breakfast: typeof parsedKitchen.meals[day].breakfast === 'string' ? parsedKitchen.meals[day].breakfast : defKitchen.meals[day].breakfast,
+              lunch: typeof parsedKitchen.meals[day].lunch === 'string' ? parsedKitchen.meals[day].lunch : defKitchen.meals[day].lunch,
+              dinner: typeof parsedKitchen.meals[day].dinner === 'string' ? parsedKitchen.meals[day].dinner : defKitchen.meals[day].dinner,
+              notes: typeof parsedKitchen.meals[day].notes === 'string' ? parsedKitchen.meals[day].notes : (defKitchen.meals[day].notes || ''),
+            };
+          }
+        }
+      }
+      return {
+        enableTimerSound: parsedKitchen.enableTimerSound !== false,
+        meals: mergedMeals,
+        groceries: Array.isArray(parsedKitchen.groceries) ? parsedKitchen.groceries : defKitchen.groceries,
+        timers: Array.isArray(parsedKitchen.timers) ? parsedKitchen.timers : defKitchen.timers,
+      };
+    })(),
     party: parsed.party ? { ...defaultCfg.party, ...parsed.party } : defaultCfg.party,
     rewards: mergeRewardConfig(rewardPayload, defaultCfg.rewards || DEFAULT_REWARD_CONFIG),
     advent: {
@@ -1477,6 +1525,251 @@ app.post('/api/remote/command', (req: Request, res: Response) => {
   return res.json({ ok: true, delivered, state: getWallDisplayState() });
 });
 
+// ==============================================================================
+// Kitchen & Household API (Meals, Shared Grocery List, Synchronized Timers)
+// ==============================================================================
+
+const VALID_MEAL_DAYS: ReadonlySet<MealDayKey> = new Set(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+const VALID_GROCERY_AISLES: ReadonlySet<GroceryAisle> = new Set([
+  'produce',
+  'dairy',
+  'bakery',
+  'pantry',
+  'meat',
+  'frozen',
+  'household',
+]);
+
+function getKitchenState(cfg: AppConfig): KitchenConfig {
+  return cfg.kitchen || DEFAULT_KITCHEN_CONFIG;
+}
+
+function saveKitchenState(updater: (prev: KitchenConfig) => KitchenConfig): KitchenConfig {
+  const cfg = loadConfig();
+  const nextKitchen = updater(getKitchenState(cfg));
+  const nextConfig: AppConfig = { ...cfg, kitchen: nextKitchen };
+  saveConfig(nextConfig);
+  broadcastRemoteCommand({ type: 'config_updated' });
+  return nextKitchen;
+}
+
+app.get('/api/kitchen', (_req: Request, res: Response) => {
+  const cfg = loadConfig();
+  res.json({ ok: true, kitchen: getKitchenState(cfg) });
+});
+
+app.put('/api/kitchen/meals', (req: Request, res: Response) => {
+  try {
+    const { day, breakfast, lunch, dinner, notes } = req.body || {};
+    if (typeof day !== 'string' || !VALID_MEAL_DAYS.has(day as MealDayKey)) {
+      return res.status(400).json({ ok: false, error: 'Valid day key (mon..sun) is required' });
+    }
+    const dayKey = day as MealDayKey;
+    const kitchen = saveKitchenState((prev) => ({
+      ...prev,
+      meals: {
+        ...prev.meals,
+        [dayKey]: {
+          breakfast: typeof breakfast === 'string' ? breakfast.trim().slice(0, 140) : (prev.meals[dayKey]?.breakfast || ''),
+          lunch: typeof lunch === 'string' ? lunch.trim().slice(0, 140) : (prev.meals[dayKey]?.lunch || ''),
+          dinner: typeof dinner === 'string' ? dinner.trim().slice(0, 140) : (prev.meals[dayKey]?.dinner || ''),
+          notes: typeof notes === 'string' ? notes.trim().slice(0, 240) : (prev.meals[dayKey]?.notes || ''),
+        },
+      },
+    }));
+    return res.json({ ok: true, kitchen });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/kitchen/groceries', (req: Request, res: Response) => {
+  try {
+    const { name, quantity, aisle } = req.body || {};
+    const cleanName = typeof name === 'string' ? name.trim().slice(0, 120) : '';
+    if (!cleanName) {
+      return res.status(400).json({ ok: false, error: 'Item name is required' });
+    }
+    const cleanAisle: GroceryAisle =
+      typeof aisle === 'string' && VALID_GROCERY_AISLES.has(aisle as GroceryAisle)
+        ? (aisle as GroceryAisle)
+        : 'pantry';
+    const item: GroceryItem = {
+      id: `groc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      name: cleanName,
+      quantity: typeof quantity === 'string' && quantity.trim() ? quantity.trim().slice(0, 40) : undefined,
+      aisle: cleanAisle,
+      checked: false,
+      addedAt: new Date().toISOString(),
+    };
+    const kitchen = saveKitchenState((prev) => ({
+      ...prev,
+      groceries: [item, ...(prev.groceries || [])],
+    }));
+    return res.json({ ok: true, item, kitchen });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.patch('/api/kitchen/groceries/:id', (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { name, quantity, aisle, checked } = req.body || {};
+    const kitchen = saveKitchenState((prev) => ({
+      ...prev,
+      groceries: (prev.groceries || []).map((item) => {
+        if (item.id !== id) return item;
+        return {
+          ...item,
+          name: typeof name === 'string' && name.trim() ? name.trim().slice(0, 120) : item.name,
+          quantity: quantity !== undefined ? (typeof quantity === 'string' && quantity.trim() ? quantity.trim().slice(0, 40) : undefined) : item.quantity,
+          aisle: typeof aisle === 'string' && VALID_GROCERY_AISLES.has(aisle as GroceryAisle) ? (aisle as GroceryAisle) : item.aisle,
+          checked: typeof checked === 'boolean' ? checked : item.checked,
+        };
+      }),
+    }));
+    return res.json({ ok: true, kitchen });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/kitchen/groceries/:id', (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const kitchen = saveKitchenState((prev) => ({
+      ...prev,
+      groceries: (prev.groceries || []).filter((item) => item.id !== id),
+    }));
+    return res.json({ ok: true, kitchen });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/kitchen/groceries/clear-checked', (_req: Request, res: Response) => {
+  try {
+    const kitchen = saveKitchenState((prev) => ({
+      ...prev,
+      groceries: (prev.groceries || []).filter((item) => !item.checked),
+    }));
+    return res.json({ ok: true, kitchen });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/kitchen/timers', (req: Request, res: Response) => {
+  try {
+    const { label, durationSeconds, autoStart } = req.body || {};
+    const secs = Math.max(5, Math.min(24 * 3600, Math.round(Number(durationSeconds) || 0)));
+    if (!secs) {
+      return res.status(400).json({ ok: false, error: 'durationSeconds must be positive' });
+    }
+    const cleanLabel = typeof label === 'string' && label.trim() ? label.trim().slice(0, 60) : 'Kitchen Timer';
+    const shouldStart = autoStart !== false;
+    const now = Date.now();
+    const timer: KitchenTimer = {
+      id: `timer-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      label: cleanLabel,
+      durationSeconds: secs,
+      remainingSeconds: secs,
+      status: shouldStart ? 'running' : 'idle',
+      endAt: shouldStart ? now + secs * 1000 : undefined,
+      createdAt: new Date(now).toISOString(),
+    };
+    const kitchen = saveKitchenState((prev) => ({
+      ...prev,
+      timers: [timer, ...(prev.timers || [])].slice(0, 12),
+    }));
+    return res.json({ ok: true, timer, kitchen });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.patch('/api/kitchen/timers/:id', (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { action, addSeconds } = req.body || {};
+    const now = Date.now();
+    const kitchen = saveKitchenState((prev) => ({
+      ...prev,
+      timers: (prev.timers || []).map((t) => {
+        if (t.id !== id) return t;
+        const currentRemaining =
+          t.status === 'running' && t.endAt
+            ? Math.max(0, Math.ceil((t.endAt - now) / 1000))
+            : t.remainingSeconds;
+
+        if (action === 'pause') {
+          return {
+            ...t,
+            status: currentRemaining <= 0 ? 'done' : 'paused',
+            remainingSeconds: currentRemaining,
+            endAt: undefined,
+          };
+        }
+        if (action === 'resume' || action === 'start') {
+          const baseSecs = currentRemaining > 0 ? currentRemaining : t.durationSeconds;
+          return {
+            ...t,
+            status: 'running',
+            remainingSeconds: baseSecs,
+            endAt: now + baseSecs * 1000,
+          };
+        }
+        if (action === 'reset') {
+          return {
+            ...t,
+            status: 'idle',
+            remainingSeconds: t.durationSeconds,
+            endAt: undefined,
+          };
+        }
+        if (action === 'complete') {
+          return {
+            ...t,
+            status: 'done',
+            remainingSeconds: 0,
+            endAt: undefined,
+          };
+        }
+        if (action === 'add' && typeof addSeconds === 'number') {
+          const delta = Math.max(10, Math.min(3600, Math.round(addSeconds)));
+          const nextRemaining = currentRemaining + delta;
+          const nextDuration = Math.max(t.durationSeconds, nextRemaining);
+          return {
+            ...t,
+            durationSeconds: nextDuration,
+            remainingSeconds: nextRemaining,
+            status: t.status === 'done' ? 'running' : t.status,
+            endAt: t.status === 'running' || t.status === 'done' ? now + nextRemaining * 1000 : undefined,
+          };
+        }
+        return t;
+      }),
+    }));
+    return res.json({ ok: true, kitchen });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/kitchen/timers/:id', (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const kitchen = saveKitchenState((prev) => ({
+      ...prev,
+      timers: (prev.timers || []).filter((t) => t.id !== id),
+    }));
+    return res.json({ ok: true, kitchen });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 // Helper to normalize start and inclusive end for all-day events vs timed events
 function formatEventDates(startRaw: Date, endRaw: Date, isAllDay: boolean): { startStr: string; endStr: string } {
   if (isAllDay) {
@@ -1911,6 +2204,7 @@ app.post('/api/calendar/events', (req: Request, res: Response) => {
 
     // Invalidate briefing cache so new event is reflected immediately
     cachedBriefing = null;
+    broadcastRemoteCommand({ type: 'calendar_updated' });
 
     res.json({ ok: true, event: newEvent });
   } catch (err: any) {
@@ -1941,6 +2235,7 @@ app.put('/api/calendar/events/:id', (req: Request, res: Response) => {
     };
     saveLocalEvents(events);
     cachedBriefing = null;
+    broadcastRemoteCommand({ type: 'calendar_updated' });
     res.json({ ok: true, event: events[idx] });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
@@ -1956,6 +2251,7 @@ app.delete('/api/calendar/events/:id', (req: Request, res: Response) => {
     events = events.filter(e => e.id !== id);
     saveLocalEvents(events);
     cachedBriefing = null;
+    broadcastRemoteCommand({ type: 'calendar_updated' });
     res.json({ ok: true, deleted: events.length < initialLen });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
@@ -4525,13 +4821,24 @@ WantedBy=multi-user.target
   res.send(unit);
 });
 
+// Guard unmatched API routes before SPA/Vite middleware to prevent HTML fallbacks or proxy loops
+app.use('/api', (_req: Request, res: Response) => {
+  res.status(404).json({ ok: false, error: 'API endpoint not found' });
+});
+
 // -------------------------------------------------------------
 // Vite Server Integration (Dev & Production)
 // -------------------------------------------------------------
 async function startServer() {
+  const httpServer = http.createServer(app);
+
   if (!isProduction) {
     const vite = await createViteServer({
-      server: { middlewareMode: true, allowedHosts: true },
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -4543,7 +4850,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     const ips = getLocalNetworkIps();
     console.log(`\n======================================================`);
     console.log(`🚀 Lumina Home server running on port ${PORT}`);

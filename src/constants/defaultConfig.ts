@@ -1,14 +1,72 @@
-import { AppConfig, CalendarTheme, NavigationConfig, RewardConfig } from '../types/config';
+import { AppConfig, CalendarTheme, KitchenConfig, NavigationConfig, RewardConfig } from '../types/config';
 
 export const DEFAULT_NAVIGATION_CONFIG: NavigationConfig = {
   showCalendar: true,
   showWeather: false,
+  showKitchen: false,
   showRewards: false,
   showAdvent: false,
   showHomeAssistant: false,
   showMusicAssistant: false,
   showParty: false,
   showScreensaver: false,
+};
+
+export const DEFAULT_KITCHEN_CONFIG: KitchenConfig = {
+  enableTimerSound: true,
+  meals: {
+    mon: {
+      breakfast: 'Greek yogurt, berries & granola',
+      lunch: 'Tomato soup & toasted sourdough',
+      dinner: 'Lemon herb roast chicken with greens',
+      notes: 'Defrost chicken in the morning',
+    },
+    tue: {
+      breakfast: 'Porridge with banana & honey',
+      lunch: 'Avocado & poached eggs on rye',
+      dinner: 'Crispy salmon tacos with lime slaw',
+      notes: '',
+    },
+    wed: {
+      breakfast: 'Overnight oats with apple & cinnamon',
+      lunch: 'Mediterranean couscous bowl',
+      dinner: 'Homemade pesto pasta & garlic bread',
+      notes: 'Kids help make pesto',
+    },
+    thu: {
+      breakfast: 'Scrambled eggs & buttered toast',
+      lunch: 'Grilled halloumi & roasted pepper wrap',
+      dinner: 'Slow-cooked vegetable & chickpea curry',
+      notes: 'Serve with basmati rice & naan',
+    },
+    fri: {
+      breakfast: 'Fresh fruit smoothies & bagels',
+      lunch: 'Leftover curry bowls',
+      dinner: 'Homemade pizza night',
+      notes: 'Start dough at 4:30 PM',
+    },
+    sat: {
+      breakfast: 'Buttermilk pancakes & maple syrup',
+      lunch: 'Ploughman’s board & crusty bread',
+      dinner: 'Steak frites & peppercorn sauce',
+      notes: '',
+    },
+    sun: {
+      breakfast: 'Warm croissants & fresh coffee',
+      lunch: 'Sunday roast with roast potatoes',
+      dinner: 'Light antipasti & soup',
+      notes: 'Prep lunchboxes for Monday',
+    },
+  },
+  groceries: [
+    { id: 'groc-1', name: 'Organic whole milk', quantity: '2L', aisle: 'dairy', checked: false, addedAt: '2026-12-29T09:00:00.000Z' },
+    { id: 'groc-2', name: 'Sourdough loaf', quantity: '1', aisle: 'bakery', checked: false, addedAt: '2026-12-29T09:05:00.000Z' },
+    { id: 'groc-3', name: 'Honeycrisp apples', quantity: '6', aisle: 'produce', checked: false, addedAt: '2026-12-29T09:10:00.000Z' },
+    { id: 'groc-4', name: 'Fresh basil & lemons', quantity: '1 bunch', aisle: 'produce', checked: false, addedAt: '2026-12-29T09:12:00.000Z' },
+    { id: 'groc-5', name: 'Free-range eggs', quantity: '12 pack', aisle: 'dairy', checked: true, addedAt: '2026-12-29T09:15:00.000Z' },
+    { id: 'groc-6', name: 'Extra virgin olive oil', quantity: '1 bottle', aisle: 'pantry', checked: false, addedAt: '2026-12-29T09:20:00.000Z' },
+  ],
+  timers: [],
 };
 
 export const DEFAULT_REWARD_CONFIG: RewardConfig = {
@@ -441,6 +499,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     icloudShuffle: true,
   },
   navigation: DEFAULT_NAVIGATION_CONFIG,
+  kitchen: DEFAULT_KITCHEN_CONFIG,
   ambientDimming: {
     enabled: true,
     dayStartTime: '07:00',

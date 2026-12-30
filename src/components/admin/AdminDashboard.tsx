@@ -10,6 +10,7 @@ import { RewardSettingsTab } from './RewardSettingsTab';
 import { AdventSettingsTab } from './AdventSettingsTab';
 import { HomeAssistantSettingsTab } from './HomeAssistantSettingsTab';
 import { NavigationSettingsTab } from './NavigationSettingsTab';
+import { NetworkSettingsTab } from './NetworkSettingsTab';
 import { generateQrDataUrl, formatWifiQrString } from '../../utils/qrCode';
 import { DEFAULT_AMBIENT_DIMMING, resolveAmbientDimming } from '../../utils/ambientDimming';
 import {
@@ -82,7 +83,7 @@ interface AdminDashboardProps {
   onOpenAdvent?: () => void;
   onOpenHomeAssistant?: () => void;
   onOpenMusicAssistant?: () => void;
-  initialTab?: 'display' | 'layout' | 'navigation' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'home-assistant' | 'system' | 'about';
+  initialTab?: 'display' | 'layout' | 'navigation' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'home-assistant' | 'network' | 'system' | 'about';
   onTriggerScreensaver?: () => void;
   onTriggerPartyMode?: () => void;
 }
@@ -100,7 +101,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onTriggerPartyMode,
 }) => {
   const [config, setConfig] = useState<AppConfig>(initialConfig);
-  const [activeTab, setActiveTab] = useState<'display' | 'layout' | 'navigation' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'home-assistant' | 'system' | 'about'>(initialTab || 'layout');
+  const [activeTab, setActiveTab] = useState<'display' | 'layout' | 'navigation' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'home-assistant' | 'network' | 'system' | 'about'>(initialTab || 'layout');
 
   useEffect(() => {
     setConfig(initialConfig);
@@ -211,6 +212,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     {
       group: 'System',
       items: [
+        {
+          id: 'network',
+          label: 'Network & Companion',
+          description: 'Local Wi-Fi Phone Companion QR code, device IP addresses, and live sync.',
+          icon: <Wifi className="w-4 h-4" />,
+        },
         {
           id: 'system',
           label: 'System & Updates',
@@ -4271,6 +4278,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onOpenMusicAssistant={onOpenMusicAssistant}
           />
         )}
+
+        {/* Tab: Network & Phone Companion */}
+        {activeTab === 'network' && <NetworkSettingsTab />}
 
         {/* Tab: System & Updates */}
         {activeTab === 'system' && <SystemSettings />}

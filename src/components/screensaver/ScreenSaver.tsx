@@ -35,6 +35,7 @@ function isWithinSchedule(currentDate: Date, startTimeStr?: string, endTimeStr?:
 
 export const ScreenSaver: React.FC<ScreenSaverProps> = ({
   config,
+  calendarEvents = [],
   onWake,
   onUpdateConfig,
 }) => {
@@ -286,10 +287,10 @@ export const ScreenSaver: React.FC<ScreenSaverProps> = ({
 
     // Show temporary feedback toast
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
-    setToastMessage(nextState ? '🌙 Night Mode: Enabled (Ultra-Dim Red)' : '☀️ Night Mode: Disabled');
+    setToastMessage(nextState ? 'Night Mode enabled' : 'Night Mode disabled');
     toastTimeoutRef.current = setTimeout(() => {
       setToastMessage(null);
-    }, 2500);
+    }, 2400);
 
     // Persist to user configuration if onUpdateConfig is provided
     if (onUpdateConfig) {
@@ -394,6 +395,23 @@ export const ScreenSaver: React.FC<ScreenSaverProps> = ({
     return ssConfig.dimLevel ?? 10;
   }, [isNightMode, ssConfig.nightModeDimLevel, ssConfig.dimLevel]);
 
+  const nextUpcomingEvent = useMemo(() => {
+    if (!ssConfig.showCalendarComplication || !calendarEvents.length) return null;
+    const now = currentTime.getTime();
+    const endOfToday = new Date(currentTime);
+    endOfToday.setHours(23, 59, 59, 999);
+
+    const upcoming = calendarEvents
+      .filter((evt) => {
+        const startMs = new Date(evt.start).getTime();
+        const endMs = new Date(evt.end || evt.start).getTime();
+        return !Number.isNaN(startMs) && endMs >= now && startMs <= endOfToday.getTime();
+      })
+      .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+
+    return upcoming[0] || null;
+  }, [calendarEvents, currentTime, ssConfig.showCalendarComplication]);
+
   const currentPhoto = ssPhotos.length > 0 ? ssPhotos[currentSsIndex % ssPhotos.length] : null;
   const photoUrl = currentPhoto ? `/api/icloud-photo-proxy?url=${encodeURIComponent(currentPhoto.url)}` : '';
   const photoBrightness = isNightMode ? 15 : Math.max(10, Math.min(100, ssConfig.photoBrightness ?? 40));
@@ -444,10 +462,8 @@ export const ScreenSaver: React.FC<ScreenSaverProps> = ({
         {!isNightMode && (
           <>
             {/* Subtle secondary ambient fill */}
-            <div className="absolute -top-32 left-1/3 w-[500px] h-[500px] bg-indigo-600/[0.08] rounded-full blur-[160px]" />
-            <div className="absolute -bottom-32 right-1/4 w-[600px] h-[600px] bg-sky-600/[0.08] rounded-full blur-[180px]" />
-            {/* Micro-starlight / texture layer */}
-            <div className="absolute inset-0 bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:32px_32px] opacity-40" />
+            <div className="absolute -top-32 left-1/3 w-[500px] h-[500px] bg-indigo-600/[0.07] rounded-full blur-[160px]" />
+            <div className="absolute -bottom-32 right-1/4 w-[600px] h-[600px] bg-sky-600/[0.07] rounded-full blur-[180px]" />
           </>
         )}
       </div>
@@ -460,49 +476,44 @@ export const ScreenSaver: React.FC<ScreenSaverProps> = ({
         />
       )}
 
-      {/* 2. Top Bar: Quick Night Mode Toggle Button (Corner Unobtrusive Access) */}
+      {/* 2. Top Bar: Quick Night Mode Toggle Button (Apple Liquid Glass 44px touch target) */}
       <div className="absolute top-6 right-6 z-30 flex items-center gap-3">
-        {/* Night Mode Interactive Button */}
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             toggleNightMode();
           }}
-          className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-full backdrop-blur-xl border transition-all duration-300 text-xs font-semibold ${
+          className={`min-h-[44px] px-4 rounded-full flex items-center gap-2 transition-colors duration-200 text-[13px] font-medium cursor-pointer active:scale-[0.97] ${
             isNightMode
-              ? 'bg-red-950/70 border-red-800/60 text-red-300 shadow-[0_0_20px_rgba(239,68,68,0.3)] hover:bg-red-900/80 hover:border-red-700'
-              : 'bg-black/50 border-white/10 text-white/70 hover:bg-black/80 hover:text-white hover:border-white/25'
+              ? 'bg-red-950/75 border border-red-800/60 text-red-200 hover:bg-red-900/80'
+              : 'hig-liquid-glass text-white/80 hover:text-white'
           }`}
-          title={isNightMode ? 'Night Mode Active (Click to switch to Standard Mode)' : 'Enable Ultra-Dim Red Night Mode'}
+          title={isNightMode ? 'Switch to Standard Mode' : 'Enable Ultra-Dim Red Night Mode'}
           aria-label="Toggle Night Mode"
+          aria-pressed={isNightMode}
         >
           {isNightMode ? (
-            <Moon className="w-3.5 h-3.5 text-red-400 fill-red-400/40" />
+            <Moon className="w-4 h-4 text-red-300" />
           ) : (
-            <Sun className="w-3.5 h-3.5 text-slate-300" />
+            <Sun className="w-4 h-4 text-white/75" />
           )}
-          <span className="font-apple-rounded text-[11px] tracking-wide">
-            {isNightMode ? 'Night Mode' : 'Night Mode'}
-          </span>
-          <span
-            className={`w-2 h-2 rounded-full transition-all ${
-              isNightMode
-                ? 'bg-red-500 shadow-[0_0_8px_#ef4444]'
-                : 'bg-slate-600'
-            }`}
-          />
+          <span>{isNightMode ? 'Night Mode On' : 'Night Mode'}</span>
         </button>
       </div>
 
       {/* Feedback Toast Banner when toggling */}
       {toastMessage && (
-        <div className="absolute top-20 z-40 px-4 py-2 rounded-full bg-slate-900/90 border border-white/10 text-white text-xs font-apple-rounded shadow-2xl backdrop-blur-xl animate-fade-in pointer-events-none">
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute top-20 z-40 px-5 py-2.5 rounded-full hig-liquid-glass hig-sheet-enter text-white text-[13px] font-medium pointer-events-none"
+        >
           {toastMessage}
         </div>
       )}
 
-      {/* 3. Main Centerpiece: Digital Apple Liquid Glass Clock + Small Widget */}
+      {/* 3. Main Centerpiece: Digital Apple Liquid Glass Clock + Refined StandBy Complication */}
       <div
         className="relative z-10 flex flex-col items-center justify-center w-full px-4 sm:px-8 max-w-7xl mx-auto my-auto select-none transition-transform duration-1000 ease-out"
         style={{
@@ -512,13 +523,13 @@ export const ScreenSaver: React.FC<ScreenSaverProps> = ({
         {/* Massive Digital Apple Liquid Glass Clock Numerals */}
         <div
           aria-label={`${displayHours}:${displayMinutes} ${!format24 ? ampm : ''}`}
-          className="relative flex items-baseline justify-center drop-shadow-2xl"
+          className="relative flex items-baseline justify-center hig-tabular"
         >
           {/* Hours */}
           <span
             className={`text-[140px] sm:text-[200px] md:text-[270px] lg:text-[340px] xl:text-[400px] 2xl:text-[460px] font-black leading-none font-apple-rounded tracking-tight bg-gradient-to-b ${colorTheme.gradient} bg-clip-text text-transparent transition-all duration-700`}
             style={{
-              filter: `drop-shadow(0 0 ${isNightMode ? '35px' : '65px'} ${colorTheme.glowColor}) drop-shadow(0 25px 50px rgba(0,0,0,0.95))`,
+              filter: `drop-shadow(0 0 ${isNightMode ? '28px' : '56px'} ${colorTheme.glowColor}) drop-shadow(0 22px 44px rgba(0,0,0,0.88))`,
             }}
           >
             {displayHours}
@@ -529,7 +540,7 @@ export const ScreenSaver: React.FC<ScreenSaverProps> = ({
             aria-hidden="true"
             className={`inline-block select-none animate-colon-pulse text-[140px] sm:text-[200px] md:text-[270px] lg:text-[340px] xl:text-[400px] 2xl:text-[460px] font-black leading-none font-apple-rounded tracking-tight bg-gradient-to-b ${colorTheme.gradient} bg-clip-text text-transparent px-1 sm:px-2 md:px-4 -translate-y-[2%] transition-all duration-700`}
             style={{
-              filter: `drop-shadow(0 0 ${isNightMode ? '35px' : '65px'} ${colorTheme.glowColor}) drop-shadow(0 25px 50px rgba(0,0,0,0.95))`,
+              filter: `drop-shadow(0 0 ${isNightMode ? '28px' : '56px'} ${colorTheme.glowColor}) drop-shadow(0 22px 44px rgba(0,0,0,0.88))`,
             }}
           >
             :
@@ -539,7 +550,7 @@ export const ScreenSaver: React.FC<ScreenSaverProps> = ({
           <span
             className={`text-[140px] sm:text-[200px] md:text-[270px] lg:text-[340px] xl:text-[400px] 2xl:text-[460px] font-black leading-none font-apple-rounded tracking-tight bg-gradient-to-b ${colorTheme.gradient} bg-clip-text text-transparent transition-all duration-700`}
             style={{
-              filter: `drop-shadow(0 0 ${isNightMode ? '35px' : '65px'} ${colorTheme.glowColor}) drop-shadow(0 25px 50px rgba(0,0,0,0.95))`,
+              filter: `drop-shadow(0 0 ${isNightMode ? '28px' : '56px'} ${colorTheme.glowColor}) drop-shadow(0 22px 44px rgba(0,0,0,0.88))`,
             }}
           >
             {displayMinutes}
@@ -547,105 +558,124 @@ export const ScreenSaver: React.FC<ScreenSaverProps> = ({
 
           {!format24 && (
             <span
-              className={`text-3xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl font-black font-apple-rounded tracking-normal ml-3 sm:ml-6 md:ml-8 mb-4 sm:mb-8 md:mb-16 transition-colors duration-700 ${
-                isNightMode ? 'text-red-900/60' : 'text-white/40'
+              className={`text-3xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl font-bold font-apple-rounded tracking-normal ml-3 sm:ml-6 md:ml-8 mb-4 sm:mb-8 md:mb-16 transition-colors duration-700 ${
+                isNightMode ? 'text-red-900/65' : 'text-white/45'
               }`}
             >
               {ampm}
             </span>
           )}
-
-          {/* Liquid Glass Top Refraction Glow Bar */}
-          {!isNightMode && (
-            <div className="absolute -top-6 left-1/4 right-1/4 h-10 bg-white/[0.08] rounded-full blur-2xl pointer-events-none" />
-          )}
         </div>
 
-        {/* 4. Small Refined Liquid Glass Widget: Date & Current Weather */}
+        {/* 4. Refined Apple Liquid Glass StandBy Complication Capsule: Date · Weather · Next Event */}
         <div
-          className={`mt-8 sm:mt-12 md:mt-14 flex items-center gap-3 sm:gap-4 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full transition-all duration-700 ${
+          className={`mt-8 sm:mt-11 md:mt-12 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 px-6 sm:px-7 py-3 rounded-full transition-all duration-700 max-w-full ${
             isNightMode
-              ? 'bg-red-950/30 border border-red-900/40 shadow-none backdrop-blur-xl'
-              : 'bg-slate-900/75 border border-white/15 backdrop-blur-2xl shadow-[0_12px_40px_rgba(0,0,0,0.6)]'
+              ? 'bg-red-950/35 border border-red-900/45 backdrop-blur-xl'
+              : 'hig-liquid-glass'
           }`}
         >
           {/* Date */}
           <span
-            className={`text-sm sm:text-base md:text-lg font-bold font-apple-rounded tracking-wide transition-colors duration-700 ${
-              isNightMode ? 'text-red-300/80' : 'text-white/95'
+            className={`text-[15px] sm:text-[17px] font-semibold tracking-[-0.01em] transition-colors duration-700 ${
+              isNightMode ? 'text-red-300/85' : 'text-white/95'
             }`}
           >
             {fullDateFormatted}
           </span>
 
-          {weather && (
+          {weather && ssConfig.showWeatherComplication !== false && (
             <>
-              {/* Subtle glass separator */}
               <span
-                className={`text-xs sm:text-sm select-none transition-colors duration-700 ${
-                  isNightMode ? 'text-red-900/60' : 'text-white/30'
-                }`}
+                className={`text-sm select-none ${isNightMode ? 'text-red-800/70' : 'text-white/30'}`}
                 aria-hidden="true"
               >
-                •
+                ·
               </span>
 
-              {/* Weather Info with single degree symbol */}
               <div className="flex items-center gap-2">
                 <WeatherIcon
                   icon={weather.icon || 'sun'}
-                  className={`w-4 h-4 sm:w-5 sm:h-5 drop-shadow-sm transition-colors duration-700 ${
-                    isNightMode ? 'text-red-400' : 'text-amber-300'
+                  className={`w-4 h-4 sm:w-5 sm:h-5 transition-colors duration-700 ${
+                    isNightMode ? 'text-red-400' : 'text-sky-300'
                   }`}
                 />
                 <span
-                  className={`text-sm sm:text-base md:text-lg font-extrabold font-apple-rounded transition-colors duration-700 ${
-                    isNightMode ? 'text-red-400' : 'text-white'
+                  className={`text-[15px] sm:text-[17px] font-semibold hig-tabular transition-colors duration-700 ${
+                    isNightMode ? 'text-red-300' : 'text-white'
                   }`}
                 >
                   {formattedTemp}
                 </span>
                 <span
-                  className={`text-xs sm:text-sm md:text-base font-medium hidden sm:inline transition-colors duration-700 ${
-                    isNightMode ? 'text-red-400/70' : 'text-white/70'
+                  className={`text-[14px] sm:text-[15px] font-normal hidden sm:inline transition-colors duration-700 ${
+                    isNightMode ? 'text-red-400/70' : 'text-white/65'
                   }`}
                 >
                   {weather.condition}
                 </span>
 
-                {/* Optional Alert Badge if severe weather alert active */}
                 {(weather.activeAlert || (weather.alerts && weather.alerts.length > 0)) && (
                   <span
-                    className={`ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black font-apple-rounded text-[10px] uppercase tracking-wider transition-colors duration-700 ${
-                      isNightMode
-                        ? 'bg-red-950 text-red-300 border border-red-800'
-                        : 'bg-amber-400 text-slate-950'
+                    className={`ml-1 inline-flex items-center gap-1 text-[12.5px] font-semibold transition-colors duration-700 ${
+                      isNightMode ? 'text-red-300' : 'text-amber-300'
                     }`}
                     title={(weather.activeAlert || weather.alerts![0]).event}
                   >
-                    <AlertTriangle
-                      className={`w-3 h-3 ${
-                        isNightMode ? 'fill-red-400 stroke-red-950' : 'fill-black stroke-amber-400'
-                      }`}
-                    />
-                    <span>Alert</span>
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>Weather Alert</span>
                   </span>
                 )}
               </div>
             </>
           )}
+
+          {nextUpcomingEvent && (
+            <>
+              <span
+                className={`text-sm select-none hidden md:inline ${isNightMode ? 'text-red-800/70' : 'text-white/30'}`}
+                aria-hidden="true"
+              >
+                ·
+              </span>
+              <span
+                className={`hidden md:inline text-[14px] font-medium truncate max-w-[260px] hig-tabular ${
+                  isNightMode ? 'text-red-300/75' : 'text-white/75'
+                }`}
+              >
+                {nextUpcomingEvent.allDay
+                  ? nextUpcomingEvent.title
+                  : `${new Date(nextUpcomingEvent.start).toLocaleTimeString(undefined, {
+                      hour: 'numeric',
+                      minute: '2-digit',
+                      hour12: !format24,
+                    })} ${nextUpcomingEvent.title}`}
+              </span>
+            </>
+          )}
         </div>
       </div>
 
-      {/* 5. Bottom Photo Album Pill (Subtle Apple-style indicator) */}
+      {/* 5. Bottom Photo Album Metadata (Clean Unboxed Liquid Glass Strip) */}
       {ssConfig.backgroundType === 'icloud_album' && currentPhoto && (
-        <div className="absolute bottom-6 left-6 z-30 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/10 text-white/75 text-xs font-mono pointer-events-none transition-opacity">
-          <Camera className="w-3.5 h-3.5 text-sky-400" />
-          <span>{ssAlbumName || 'iCloud Photos'} • {currentSsIndex + 1}/{ssPhotos.length}</span>
+        <div
+          className={`absolute bottom-6 left-6 z-30 flex items-center gap-2 px-4 py-2 rounded-full text-[12.5px] hig-tabular pointer-events-none transition-opacity ${
+            isNightMode
+              ? 'bg-red-950/30 border border-red-900/40 text-red-300/70'
+              : 'hig-liquid-glass text-white/75'
+          }`}
+        >
+          <Camera className={`w-3.5 h-3.5 ${isNightMode ? 'text-red-400' : 'text-sky-300'}`} />
+          <span>{ssAlbumName || 'iCloud Photos'}</span>
+          <span aria-hidden="true" className="text-white/35">·</span>
+          <span>{currentSsIndex + 1} / {ssPhotos.length}</span>
           {currentPhoto.caption && (
-            <span className="hidden sm:inline text-white/50 border-l border-white/20 pl-2 max-w-[260px] truncate">
-              {currentPhoto.caption}
-            </span>
+            <>
+              <span aria-hidden="true" className="hidden sm:inline text-white/35">·</span>
+              <span className="hidden sm:inline text-white/55 max-w-[240px] truncate">
+                {currentPhoto.caption}
+              </span>
+            </>
           )}
         </div>
       )}

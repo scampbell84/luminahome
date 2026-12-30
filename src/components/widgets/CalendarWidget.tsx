@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { CalendarEvent, AppConfig } from '../../types/config';
-import { Calendar as CalendarIcon, Clock, MapPin, ChevronRight, Plus, Edit3 } from 'lucide-react';
+import { Calendar as CalendarIcon, MapPin, Edit3 } from 'lucide-react';
 import { CreateEventModal } from '../modals/CreateEventModal';
 
 interface CalendarWidgetProps {
@@ -197,31 +197,48 @@ function parseLocalDate(dateStr: string, isEnd = false): Date {
     return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
+  const monthEventDayCount = Object.keys(monthData.eventsByDay).length;
+
+  const summaryText = useMemo(() => {
+    const parts: string[] = [];
+    if (groupedEvents.today.length > 0) {
+      parts.push(`${groupedEvents.today.length} today`);
+    }
+    if (groupedEvents.tomorrow.length > 0) {
+      parts.push(`${groupedEvents.tomorrow.length} tomorrow`);
+    }
+    if (parts.length === 0) {
+      const total = groupedEvents.upcoming.length;
+      return total > 0 ? `${total} upcoming` : 'Clear schedule';
+    }
+    return parts.join(' · ');
+  }, [groupedEvents]);
+
   const renderAgendaList = () => {
     const totalCount =
       groupedEvents.today.length + groupedEvents.tomorrow.length + groupedEvents.upcoming.length;
 
     if (totalCount === 0) {
       return (
-        <div className="hig-content-surface py-8 px-4 text-center text-white/55 text-[14px]">
-          No upcoming events scheduled
+        <div className="flex-1 min-h-0 rounded-2xl bg-white/[0.035] border border-white/[0.07] py-10 px-4 flex items-center justify-center text-center text-white/50 text-[14px]">
+          {loading ? 'Loading schedule…' : 'No upcoming events scheduled'}
         </div>
       );
     }
 
     return (
-      <div className="space-y-4 agenda-scroll max-h-[320px] md:max-h-[380px] lg:max-h-[460px] xl:max-h-[520px] overflow-y-auto pr-1.5">
+      <div className="flex-1 min-h-0 h-full overflow-y-auto agenda-scroll pr-1 space-y-3.5">
         {/* Today Section */}
         {groupedEvents.today.length > 0 && (
           <div>
-            <div className="text-[13px] font-semibold text-sky-300 mb-2 flex items-center justify-between px-1">
+            <div className="text-[12.5px] font-semibold text-sky-300 mb-1.5 flex items-center justify-between px-1">
               <span>Today</span>
-              <span className="text-[12px] font-medium text-white/55 hig-tabular">
+              <span className="text-[11.5px] font-medium text-white/50 hig-tabular">
                 {groupedEvents.today.length}{' '}
                 {groupedEvents.today.length === 1 ? 'event' : 'events'}
               </span>
             </div>
-            <div className="hig-content-surface p-1.5 divide-y divide-white/[0.07]">
+            <div className="rounded-2xl bg-white/[0.04] border border-white/[0.07] p-1 divide-y divide-white/[0.07]">
               {groupedEvents.today.map((ev) => (
                 <AgendaItem
                   key={ev.id}
@@ -247,14 +264,14 @@ function parseLocalDate(dateStr: string, isEnd = false): Date {
         {/* Tomorrow Section */}
         {groupedEvents.tomorrow.length > 0 && (
           <div>
-            <div className="text-[13px] font-semibold text-white/85 mb-2 flex items-center justify-between px-1">
+            <div className="text-[12.5px] font-semibold text-white/85 mb-1.5 flex items-center justify-between px-1">
               <span>Tomorrow</span>
-              <span className="text-[12px] font-medium text-white/50 hig-tabular">
+              <span className="text-[11.5px] font-medium text-white/45 hig-tabular">
                 {groupedEvents.tomorrow.length}{' '}
                 {groupedEvents.tomorrow.length === 1 ? 'event' : 'events'}
               </span>
             </div>
-            <div className="hig-content-surface p-1.5 divide-y divide-white/[0.07]">
+            <div className="rounded-2xl bg-white/[0.04] border border-white/[0.07] p-1 divide-y divide-white/[0.07]">
               {groupedEvents.tomorrow.map((ev) => (
                 <AgendaItem
                   key={ev.id}
@@ -280,10 +297,10 @@ function parseLocalDate(dateStr: string, isEnd = false): Date {
         {/* Later This Week / Month */}
         {groupedEvents.upcoming.length > 0 && (
           <div>
-            <div className="text-[13px] font-semibold text-white/65 mb-2 px-1">
+            <div className="text-[12.5px] font-semibold text-white/65 mb-1.5 px-1">
               Upcoming
             </div>
-            <div className="hig-content-surface p-1.5 divide-y divide-white/[0.07]">
+            <div className="rounded-2xl bg-white/[0.04] border border-white/[0.07] p-1 divide-y divide-white/[0.07]">
               {groupedEvents.upcoming.map((ev) => (
                 <AgendaItem
                   key={ev.id}
@@ -320,80 +337,92 @@ function parseLocalDate(dateStr: string, isEnd = false): Date {
     const dayNumbers = Array.from({ length: monthData.daysInMonth }, (_, i) => i + 1);
 
     return (
-      <div className="hig-content-surface p-4">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-[15px] font-semibold text-white tracking-[-0.01em]">
-            {monthData.monthName}
-          </span>
-        </div>
-
-        {/* Day of Week Header */}
-        <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
-          {days.map((d, i) => (
-            <span key={i} className="text-[11px] font-medium text-white/45">
-              {d}
+      <div className="rounded-2xl bg-white/[0.04] border border-white/[0.07] p-3.5 h-full flex flex-col justify-between">
+        <div>
+          <div className="flex items-center justify-between mb-3 px-0.5">
+            <span className="text-[14.5px] font-semibold text-white tracking-[-0.01em]">
+              {monthData.monthName}
             </span>
-          ))}
+          </div>
+
+          {/* Day of Week Header */}
+          <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
+            {days.map((d, i) => (
+              <span key={i} className="text-[11px] font-medium text-white/45">
+                {d}
+              </span>
+            ))}
+          </div>
+
+          {/* Month Day Cells */}
+          <div className="grid grid-cols-7 gap-y-1 gap-x-0.5 text-center hig-tabular">
+            {blanks.map((_, i) => (
+              <div key={`blank-${i}`} className="h-8 lg:h-9 w-full" />
+            ))}
+
+            {dayNumbers.map((day) => {
+              const isToday = day === monthData.currentDay;
+              const isPassed = day < monthData.currentDay;
+              const dayEvents = monthData.eventsByDay[day] || [];
+              const hasEvents = dayEvents.length > 0;
+
+              return (
+                <div
+                  key={day}
+                  className="h-8 lg:h-9 w-full flex flex-col items-center justify-center relative"
+                >
+                  <span
+                    className={`w-7 h-7 lg:w-8 lg:h-8 rounded-full flex items-center justify-center text-[12.5px] leading-none transition-colors ${
+                      isToday
+                        ? 'bg-sky-400 font-semibold text-slate-950 shadow-sm'
+                        : isPassed
+                        ? 'text-white/35'
+                        : hasEvents
+                        ? 'text-white font-medium'
+                        : 'text-white/75'
+                    }`}
+                  >
+                    {day}
+                  </span>
+                  {hasEvents && !isToday && (
+                    <span
+                      className="w-1 h-1 rounded-full bg-sky-300/80 absolute bottom-0.5"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Month Day Cells */}
-        <div className="grid grid-cols-7 gap-1 text-center hig-tabular">
-          {blanks.map((_, i) => (
-            <div key={`blank-${i}`} className="h-9 w-full" />
-          ))}
-
-          {dayNumbers.map((day) => {
-            const isToday = day === monthData.currentDay;
-            const isPassed = day < monthData.currentDay;
-
-            const handleDayClick = () => {
-              if (config.allowTouchCreation !== false) {
-                const padMonth = String(monthData.currentMonth + 1).padStart(2, '0');
-                const padDay = String(day).padStart(2, '0');
-                const targetDate = `${monthData.currentYear}-${padMonth}-${padDay}`;
-                setSelectedDateForModal(targetDate);
-                setEditingEvent(null);
-                setShowCreateModal(true);
-              }
-            };
-
-            return (
-              <button
-                type="button"
-                key={day}
-                onClick={handleDayClick}
-                className={`h-9 w-full rounded-full flex items-center justify-center text-[13px] transition-[background-color,color,transform] duration-150 active:scale-[0.94] cursor-pointer ${
-                  isToday
-                    ? 'bg-sky-400 font-semibold text-slate-950 shadow-sm'
-                    : isPassed
-                    ? 'text-white/35 hover:text-white/75 hover:bg-white/[0.06]'
-                    : 'text-white/85 hover:text-white hover:bg-white/[0.10]'
-                }`}
-                title="Tap to add event on this day"
-              >
-                <span className="leading-none">{day}</span>
-              </button>
-            );
-          })}
+        {/* Grounded quiet footer summary */}
+        <div className="mt-3 pt-2.5 border-t border-white/[0.07] flex items-center justify-between text-[11.5px] text-white/50 hig-tabular px-0.5">
+          <span>
+            {todayDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+          </span>
+          <span>
+            {monthEventDayCount} {monthEventDayCount === 1 ? 'busy day' : 'busy days'}
+          </span>
         </div>
       </div>
     );
   };
 
   return (
-    <div className="flex flex-col text-white select-none text-kiosk-shadow">
-      {/* Widget Header with 44px Touch Add Event Trigger */}
-      <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-white/10">
-        <div className="flex items-center gap-2.5">
-          <CalendarIcon className="w-[18px] h-[18px] text-sky-300 shrink-0" />
-          <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-white">
+    <div className="hig-content-surface p-4 md:p-5 h-full min-h-0 flex flex-col text-white select-none text-kiosk-shadow">
+      {/* Unified Widget Header — aligned cleanly with Countdowns & other dashboard cards */}
+      <div className="flex items-center justify-between gap-3 pb-3 mb-3.5 border-b border-white/10 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <CalendarIcon className="w-4 h-4 text-sky-300 shrink-0" />
+          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-white truncate">
             Schedule &amp; Events
           </h2>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           {config.showLegend && (
-            <div className="hidden sm:flex items-center gap-3 text-[12px] text-white/70">
+            <div className="hidden xl:flex items-center gap-3 text-[12px] text-white/65">
               {config.feeds
                 .filter((f) => f.enabled)
                 .map((feed) => (
@@ -408,37 +437,25 @@ function parseLocalDate(dateStr: string, isEnd = false): Date {
             </div>
           )}
 
-          {config.allowTouchCreation !== false && (
-            <button
-              type="button"
-              onClick={() => {
-                setEditingEvent(null);
-                setSelectedDateForModal(new Date().toISOString().slice(0, 10));
-                setShowCreateModal(true);
-              }}
-              className="min-h-[40px] px-3.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-sky-300 hover:text-sky-200 border border-white/12 flex items-center gap-1.5 text-[13px] font-medium active:scale-[0.97] transition-[background-color,color,transform] duration-150 cursor-pointer whitespace-nowrap"
-              title="Add Event"
-            >
-              <Plus className="w-4 h-4" />
-              <span>New Event</span>
-            </button>
-          )}
+          <span className="text-[12px] text-white/50 hig-tabular whitespace-nowrap">
+            {summaryText}
+          </span>
         </div>
       </div>
 
-      {/* Main Content according to view */}
-      {view === 'agenda' && renderAgendaList()}
-      {view === 'month' && renderMonthGrid()}
+      {/* Main Content — stretches to 100% of available card height */}
+      {view === 'agenda' && <div className="flex-1 min-h-0 flex flex-col">{renderAgendaList()}</div>}
+      {view === 'month' && <div className="flex-1 min-h-0 flex flex-col">{renderMonthGrid()}</div>}
       {view === 'split' && (
-        <div className="flex flex-col md:flex-row gap-4 items-start">
-          <div className="w-full md:w-[258px] lg:w-[272px] shrink-0">
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-4 items-stretch">
+          <div className="w-full md:w-[244px] lg:w-[264px] xl:w-[280px] shrink-0">
             {renderMonthGrid()}
           </div>
-          <div className="flex-1 min-w-0 w-full">{renderAgendaList()}</div>
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col">{renderAgendaList()}</div>
         </div>
       )}
 
-      {/* Interactive Create / Edit Event Sheet */}
+      {/* Edit Sheet for existing local events only */}
       <CreateEventModal
         isOpen={showCreateModal}
         onClose={() => {

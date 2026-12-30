@@ -519,271 +519,252 @@ export const PartyScreen: React.FC<PartyScreenProps> = ({
         />
       )}
 
-      {/* 4. Top Header Strip */}
+      {/* 4. Top Header Strip (Apple Liquid Glass 44px Exit Capsule) */}
       <header className="relative z-20 w-full px-6 py-5 flex items-center justify-end shrink-0">
         <button
           type="button"
           onClick={onExit}
-          className="flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/80 hover:bg-slate-800 text-white/90 hover:text-white border border-white/20 hover:border-white/40 backdrop-blur-xl shadow-2xl transition-all active:scale-95 cursor-pointer font-semibold text-xs group"
+          className="hig-liquid-glass min-h-[44px] px-4 rounded-full text-white/90 hover:text-white transition-[background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer flex items-center gap-2 text-[13px] font-medium"
           title="Return to Main Home Display"
         >
           <span>Exit Party Mode</span>
-          <X className="w-3.5 h-3.5 text-white/60 group-hover:text-white transition-colors" />
+          <X className="w-4 h-4 text-white/65" />
         </button>
       </header>
 
       {/* 5. Centerpiece: Grand Celebratory Greeting Banner with Dynamic Alignment */}
-      <main className={`relative z-20 w-full max-w-5xl mx-auto px-4 text-center flex flex-col items-center space-y-4 flex-1 ${alignmentClass}`}>
-        {/* Massive Dynamic Event Headline with Chosen Font */}
+      <main className={`relative z-20 w-full max-w-5xl mx-auto px-6 text-center flex flex-col items-center space-y-4 flex-1 ${alignmentClass}`}>
         <h1
-          className={`text-4xl sm:text-6xl md:text-7xl lg:text-8xl leading-tight bg-gradient-to-b ${themeStyles.gradientText} bg-clip-text text-transparent drop-shadow-2xl ${fontClass}`}
+          className={`text-4xl sm:text-6xl md:text-7xl lg:text-8xl leading-tight bg-gradient-to-b ${themeStyles.gradientText} bg-clip-text text-transparent text-balance ${fontClass}`}
           style={{
-            filter: `drop-shadow(0 0 40px ${themeStyles.glow}) drop-shadow(0 15px 30px rgba(0,0,0,0.9))`,
+            filter: `drop-shadow(0 0 36px ${themeStyles.glow}) drop-shadow(0 14px 28px rgba(0,0,0,0.85))`,
           }}
         >
           {partyConfig.title}
         </h1>
 
-        {/* Elegant Subtitle */}
         {partyConfig.subtitle && (
-          <p className="max-w-2xl text-base sm:text-xl md:text-2xl font-medium text-white/90 drop-shadow-lg tracking-wide leading-relaxed font-party-rounded">
+          <p className="max-w-2xl text-base sm:text-xl md:text-2xl font-medium text-white/90 text-kiosk-shadow tracking-[-0.01em] leading-relaxed font-party-rounded text-balance">
             {partyConfig.subtitle}
           </p>
         )}
       </main>
 
-      {/* 6. Bottom Cards: Guest Wi-Fi, Guest Photo Drop & Party Playlist with Tap to Enlarge */}
+      {/* 6. Bottom Cards: Guest Wi-Fi, Guest Photo Drop & Party Playlist (Calm Liquid Glass) */}
       <footer className="relative z-20 w-full px-6 py-6 pb-8 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-4">
         {/* Guest Wi-Fi QR Card */}
         {partyConfig.wifi.enabled && (
-          <div
+          <button
+            type="button"
             onClick={() => {
               if (!wifiQrUrl) return;
               setEnlargedQr({
                 type: 'wifi',
                 title: partyConfig.wifi.networkName,
-                badgeTitle: 'Guest Wi-Fi Network',
-                badgeColor: 'text-amber-300 bg-amber-500/20 border-amber-400/40',
-                badgeIcon: <Wifi className="w-4 h-4 text-amber-300" />,
-                instruction: 'Point your smartphone camera at this QR code to connect instantly to guest Wi-Fi',
+                badgeTitle: 'Guest Wi-Fi',
+                badgeColor: 'text-sky-300',
+                badgeIcon: <Wifi className="w-4 h-4 text-sky-300" />,
+                instruction: 'Point your smartphone camera at this QR code to connect instantly to guest Wi-Fi.',
                 qrUrl: wifiQrUrl,
                 details: [
-                  { label: 'Network Name (SSID)', value: partyConfig.wifi.networkName, copyable: true },
+                  { label: 'Network', value: partyConfig.wifi.networkName, copyable: true },
                   { label: 'Password', value: partyConfig.wifi.password || 'None (Open Network)', copyable: Boolean(partyConfig.wifi.password), mono: true },
                   { label: 'Security', value: partyConfig.wifi.securityType || 'WPA/WPA2' },
                 ],
               });
             }}
-            role="button"
-            tabIndex={0}
-            className="group relative cursor-pointer w-full sm:w-auto flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800/95 border border-white/20 hover:border-amber-400/50 backdrop-blur-2xl shadow-2xl transition-all duration-200 hover:scale-[1.03] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-amber-400/50"
+            className="hig-liquid-glass group cursor-pointer w-full sm:w-auto flex items-center gap-3.5 p-3.5 rounded-[22px] text-left transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"
             title="Tap to enlarge Guest Wi-Fi QR code"
           >
             {wifiQrUrl ? (
-              <div className="relative w-20 h-20 bg-white p-1.5 rounded-xl shrink-0 shadow-md flex items-center justify-center overflow-hidden group-hover:ring-2 group-hover:ring-amber-400/60 transition-all">
+              <div className="relative w-20 h-20 bg-white p-1.5 rounded-[14px] shrink-0 flex items-center justify-center overflow-hidden">
                 <img
                   src={wifiQrUrl}
                   alt="Guest Wi-Fi QR Code"
                   className="w-full h-full object-contain"
                 />
-                <div className="absolute inset-0 bg-slate-950/70 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1 transition-opacity text-white text-[10px] font-bold">
-                  <Maximize2 className="w-4 h-4 text-amber-300 animate-pulse" />
-                  <span>Enlarge</span>
+                <div className="absolute inset-0 bg-slate-950/65 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
+                  <Maximize2 className="w-5 h-5 text-white" />
                 </div>
               </div>
             ) : (
-              <div className="w-20 h-20 bg-white/10 rounded-xl shrink-0 flex items-center justify-center text-slate-400">
-                <Wifi className="w-8 h-8" />
+              <div className="w-20 h-20 bg-white/[0.08] rounded-[14px] shrink-0 flex items-center justify-center text-white/50">
+                <Wifi className="w-7 h-7" />
               </div>
             )}
 
-            <div className="min-w-0 pr-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300 uppercase tracking-wider">
-                <Wifi className="w-3.5 h-3.5" />
+            <div className="min-w-0 pr-2 space-y-0.5">
+              <div className="flex items-center gap-1.5 text-[12px] font-medium text-white/60">
+                <Wifi className="w-3.5 h-3.5 text-sky-300" />
                 <span>Guest Wi-Fi</span>
               </div>
-              <div className="text-sm font-black text-white truncate max-w-[200px] mt-0.5">
+              <div className="text-[15px] font-semibold text-white truncate max-w-[200px]">
                 {partyConfig.wifi.networkName}
               </div>
-              <div className="text-xs text-slate-300 font-mono mt-0.5">
-                Password:{' '}
-                <span className="text-white font-bold bg-white/10 px-1.5 py-0.5 rounded">
-                  {partyConfig.wifi.password || 'None'}
-                </span>
+              <div className="text-[12.5px] text-white/65 hig-tabular truncate max-w-[200px]">
+                {partyConfig.wifi.password ? `Password · ${partyConfig.wifi.password}` : 'Open network'}
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-300 bg-amber-400/15 group-hover:bg-amber-400/25 border border-amber-400/30 px-2 py-0.5 rounded-full mt-1.5 w-fit transition-colors shadow-sm">
-                <Maximize2 className="w-3 h-3" />
-                <span>Tap to Enlarge</span>
+              <div className="text-[11.5px] text-sky-300/90 font-medium pt-0.5">
+                Tap to enlarge
               </div>
             </div>
-          </div>
+          </button>
         )}
 
         {/* Guest Photo Drop / Upload Card */}
         {partyConfig.photos.guestUploadEnabled && partyConfig.photos.guestUploadUrl && (
-          <div
+          <button
+            type="button"
             onClick={() => {
               if (!guestUploadQrUrl) return;
               setEnlargedQr({
                 type: 'upload',
                 title: partyConfig.photos.guestUploadTitle || 'Guest Photo Drop',
-                badgeTitle: 'Live Guest Photo Drop',
-                badgeColor: 'text-emerald-300 bg-emerald-500/20 border-emerald-400/40',
-                badgeIcon: <Camera className="w-4 h-4 text-emerald-300" />,
-                instruction: 'Scan with your smartphone camera to upload party photos straight to this slideshow',
+                badgeTitle: 'Shared Photo Album',
+                badgeColor: 'text-sky-300',
+                badgeIcon: <Camera className="w-4 h-4 text-sky-300" />,
+                instruction: 'Scan with your smartphone camera to upload party photos directly to this slideshow.',
                 qrUrl: guestUploadQrUrl,
                 externalUrl: partyConfig.photos.guestUploadUrl,
                 details: [
-                  { label: 'Destination', value: partyConfig.photos.guestUploadTitle || 'Shared Party Album' },
+                  { label: 'Album', value: partyConfig.photos.guestUploadTitle || 'Shared Party Album' },
                   { label: 'Upload URL', value: partyConfig.photos.guestUploadUrl || '', copyable: true, mono: true },
                 ],
               });
             }}
-            role="button"
-            tabIndex={0}
-            className="group relative cursor-pointer w-full sm:w-auto flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800/95 border border-white/20 hover:border-emerald-400/50 backdrop-blur-2xl shadow-2xl transition-all duration-200 hover:scale-[1.03] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
+            className="hig-liquid-glass group cursor-pointer w-full sm:w-auto flex items-center gap-3.5 p-3.5 rounded-[22px] text-left transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"
             title="Tap to enlarge Guest Photo Drop QR code"
           >
             {guestUploadQrUrl ? (
-              <div className="relative w-20 h-20 bg-white p-1.5 rounded-xl shrink-0 shadow-md flex items-center justify-center overflow-hidden group-hover:ring-2 group-hover:ring-emerald-400/60 transition-all">
+              <div className="relative w-20 h-20 bg-white p-1.5 rounded-[14px] shrink-0 flex items-center justify-center overflow-hidden">
                 <img
                   src={guestUploadQrUrl}
                   alt="Guest Photo Upload QR"
                   className="w-full h-full object-contain"
                 />
-                <div className="absolute inset-0 bg-slate-950/70 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1 transition-opacity text-white text-[10px] font-bold">
-                  <Maximize2 className="w-4 h-4 text-emerald-300 animate-pulse" />
-                  <span>Enlarge</span>
+                <div className="absolute inset-0 bg-slate-950/65 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
+                  <Maximize2 className="w-5 h-5 text-white" />
                 </div>
               </div>
             ) : (
-              <div className="w-20 h-20 bg-white/10 rounded-xl shrink-0 flex items-center justify-center text-slate-400">
-                <Camera className="w-8 h-8 text-emerald-400" />
+              <div className="w-20 h-20 bg-white/[0.08] rounded-[14px] shrink-0 flex items-center justify-center text-white/50">
+                <Camera className="w-7 h-7" />
               </div>
             )}
 
-            <div className="min-w-0 pr-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300 uppercase tracking-wider">
-                <Camera className="w-3.5 h-3.5" />
+            <div className="min-w-0 pr-2 space-y-0.5">
+              <div className="flex items-center gap-1.5 text-[12px] font-medium text-white/60">
+                <Camera className="w-3.5 h-3.5 text-sky-300" />
                 <span>Guest Photo Drop</span>
               </div>
-              <div className="text-sm font-black text-white truncate max-w-[200px] mt-0.5">
+              <div className="text-[15px] font-semibold text-white truncate max-w-[200px]">
                 {partyConfig.photos.guestUploadTitle || 'Add Party Photos'}
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300 bg-emerald-400/15 group-hover:bg-emerald-400/25 border border-emerald-400/30 px-2 py-0.5 rounded-full mt-1.5 w-fit transition-colors shadow-sm">
-                <Maximize2 className="w-3 h-3" />
-                <span>Tap to Enlarge</span>
+              <div className="text-[11.5px] text-sky-300/90 font-medium pt-0.5">
+                Tap to enlarge
               </div>
             </div>
-          </div>
+          </button>
         )}
 
         {/* Music Playlist / DJ Card */}
         {partyConfig.music.enabled && (
-          <div
+          <button
+            type="button"
             onClick={() => {
               if (!musicQrUrl) return;
               setEnlargedQr({
                 type: 'music',
-                title: partyConfig.music.title || "Party Soundtrack",
-                badgeTitle: 'Party Soundtrack',
-                badgeColor: 'text-sky-300 bg-sky-500/20 border-sky-400/40',
+                title: partyConfig.music.title || 'Party Soundtrack',
+                badgeTitle: 'Party Playlist',
+                badgeColor: 'text-sky-300',
                 badgeIcon: <Radio className="w-4 h-4 text-sky-300" />,
-                instruction: partyConfig.music.djNote || 'Point your smartphone camera to open the playlist on Spotify or Apple Music',
+                instruction: partyConfig.music.djNote || 'Point your smartphone camera to open the playlist on Spotify or Apple Music.',
                 qrUrl: musicQrUrl,
                 externalUrl: partyConfig.music.playlistUrl,
                 details: [
                   { label: 'Mix Name', value: partyConfig.music.title || 'Party Mix' },
-                  { label: 'Host DJ Note', value: partyConfig.music.djNote || 'Scan to open playlist' },
+                  { label: 'Note', value: partyConfig.music.djNote || 'Scan to open playlist' },
                   { label: 'Playlist URL', value: partyConfig.music.playlistUrl || '', copyable: true, mono: true },
                 ],
               });
             }}
-            role="button"
-            tabIndex={0}
-            className="group relative cursor-pointer w-full sm:w-auto flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800/95 border border-white/20 hover:border-sky-400/50 backdrop-blur-2xl shadow-2xl transition-all duration-200 hover:scale-[1.03] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-sky-400/50"
+            className="hig-liquid-glass group cursor-pointer w-full sm:w-auto flex items-center gap-3.5 p-3.5 rounded-[22px] text-left sm:text-right transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"
             title="Tap to enlarge Party Playlist QR code"
           >
-            <div className="min-w-0 text-left sm:text-right pl-2">
-              <div className="flex items-center sm:justify-end gap-1.5 text-xs font-bold text-sky-300 uppercase tracking-wider">
-                <Radio className="w-3.5 h-3.5 animate-pulse" />
+            <div className="min-w-0 pl-2 space-y-0.5">
+              <div className="flex items-center sm:justify-end gap-1.5 text-[12px] font-medium text-white/60">
+                <Radio className="w-3.5 h-3.5 text-sky-300" />
                 <span>Party Playlist</span>
               </div>
-              <div className="text-sm font-black text-white truncate max-w-[220px] mt-0.5">
+              <div className="text-[15px] font-semibold text-white truncate max-w-[220px]">
                 {partyConfig.music.title}
               </div>
-              <div className="text-xs text-slate-300 mt-0.5">
+              <div className="text-[12.5px] text-white/65 truncate max-w-[220px]">
                 {partyConfig.music.djNote || 'Scan to open playlist'}
               </div>
-              <div className="flex items-center sm:justify-end gap-1.5 text-[11px] font-semibold text-sky-300 bg-sky-400/15 group-hover:bg-sky-400/25 border border-sky-400/30 px-2 py-0.5 rounded-full mt-1.5 w-fit sm:ml-auto transition-colors shadow-sm">
-                <Maximize2 className="w-3 h-3" />
-                <span>Tap to Enlarge</span>
+              <div className="text-[11.5px] text-sky-300/90 font-medium pt-0.5">
+                Tap to enlarge
               </div>
             </div>
 
             {musicQrUrl ? (
-              <div className="relative w-20 h-20 bg-white p-1.5 rounded-xl shrink-0 shadow-md flex items-center justify-center overflow-hidden group-hover:ring-2 group-hover:ring-sky-400/60 transition-all">
+              <div className="relative w-20 h-20 bg-white p-1.5 rounded-[14px] shrink-0 flex items-center justify-center overflow-hidden">
                 <img
                   src={musicQrUrl}
                   alt="Playlist QR Code"
                   className="w-full h-full object-contain"
                 />
-                <div className="absolute inset-0 bg-slate-950/70 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1 transition-opacity text-white text-[10px] font-bold">
-                  <Maximize2 className="w-4 h-4 text-sky-300 animate-pulse" />
-                  <span>Enlarge</span>
+                <div className="absolute inset-0 bg-slate-950/65 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
+                  <Maximize2 className="w-5 h-5 text-white" />
                 </div>
               </div>
             ) : (
-              <div className="w-20 h-20 bg-white/10 rounded-xl shrink-0 flex items-center justify-center text-slate-400">
-                <Music2 className="w-8 h-8" />
+              <div className="w-20 h-20 bg-white/[0.08] rounded-[14px] shrink-0 flex items-center justify-center text-white/50">
+                <Music2 className="w-7 h-7" />
               </div>
             )}
-          </div>
+          </button>
         )}
       </footer>
 
-      {/* Enlarged QR Code Overlay Modal */}
+      {/* Enlarged QR Code Overlay Sheet (Unified Apple HIG Sheet) */}
       {enlargedQr && (
         <div
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4 sm:p-6 animate-fadeIn transition-opacity select-none"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 select-none"
           onClick={() => setEnlargedQr(null)}
           role="dialog"
           aria-modal="true"
         >
           <div
-            className="relative w-full max-w-md bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border border-white/25 rounded-3xl p-6 sm:p-7 shadow-2xl flex flex-col items-center text-center max-h-[92vh] overflow-y-auto"
+            className="hig-sheet-surface hig-sheet-enter relative w-full max-w-md p-6 sm:p-7 flex flex-col items-center text-center max-h-[92vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Corner Close Button */}
             <button
+              type="button"
               onClick={() => setEnlargedQr(null)}
-              className="absolute top-4 right-4 p-2.5 rounded-full bg-white/10 hover:bg-white/20 active:bg-white/30 text-white/70 hover:text-white transition-colors cursor-pointer"
-              title="Close (or press Esc / tap outside)"
+              className="absolute top-4 right-4 min-h-[44px] min-w-[44px] rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/75 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              title="Close"
               aria-label="Close"
             >
               <X className="w-5 h-5" />
             </button>
 
-            {/* Badge Indicator */}
-            <div
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider mb-2 border ${enlargedQr.badgeColor}`}
-            >
+            <div className={`flex items-center gap-1.5 text-[13px] font-medium mb-1 ${enlargedQr.badgeColor}`}>
               {enlargedQr.badgeIcon}
               <span>{enlargedQr.badgeTitle}</span>
             </div>
 
-            {/* Main Title */}
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight mt-1 mb-1">
+            <h2 className="text-[22px] sm:text-[26px] font-semibold text-white tracking-[-0.02em] text-balance">
               {enlargedQr.title}
             </h2>
 
-            {/* Friendly Scanning Prompt */}
-            <p className="text-xs sm:text-sm text-slate-300 font-medium max-w-sm mb-4">
+            <p className="text-[13.5px] text-white/65 max-w-sm mt-1.5 mb-5 leading-relaxed">
               {enlargedQr.instruction}
             </p>
 
             {/* Enlarged QR Code Container */}
-            <div className="w-64 h-64 sm:w-80 sm:h-80 bg-white p-3.5 sm:p-4 rounded-2xl shadow-2xl border-4 border-white/20 flex items-center justify-center my-1">
+            <div className="w-64 h-64 sm:w-72 sm:h-72 bg-white p-3.5 rounded-[20px] flex items-center justify-center">
               <img
                 src={enlargedQr.qrUrl}
                 alt={enlargedQr.title}
@@ -791,21 +772,19 @@ export const PartyScreen: React.FC<PartyScreenProps> = ({
               />
             </div>
 
-            {/* Details Table */}
+            {/* Clean Grouped Details List */}
             {enlargedQr.details && enlargedQr.details.length > 0 && (
-              <div className="w-full mt-4 bg-white/5 rounded-2xl p-3 border border-white/10 space-y-2 text-left">
+              <div className="w-full mt-5 rounded-[16px] bg-white/[0.04] border border-white/[0.08] divide-y divide-white/[0.07] text-left">
                 {enlargedQr.details.map((detail, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between text-xs gap-3"
+                    className="px-4 py-3 flex items-center justify-between text-[13px] gap-3"
                   >
-                    <span className="text-slate-400 font-medium shrink-0">
-                      {detail.label}:
-                    </span>
+                    <span className="text-white/50 shrink-0">{detail.label}</span>
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`truncate text-white font-semibold ${
-                          detail.mono ? 'font-mono bg-black/40 px-2 py-0.5 rounded border border-white/10 text-amber-200' : ''
+                        className={`truncate text-white font-medium ${
+                          detail.mono ? 'font-mono text-sky-200' : ''
                         }`}
                         title={detail.value}
                       >
@@ -813,14 +792,16 @@ export const PartyScreen: React.FC<PartyScreenProps> = ({
                       </span>
                       {detail.copyable && (
                         <button
+                          type="button"
                           onClick={() => copyToClipboard(detail.value, `${enlargedQr.type}-${idx}`)}
-                          className="shrink-0 p-1 rounded-md bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition-colors"
+                          className="shrink-0 min-h-[36px] min-w-[36px] rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-white/80 flex items-center justify-center transition-colors cursor-pointer"
                           title={`Copy ${detail.label}`}
+                          aria-label={`Copy ${detail.label}`}
                         >
                           {copiedKey === `${enlargedQr.type}-${idx}` ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            <Check className="w-4 h-4 text-emerald-400" />
                           ) : (
-                            <Copy className="w-3.5 h-3.5" />
+                            <Copy className="w-4 h-4" />
                           )}
                         </button>
                       )}
@@ -830,32 +811,25 @@ export const PartyScreen: React.FC<PartyScreenProps> = ({
               </div>
             )}
 
-            {/* External URL action if applicable */}
             {enlargedQr.externalUrl && (
               <a
                 href={enlargedQr.externalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 flex items-center gap-2 text-xs font-semibold text-sky-300 hover:text-sky-200 hover:underline"
+                className="mt-4 min-h-[40px] px-4 rounded-full inline-flex items-center gap-2 text-[13px] font-medium text-sky-300 hover:text-sky-200 transition-colors"
               >
-                <span>Open direct link in browser</span>
+                <span>Open direct link</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}
 
-            {/* Prominent Dismiss Button */}
             <button
+              type="button"
               onClick={() => setEnlargedQr(null)}
-              className="mt-5 w-full py-3.5 px-6 rounded-2xl bg-white/15 hover:bg-white/25 active:bg-white/30 text-white font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 border border-white/20 cursor-pointer shadow-lg"
+              className="mt-5 w-full min-h-[46px] rounded-full bg-white/[0.12] hover:bg-white/[0.18] text-white font-semibold text-[14px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
-              <X className="w-4 h-4" />
-              <span>Close</span>
+              <span>Done</span>
             </button>
-
-            {/* Subtle dismiss guidance */}
-            <span className="text-[11px] text-slate-400 mt-2">
-              Tap anywhere outside this card or press ESC to dismiss
-            </span>
           </div>
         </div>
       )}

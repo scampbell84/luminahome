@@ -5,6 +5,8 @@ import { DisplayScreen } from './components/display/DisplayScreen';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { BigCalendarView } from './components/calendar/BigCalendarView';
 import { WeatherScreen } from './components/weather/WeatherScreen';
+import { KitchenScreen } from './components/kitchen/KitchenScreen';
+import { FloatingTimerBanner } from './components/kitchen/FloatingTimerBanner';
 import { BottomMenuBar, NavigationTab } from './components/navigation/BottomMenuBar';
 import { ScreenSaver } from './components/screensaver/ScreenSaver';
 import { PartyScreen } from './components/party/PartyScreen';
@@ -34,7 +36,7 @@ export default function App() {
   const [isScreensaverActive, setIsScreensaverActive] = useState<boolean>(false);
   const [isPartyActive, setIsPartyActive] = useState<boolean>(false);
   const [visitedTabs, setVisitedTabs] = useState<Set<NavigationTab>>(() => new Set([currentTab]));
-  const [adminActiveTab, setAdminActiveTab] = useState<'layout' | 'display' | 'navigation' | 'calendar' | 'weather' | 'widgets' | 'rewards' | 'advent' | 'home-assistant' | 'screensaver' | 'party' | 'system' | 'about'>('layout');
+  const [adminActiveTab, setAdminActiveTab] = useState<'layout' | 'display' | 'navigation' | 'calendar' | 'weather' | 'widgets' | 'rewards' | 'advent' | 'home-assistant' | 'screensaver' | 'party' | 'network' | 'system' | 'about'>('layout');
   const [haReloadSignal, setHaReloadSignal] = useState<number>(0);
   const [maReloadSignal, setMaReloadSignal] = useState<number>(0);
   const [ambientDimPercent, setAmbientDimPercent] = useState<number>(() =>
@@ -43,6 +45,7 @@ export default function App() {
 
   const showCalendarTab = config.navigation?.showCalendar ?? true;
   const showWeatherTab = config.navigation?.showWeather ?? false;
+  const showKitchenTab = config.navigation?.showKitchen ?? false;
   const showRewardsTab = config.navigation?.showRewards ?? false;
   const showAdventTab = config.navigation?.showAdvent ?? config.advent?.enabled ?? false;
   const showHomeAssistantTab = config.navigation?.showHomeAssistant ?? config.homeAssistant?.enabled ?? false;
@@ -53,6 +56,7 @@ export default function App() {
     navigateTo: (tab: NavigationTab) => void;
     handleRefresh: () => void;
     loadConfig: () => Promise<void>;
+    loadCalendar: () => Promise<void>;
   } | null>(null);
 
   // Keep visited tabs in DOM to eliminate re-mount stutter and network re-fetching
@@ -87,6 +91,9 @@ export default function App() {
     } else if (path.includes('weather') || viewParam === 'weather') {
       setIsRemoteKeyboardView(false);
       setCurrentTab('weather');
+    } else if (path.includes('kitchen') || viewParam === 'kitchen') {
+      setIsRemoteKeyboardView(false);
+      setCurrentTab('kitchen');
     } else if (path.includes('reward') || viewParam === 'rewards' || viewParam === 'reward') {
       setIsRemoteKeyboardView(false);
       setCurrentTab('rewards');
@@ -124,6 +131,10 @@ export default function App() {
         setIsRemoteKeyboardView(false);
         setIsPartyActive(false);
         setCurrentTab('weather');
+      } else if (p.includes('kitchen')) {
+        setIsRemoteKeyboardView(false);
+        setIsPartyActive(false);
+        setCurrentTab('kitchen');
       } else if (p.includes('reward')) {
         setIsRemoteKeyboardView(false);
         setIsPartyActive(false);
@@ -161,6 +172,7 @@ export default function App() {
       if (e.key === '1') navigateTo('home');
       if (e.key === '2' && showCalendarTab) navigateTo('calendar');
       if ((e.key === 'w' || e.key === 'W') && showWeatherTab) navigateTo('weather');
+      if ((e.key === 'k' || e.key === 'K') && showKitchenTab) navigateTo('kitchen');
       if ((e.key === '3' || e.key === 'r' || e.key === 'R') && showRewardsTab) navigateTo('rewards');
       if ((e.key === '5' || e.key === 'a' || e.key === 'A') && showAdventTab) {
         navigateTo('advent');
@@ -177,7 +189,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showCalendarTab, showWeatherTab, showRewardsTab, showAdventTab, showHomeAssistantTab, showMusicAssistantTab, isRemoteKeyboardView]);
+  }, [showCalendarTab, showWeatherTab, showKitchenTab, showRewardsTab, showAdventTab, showHomeAssistantTab, showMusicAssistantTab, isRemoteKeyboardView]);
 
   // Idle detection for Screen Saver
   useEffect(() => {
@@ -372,6 +384,7 @@ export default function App() {
     if (tab === 'settings') path = '/admin';
     if (tab === 'calendar') path = '/calendar';
     if (tab === 'weather') path = '/weather';
+    if (tab === 'kitchen') path = '/kitchen';
     if (tab === 'rewards') path = '/rewards';
     if (tab === 'advent') path = '/advent';
     if (tab === 'home-assistant') path = '/home-assistant';
@@ -384,6 +397,7 @@ export default function App() {
     navigateTo,
     handleRefresh,
     loadConfig,
+    loadCalendar,
   };
 
   // Evaluate smarter Day / Evening / Night ambient auto-dimming every 30s
@@ -429,6 +443,8 @@ export default function App() {
           }, 120);
         } else if (cmd.type === 'config_updated') {
           handlers.loadConfig();
+        } else if (cmd.type === 'calendar_updated') {
+          handlers.loadCalendar();
         }
       } catch {
         // Ignore malformed SSE payloads
@@ -520,6 +536,15 @@ export default function App() {
           </div>
         )}
 
+        {visitedTabs.has('kitchen') && (
+          <div className={currentTab === 'kitchen' ? 'w-full h-full overflow-hidden pb-[74px] md:pb-[82px]' : 'hidden'}>
+            <KitchenScreen
+              config={config}
+              onRefreshConfig={loadConfig}
+            />
+          </div>
+        )}
+
         {visitedTabs.has('rewards') && (
           <div className={currentTab === 'rewards' ? 'w-full h-full overflow-hidden pb-[74px] md:pb-[82px]' : 'hidden'}>
             <RewardScreen
@@ -599,6 +624,7 @@ export default function App() {
         format24={config.clock.format24}
         showCalendarTab={showCalendarTab}
         showWeatherTab={showWeatherTab}
+        showKitchenTab={showKitchenTab}
         showRewardsTab={showRewardsTab}
         showAdventTab={showAdventTab}
         showHomeAssistantTab={showHomeAssistantTab}
@@ -611,6 +637,26 @@ export default function App() {
         onToggleKeyboard={() => window.dispatchEvent(new CustomEvent('lumina:toggle-virtual-keyboard'))}
         onRefresh={handleRefresh}
       />
+
+      {/* Ambient Floating Active Kitchen Timer Pill (across all screens) */}
+      {!isScreensaverActive && !isPartyActive && (
+        <FloatingTimerBanner
+          timers={config.kitchen?.timers || []}
+          soundEnabled={config.kitchen?.enableTimerSound !== false}
+          hideOnKitchenTab={currentTab === 'kitchen'}
+          onOpenKitchen={() => navigateTo('kitchen')}
+          onDismissTimer={async (id) => {
+            try {
+              await fetch(`/api/kitchen/timers/${encodeURIComponent(id)}`, {
+                method: 'DELETE',
+              });
+              await loadConfig();
+            } catch {
+              // Ignore network hiccup
+            }
+          }}
+        />
+      )}
 
       {/* Full-screen Dedicated Party & Celebration Screen Overlay */}
       {isPartyActive && (

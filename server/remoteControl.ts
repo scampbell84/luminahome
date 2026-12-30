@@ -4,6 +4,7 @@ export type RemoteNavigationTab =
   | 'home'
   | 'calendar'
   | 'weather'
+  | 'kitchen'
   | 'rewards'
   | 'advent'
   | 'home-assistant'
@@ -14,6 +15,7 @@ export const ALLOWED_REMOTE_TABS: ReadonlySet<RemoteNavigationTab> = new Set([
   'home',
   'calendar',
   'weather',
+  'kitchen',
   'rewards',
   'advent',
   'home-assistant',
@@ -34,7 +36,8 @@ export type RemoteWallCommand =
   | { type: 'party'; active: boolean }
   | { type: 'refresh' }
   | { type: 'briefing' }
-  | { type: 'config_updated' };
+  | { type: 'config_updated' }
+  | { type: 'calendar_updated' };
 
 let currentWallState: WallDisplayState = {
   activeTab: 'home',
