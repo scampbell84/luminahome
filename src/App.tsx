@@ -33,12 +33,20 @@ export default function App() {
   const [isScreensaverActive, setIsScreensaverActive] = useState<boolean>(false);
   const [isPartyActive, setIsPartyActive] = useState<boolean>(false);
   const [visitedTabs, setVisitedTabs] = useState<Set<NavigationTab>>(() => new Set([currentTab]));
-  const [adminActiveTab, setAdminActiveTab] = useState<'layout' | 'display' | 'calendar' | 'weather' | 'widgets' | 'rewards' | 'advent' | 'home-assistant' | 'screensaver' | 'party' | 'system' | 'about'>('layout');
+  const [adminActiveTab, setAdminActiveTab] = useState<'layout' | 'display' | 'navigation' | 'calendar' | 'weather' | 'widgets' | 'rewards' | 'advent' | 'home-assistant' | 'screensaver' | 'party' | 'system' | 'about'>('layout');
   const [haReloadSignal, setHaReloadSignal] = useState<number>(0);
   const [maReloadSignal, setMaReloadSignal] = useState<number>(0);
   const [ambientDimPercent, setAmbientDimPercent] = useState<number>(() =>
     resolveAmbientDimming(DEFAULT_CONFIG.ambientDimming).dimPercent
   );
+
+  const showCalendarTab = config.navigation?.showCalendar ?? true;
+  const showRewardsTab = config.navigation?.showRewards ?? false;
+  const showAdventTab = config.navigation?.showAdvent ?? config.advent?.enabled ?? false;
+  const showHomeAssistantTab = config.navigation?.showHomeAssistant ?? config.homeAssistant?.enabled ?? false;
+  const showMusicAssistantTab = config.navigation?.showMusicAssistant ?? config.homeAssistant?.musicAssistantEnabled ?? false;
+  const showPartyButton = config.navigation?.showParty ?? false;
+  const showScreensaverButton = config.navigation?.showScreensaver ?? false;
   const remoteHandlersRef = useRef<{
     navigateTo: (tab: NavigationTab) => void;
     handleRefresh: () => void;
@@ -142,15 +150,15 @@ export default function App() {
         return;
       }
       if (e.key === '1') navigateTo('home');
-      if (e.key === '2') navigateTo('calendar');
-      if (e.key === '3' || e.key === 'r' || e.key === 'R') navigateTo('rewards');
-      if ((e.key === '5' || e.key === 'a' || e.key === 'A') && config.advent?.enabled) {
+      if (e.key === '2' && showCalendarTab) navigateTo('calendar');
+      if ((e.key === '3' || e.key === 'r' || e.key === 'R') && showRewardsTab) navigateTo('rewards');
+      if ((e.key === '5' || e.key === 'a' || e.key === 'A') && showAdventTab) {
         navigateTo('advent');
       }
-      if ((e.key === '6' || e.key === 'h' || e.key === 'H') && config.homeAssistant?.enabled !== false) {
+      if ((e.key === '6' || e.key === 'h' || e.key === 'H') && showHomeAssistantTab) {
         navigateTo('home-assistant');
       }
-      if ((e.key === '7' || e.key === 'm' || e.key === 'M') && config.homeAssistant?.musicAssistantEnabled !== false) {
+      if ((e.key === '7' || e.key === 'm' || e.key === 'M') && showMusicAssistantTab) {
         navigateTo('music-assistant');
       }
       if (e.key === '4' || e.key === 's' || e.key === 'S') navigateTo('settings');
@@ -159,7 +167,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [config.advent?.enabled, config.homeAssistant?.enabled, config.homeAssistant?.musicAssistantEnabled, isRemoteKeyboardView]);
+  }, [showCalendarTab, showRewardsTab, showAdventTab, showHomeAssistantTab, showMusicAssistantTab, isRemoteKeyboardView]);
 
   // Idle detection for Screen Saver
   useEffect(() => {
@@ -478,7 +486,7 @@ export default function App() {
         )}
 
         {visitedTabs.has('calendar') && (
-          <div className={currentTab === 'calendar' ? 'w-full h-full overflow-hidden pb-14 md:pb-16' : 'hidden'}>
+          <div className={currentTab === 'calendar' ? 'w-full h-full overflow-hidden pb-[74px] md:pb-[82px]' : 'hidden'}>
             <BigCalendarView
               events={calendarEvents}
               feeds={config.calendar.feeds}
@@ -489,7 +497,7 @@ export default function App() {
         )}
 
         {visitedTabs.has('rewards') && (
-          <div className={currentTab === 'rewards' ? 'w-full h-full overflow-hidden pb-14 md:pb-16' : 'hidden'}>
+          <div className={currentTab === 'rewards' ? 'w-full h-full overflow-hidden pb-[74px] md:pb-[82px]' : 'hidden'}>
             <RewardScreen
               config={config}
               onUpdateConfig={handleSaveConfig}
@@ -502,7 +510,7 @@ export default function App() {
         )}
 
         {visitedTabs.has('advent') && (
-          <div className={currentTab === 'advent' ? 'w-full h-full overflow-hidden pb-14 md:pb-16' : 'hidden'}>
+          <div className={currentTab === 'advent' ? 'w-full h-full overflow-hidden pb-[74px] md:pb-[82px]' : 'hidden'}>
             <AdventScreen
               config={config}
               onUpdateConfig={handleSaveConfig}
@@ -515,7 +523,7 @@ export default function App() {
         )}
 
         {visitedTabs.has('home-assistant') && (
-          <div className={currentTab === 'home-assistant' ? 'w-full h-full overflow-hidden pb-14 md:pb-16' : 'hidden'}>
+          <div className={currentTab === 'home-assistant' ? 'w-full h-full overflow-hidden pb-[74px] md:pb-[82px]' : 'hidden'}>
             <HomeAssistantScreen
               config={config}
               mode="home-assistant"
@@ -529,7 +537,7 @@ export default function App() {
         )}
 
         {visitedTabs.has('music-assistant') && (
-          <div className={currentTab === 'music-assistant' ? 'w-full h-full overflow-hidden pb-14 md:pb-16' : 'hidden'}>
+          <div className={currentTab === 'music-assistant' ? 'w-full h-full overflow-hidden pb-[74px] md:pb-[82px]' : 'hidden'}>
             <HomeAssistantScreen
               config={config}
               mode="music-assistant"
@@ -565,9 +573,13 @@ export default function App() {
         activeTab={currentTab}
         onSelectTab={navigateTo}
         format24={config.clock.format24}
-        showAdventTab={config.advent?.enabled === true}
-        showHomeAssistantTab={config.homeAssistant?.enabled !== false}
-        showMusicAssistantTab={config.homeAssistant?.musicAssistantEnabled !== false}
+        showCalendarTab={showCalendarTab}
+        showRewardsTab={showRewardsTab}
+        showAdventTab={showAdventTab}
+        showHomeAssistantTab={showHomeAssistantTab}
+        showMusicAssistantTab={showMusicAssistantTab}
+        showPartyButton={showPartyButton}
+        showScreensaverButton={showScreensaverButton}
         showKeyboardButton={config.system?.virtualKeyboard ?? true}
         onTriggerPartyMode={() => setIsPartyActive(true)}
         onTriggerScreensaver={() => setIsScreensaverActive(true)}
@@ -594,9 +606,13 @@ export default function App() {
         />
       )}
 
-      {/* Toast Notification */}
+      {/* Toast Notification (Calm Apple Liquid Glass capsule) */}
       {notification && (
-        <div className="fixed top-5 right-5 z-50 bg-slate-800 text-white px-4 py-2 rounded-lg shadow-xl border border-slate-700 text-xs animate-bounce">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-5 left-1/2 -translate-x-1/2 z-50 hig-liquid-glass hig-sheet-enter text-white px-5 py-2.5 rounded-full text-[13px] font-medium tracking-[-0.01em]"
+        >
           {notification}
         </div>
       )}

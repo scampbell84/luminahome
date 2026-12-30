@@ -229,38 +229,34 @@ export const PartySettingsTab: React.FC<PartySettingsTabProps> = ({
       : partyConfig.photos?.sourceType || 'dedicated_icloud';
 
   return (
-    <div className="space-y-8 animate-fadeIn">
+    <div className="space-y-6">
       {/* Hero Action Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-fuchsia-950/70 via-purple-950/50 to-slate-900 border border-fuchsia-500/30 p-6 md:p-8 shadow-xl">
-        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 bg-fuchsia-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-12 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-300 text-xs font-semibold uppercase tracking-wider">
-              <PartyPopper className="w-3.5 h-3.5" />
-              <span>Dedicated Celebration Board</span>
-            </div>
-            <h2 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
-              Party & Celebration Mode
-            </h2>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Transform your wall kiosk into an ambient celebration centerpiece during parties and gatherings. Features full-bleed face-centered family photos, animated celebratory effects, guest Wi-Fi QR code scan-to-connect, and party playlist sharing.
+      <div className="hig-content-surface rounded-[20px] p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+        <div className="flex items-start gap-3.5 max-w-2xl">
+          <div className="w-11 h-11 rounded-2xl bg-sky-400/15 border border-sky-300/25 flex items-center justify-center text-sky-300 shrink-0">
+            <PartyPopper className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-lg font-semibold text-white tracking-tight">
+              Party &amp; Celebration Mode
+            </h3>
+            <p className="text-sm text-white/60 mt-1 leading-relaxed">
+              Full-bleed event photos, celebratory banner typography, guest Wi-Fi QR scan-to-connect, and party playlist sharing.
             </p>
           </div>
+        </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 w-full md:w-auto">
-            {onTriggerPartyMode && (
-              <button
-                type="button"
-                onClick={onTriggerPartyMode}
-                className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:from-fuchsia-500 hover:to-pink-500 text-white font-bold text-sm shadow-lg shadow-fuchsia-500/30 hover:shadow-fuchsia-500/50 active:scale-95 transition-all flex items-center justify-center gap-2.5 cursor-pointer group"
-              >
-                <PartyPopper className="w-5 h-5 group-hover:rotate-12 transition-transform" />
-                <span>Launch Party Mode Now</span>
-              </button>
-            )}
-          </div>
+        <div className="flex items-center gap-3 shrink-0 w-full md:w-auto">
+          {onTriggerPartyMode && (
+            <button
+              type="button"
+              onClick={onTriggerPartyMode}
+              className="min-h-[44px] w-full md:w-auto px-5 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-sm active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+            >
+              <PartyPopper className="w-4 h-4" />
+              <span>Launch Party Mode</span>
+            </button>
+          )}
         </div>
       </div>
 

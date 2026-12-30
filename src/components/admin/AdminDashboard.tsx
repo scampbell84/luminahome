@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AppConfig, CalendarFeed, CountdownItem, ICloudPhoto, PartyAccentColor, PartyEffect, WeatherModel } from '../../types/config';
-import { WALLPAPER_PRESETS, DEFAULT_CONFIG, DEFAULT_REWARD_CONFIG, CALENDAR_THEMES, HOLIDAY_PRESETS, HolidayFeedPreset, RANDOM_FEED_COLORS, DEFAULT_ICLOUD_SAMPLE_PHOTOS, PARTY_TEMPLATES } from '../../constants/defaultConfig';
+import { WALLPAPER_PRESETS, DEFAULT_CONFIG, DEFAULT_NAVIGATION_CONFIG, DEFAULT_REWARD_CONFIG, CALENDAR_THEMES, HOLIDAY_PRESETS, HolidayFeedPreset, RANDOM_FEED_COLORS, DEFAULT_ICLOUD_SAMPLE_PHOTOS, PARTY_TEMPLATES } from '../../constants/defaultConfig';
 import { APP_VERSION } from '../../constants/version';
 import { SystemSettings } from '../system/SystemSettings';
 import { AboutSection } from './AboutSection';
@@ -9,6 +9,7 @@ import { PartySettingsTab } from './PartySettingsTab';
 import { RewardSettingsTab } from './RewardSettingsTab';
 import { AdventSettingsTab } from './AdventSettingsTab';
 import { HomeAssistantSettingsTab } from './HomeAssistantSettingsTab';
+import { NavigationSettingsTab } from './NavigationSettingsTab';
 import { generateQrDataUrl, formatWifiQrString } from '../../utils/qrCode';
 import { DEFAULT_AMBIENT_DIMMING, resolveAmbientDimming } from '../../utils/ambientDimming';
 import {
@@ -68,6 +69,7 @@ import {
   Star,
   Gift,
   Zap,
+  PanelBottom,
 } from 'lucide-react';
 
 import { SmartBriefingModal } from '../modals/SmartBriefingModal';
@@ -80,7 +82,7 @@ interface AdminDashboardProps {
   onOpenAdvent?: () => void;
   onOpenHomeAssistant?: () => void;
   onOpenMusicAssistant?: () => void;
-  initialTab?: 'display' | 'layout' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'home-assistant' | 'system' | 'about';
+  initialTab?: 'display' | 'layout' | 'navigation' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'home-assistant' | 'system' | 'about';
   onTriggerScreensaver?: () => void;
   onTriggerPartyMode?: () => void;
 }
@@ -98,7 +100,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onTriggerPartyMode,
 }) => {
   const [config, setConfig] = useState<AppConfig>(initialConfig);
-  const [activeTab, setActiveTab] = useState<'display' | 'layout' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'home-assistant' | 'system' | 'about'>(initialTab || 'layout');
+  const [activeTab, setActiveTab] = useState<'display' | 'layout' | 'navigation' | 'calendar' | 'weather' | 'widgets' | 'screensaver' | 'party' | 'rewards' | 'advent' | 'home-assistant' | 'system' | 'about'>(initialTab || 'layout');
 
   useEffect(() => {
     setConfig(initialConfig);
@@ -114,105 +116,121 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showBriefingPreview, setShowBriefingPreview] = useState<boolean>(false);
 
-  // Tab strip horizontal scroll indicators and controls
-  const tabsContainerRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState<boolean>(false);
-  const [canScrollRight, setCanScrollRight] = useState<boolean>(false);
-  const [hasOverflow, setHasOverflow] = useState<boolean>(false);
-  const isDraggingTabsRef = useRef<boolean>(false);
-  const dragStartXRef = useRef<number>(0);
-  const dragScrollLeftRef = useRef<number>(0);
+  const SETTINGS_SECTIONS: Array<{
+    group: string;
+    items: Array<{
+      id: typeof activeTab;
+      label: string;
+      description: string;
+      icon: React.ReactNode;
+      meta?: string;
+    }>;
+  }> = [
+    {
+      group: 'Appearance',
+      items: [
+        {
+          id: 'layout',
+          label: 'Layout Grid',
+          description: 'Arrange and resize widgets across the home display.',
+          icon: <LayoutGrid className="w-4 h-4" />,
+        },
+        {
+          id: 'display',
+          label: 'Screen & Wallpaper',
+          description: 'Orientation, brightness dimming, wallpaper, and touch keyboard.',
+          icon: <ImageIcon className="w-4 h-4" />,
+        },
+        {
+          id: 'navigation',
+          label: 'Home Bar',
+          description: 'Enable or hide screens and quick mode buttons in the bottom home bar.',
+          icon: <PanelBottom className="w-4 h-4" />,
+        },
+        {
+          id: 'screensaver',
+          label: 'Screen Saver',
+          description: 'StandBy clock, photo slideshow, and night mode dimming.',
+          icon: <Sparkles className="w-4 h-4" />,
+        },
+      ],
+    },
+    {
+      group: 'Household',
+      items: [
+        {
+          id: 'calendar',
+          label: 'Calendar',
+          description: 'Connected iCloud/ICS feeds, colors, and holiday schedules.',
+          icon: <Calendar className="w-4 h-4" />,
+          meta: String(config.calendar.feeds.length),
+        },
+        {
+          id: 'weather',
+          label: 'Weather & Location',
+          description: 'Local forecast city, units, and forecast model.',
+          icon: <CloudSun className="w-4 h-4" />,
+        },
+        {
+          id: 'widgets',
+          label: 'Widgets & Content',
+          description: 'Clock, daily briefings, notes, countdowns, and news feeds.',
+          icon: <Sliders className="w-4 h-4" />,
+        },
+        {
+          id: 'rewards',
+          label: 'Reward Chart',
+          description: 'Children profiles, daily habits, shop treats, and PIN protection.',
+          icon: <Star className="w-4 h-4" />,
+        },
+      ],
+    },
+    {
+      group: 'Modes & Smart Home',
+      items: [
+        {
+          id: 'home-assistant',
+          label: 'Home Assistant',
+          description: 'Home Assistant dashboard, Music Assistant, and Now Playing.',
+          icon: <Zap className="w-4 h-4" />,
+        },
+        {
+          id: 'party',
+          label: 'Party & Events',
+          description: 'Celebration banner, event photo stream, and guest QR cards.',
+          icon: <PartyPopper className="w-4 h-4" />,
+        },
+        {
+          id: 'advent',
+          label: 'Advent Calendar',
+          description: 'Seasonal 24-door winter countdown and audio preferences.',
+          icon: <Gift className="w-4 h-4" />,
+        },
+      ],
+    },
+    {
+      group: 'System',
+      items: [
+        {
+          id: 'system',
+          label: 'System & Updates',
+          description: 'Device health, diagnostics, and software updates.',
+          icon: <Activity className="w-4 h-4" />,
+        },
+        {
+          id: 'about',
+          label: 'About',
+          description: 'Version details, build diagnostics, and release history.',
+          icon: <Info className="w-4 h-4" />,
+          meta: `v${APP_VERSION}`,
+        },
+      ],
+    },
+  ];
 
-  const checkTabScroll = () => {
-    const el = tabsContainerRef.current;
-    if (!el) return;
-    const scrollLeft = el.scrollLeft;
-    const clientWidth = el.clientWidth;
-    const scrollWidth = el.scrollWidth;
-
-    if (clientWidth > 0 && scrollWidth > 0) {
-      const overflow = scrollWidth > clientWidth + 4;
-      setHasOverflow(overflow);
-      setCanScrollLeft(scrollLeft > 6);
-      setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 6);
-    }
-  };
-
-  useEffect(() => {
-    const el = tabsContainerRef.current;
-    if (!el) return;
-
-    checkTabScroll();
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => {
-        checkTabScroll();
-      });
-      resizeObserver.observe(el);
-    }
-
-    el.addEventListener('scroll', checkTabScroll, { passive: true });
-    window.addEventListener('resize', checkTabScroll);
-
-    const t1 = setTimeout(checkTabScroll, 100);
-    const t2 = setTimeout(checkTabScroll, 350);
-    const t3 = setTimeout(checkTabScroll, 750);
-
-    return () => {
-      if (resizeObserver) resizeObserver.disconnect();
-      el.removeEventListener('scroll', checkTabScroll);
-      window.removeEventListener('resize', checkTabScroll);
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-    };
-  }, []);
-
-  useEffect(() => {
-    checkTabScroll();
-    const t = setTimeout(checkTabScroll, 150);
-    return () => clearTimeout(t);
-  }, [activeTab]);
-
-  const scrollTabs = (direction: 'left' | 'right') => {
-    if (tabsContainerRef.current) {
-      const offset = direction === 'left' ? -260 : 260;
-      tabsContainerRef.current.scrollBy({ left: offset, behavior: 'smooth' });
-      setTimeout(checkTabScroll, 320);
-    }
-  };
-
-  const handleTabsWheel = (e: React.WheelEvent) => {
-    const el = tabsContainerRef.current;
-    if (el && e.deltaY !== 0) {
-      el.scrollLeft += e.deltaY;
-      checkTabScroll();
-    }
-  };
-
-  const handleTabsMouseDown = (e: React.MouseEvent) => {
-    const el = tabsContainerRef.current;
-    if (!el) return;
-    isDraggingTabsRef.current = true;
-    dragStartXRef.current = e.pageX - el.offsetLeft;
-    dragScrollLeftRef.current = el.scrollLeft;
-  };
-
-  const handleTabsMouseMove = (e: React.MouseEvent) => {
-    if (!isDraggingTabsRef.current) return;
-    const el = tabsContainerRef.current;
-    if (!el) return;
-    e.preventDefault();
-    const x = e.pageX - el.offsetLeft;
-    const walk = (x - dragStartXRef.current) * 1.5;
-    el.scrollLeft = dragScrollLeftRef.current - walk;
-    checkTabScroll();
-  };
-
-  const handleTabsMouseUpOrLeave = () => {
-    isDraggingTabsRef.current = false;
-  };
+  const activeSectionMeta =
+    SETTINGS_SECTIONS.flatMap((g) => g.items).find((item) => item.id === activeTab) ||
+    SETTINGS_SECTIONS[0].items[0];
 
   const handleToggleWidget = (key: keyof AppConfig) => {
     setConfig((prev) => {
@@ -646,339 +664,155 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
-      {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 md:px-8 py-3.5 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-tr from-sky-600 to-indigo-600 flex items-center justify-center shadow-md">
-            <Monitor className="w-5 h-5 text-white" />
+    <div className="min-h-screen bg-[#070a10] text-white flex flex-col font-sans">
+      {/* Top Frosted Sticky Header */}
+      <header className="sticky top-0 z-30 bg-[#070a10]/85 backdrop-blur-xl border-b border-white/[0.08] px-4 md:px-8 py-3.5">
+        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-sky-400/15 border border-sky-300/25 flex items-center justify-center text-sky-300 shrink-0">
+              <Sliders className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-lg md:text-xl font-semibold tracking-tight text-white truncate">
+                Settings
+              </h1>
+              <p className="text-xs text-white/50 hidden sm:block truncate">
+                Lumina Home · {activeSectionMeta.label}
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-base md:text-lg font-bold tracking-tight text-white flex items-center gap-2">
-              <span>Lumina Home Settings</span>
-              <span className="text-[10px] bg-sky-500/20 text-sky-300 border border-sky-500/30 font-mono px-2 py-0.5 rounded-full uppercase">
-                Self-Hosted
-              </span>
-            </h1>
-            <p className="text-xs text-slate-400 hidden sm:block">
-              Smart display settings, layout & multi-feed calendar manager
-            </p>
+
+          {/* Action Buttons (44px Apple HIG touch height) */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleResetToDefault}
+              className="min-h-[44px] px-3.5 rounded-full text-sm font-medium text-white/70 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              title="Reset to factory defaults"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span className="hidden sm:inline">Reset</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenDisplay}
+              className="min-h-[44px] px-4 rounded-full text-sm font-medium bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/[0.1] transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Eye className="w-4 h-4 text-sky-300" />
+              <span className="hidden md:inline">View Display</span>
+              <span className="md:hidden">Display</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className={`min-h-[44px] px-5 rounded-full text-sm font-semibold transition-all flex items-center gap-1.5 cursor-pointer active:scale-[0.98] whitespace-nowrap disabled:opacity-60 ${
+                saveSuccess
+                  ? 'bg-emerald-400 text-slate-950'
+                  : 'bg-sky-400 hover:bg-sky-300 text-slate-950'
+              }`}
+            >
+              {saveSuccess ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>Saved</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  <span>{saving ? 'Saving…' : 'Save Changes'}</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={handleResetToDefault}
-            className="px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors flex items-center gap-1.5 border border-slate-700/60"
-            title="Reset to factory defaults"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Reset</span>
-          </button>
-
-          <button
-            onClick={onOpenDisplay}
-            className="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 hover:text-sky-200 rounded-lg transition-colors flex items-center gap-1.5 border border-sky-500/30 shadow-sm"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span>View Kiosk Display</span>
-          </button>
-
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 shadow-md ${
-              saveSuccess
-                ? 'bg-emerald-600 text-white'
-                : 'bg-sky-600 hover:bg-sky-500 text-white'
-            }`}
-          >
-            {saveSuccess ? (
-              <>
-                <Check className="w-3.5 h-3.5" />
-                <span>Saved!</span>
-              </>
-            ) : (
-              <>
-                <Save className="w-3.5 h-3.5" />
-                <span>{saving ? 'Saving...' : 'Save Changes'}</span>
-              </>
-            )}
-          </button>
-        </div>
+        {errorMessage && (
+          <div className="max-w-[1440px] mx-auto mt-3 px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-300" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
       </header>
 
-      {/* Main Layout */}
-      <div className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-8 py-6 pb-28">
-        {/* Navigation Tabs with Swipe / Scroll Indicators */}
-        <div className="relative mb-6">
-          {/* Left Scroll Indicator & Button */}
-          {canScrollLeft && (
-            <div className="absolute left-0 top-0 bottom-2 z-20 flex items-center pr-10 pl-1 bg-gradient-to-r from-slate-950 via-slate-950/95 to-transparent pointer-events-none">
+      {/* Main Two-Column Apple System Settings Layout */}
+      <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 md:px-8 py-6 pb-28">
+        {/* Compact Horizontal Pill Switcher for Narrow Screens */}
+        <div className="lg:hidden mb-5 -mx-1 px-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
+          {SETTINGS_SECTIONS.flatMap((g) => g.items).map((item) => {
+            const isSelected = activeTab === item.id;
+            return (
               <button
+                key={item.id}
                 type="button"
-                onClick={() => scrollTabs('left')}
-                aria-label="Scroll left to see previous menu options"
-                className="pointer-events-auto p-1.5 rounded-full bg-slate-850 hover:bg-slate-750 text-sky-400 hover:text-white border border-sky-500/40 shadow-xl active:scale-90 transition-all flex items-center justify-center cursor-pointer"
-                title="Scroll left"
+                onClick={() => setActiveTab(item.id)}
+                className={`min-h-[40px] px-3.5 rounded-full text-sm font-medium transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer border ${
+                  isSelected
+                    ? 'bg-sky-400/20 border-sky-300/35 text-white font-semibold'
+                    : 'bg-white/[0.05] border-white/[0.08] text-white/70 hover:text-white hover:bg-white/[0.1]'
+                }`}
               >
-                <ChevronLeft className="w-4 h-4" />
+                <span className={isSelected ? 'text-sky-300' : 'text-white/55'}>{item.icon}</span>
+                <span>{item.label}</span>
               </button>
-            </div>
-          )}
-
-          {/* Right Scroll Indicator & "More" Button */}
-          {canScrollRight && (
-            <div className="absolute right-0 top-0 bottom-2 z-20 flex items-center pl-10 pr-1 bg-gradient-to-l from-slate-950 via-slate-950/95 to-transparent pointer-events-none">
-              <button
-                type="button"
-                onClick={() => scrollTabs('right')}
-                aria-label="Scroll right to see more menu options"
-                className="pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-300 hover:text-white shadow-xl active:scale-95 transition-all text-xs font-bold cursor-pointer group animate-pulse"
-                title="Swipe or click to see more tabs"
-              >
-                <span className="tracking-wide">More</span>
-                <ChevronRight className="w-4 h-4 text-sky-400 group-hover:translate-x-0.5 transition-transform" />
-              </button>
-            </div>
-          )}
-
-          {/* Scrollable Tabs Row */}
-          <div
-            ref={tabsContainerRef}
-            onWheel={handleTabsWheel}
-            onMouseDown={handleTabsMouseDown}
-            onMouseMove={handleTabsMouseMove}
-            onMouseUp={handleTabsMouseUpOrLeave}
-            onMouseLeave={handleTabsMouseUpOrLeave}
-            className="flex items-center gap-1.5 border-b border-slate-800 pb-2 overflow-x-auto scrollbar-none scroll-smooth select-none cursor-grab active:cursor-grabbing touch-pan-x"
-          >
-            <button
-              onClick={(e) => {
-                setActiveTab('display');
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
-                activeTab === 'display'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <ImageIcon className="w-4 h-4" />
-              <span>Screen & Wallpaper</span>
-            </button>
-
-            <button
-              onClick={(e) => {
-                setActiveTab('layout');
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
-                activeTab === 'layout'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <LayoutGrid className="w-4 h-4 text-amber-400" />
-              <span>Drag & Drop Grid</span>
-              <span className="text-[10px] bg-amber-400/20 text-amber-300 px-1.5 py-0.5 rounded font-mono">
-                Visual
-              </span>
-            </button>
-
-            <button
-              onClick={(e) => {
-                setActiveTab('calendar');
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
-                activeTab === 'calendar'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <Calendar className="w-4 h-4" />
-              <span>Calendar</span>
-              <span className="text-[10px] bg-sky-950 text-sky-300 px-1.5 py-0.5 rounded-full font-mono border border-sky-400/30">
-                {config.calendar.feeds.length}
-              </span>
-            </button>
-
-            <button
-              onClick={(e) => {
-                setActiveTab('weather');
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
-                activeTab === 'weather'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <CloudSun className="w-4 h-4" />
-              <span>Weather & Location</span>
-            </button>
-
-            <button
-              onClick={(e) => {
-                setActiveTab('widgets');
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
-                activeTab === 'widgets'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <Sliders className="w-4 h-4" />
-              <span>Widgets & Content</span>
-            </button>
-
-            <button
-              onClick={(e) => {
-                setActiveTab('screensaver');
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
-                activeTab === 'screensaver'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>Screen Saver</span>
-            </button>
-
-            <button
-              onClick={(e) => {
-                setActiveTab('party');
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
-                activeTab === 'party'
-                  ? 'bg-gradient-to-r from-fuchsia-600 to-pink-600 text-white shadow-md shadow-fuchsia-500/20'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <PartyPopper className="w-4 h-4 text-fuchsia-400" />
-              <span>Party & Events</span>
-              <span className="text-[10px] bg-fuchsia-500/20 text-fuchsia-300 px-1.5 py-0.5 rounded font-mono font-semibold">
-                New
-              </span>
-            </button>
-
-            <button
-              onClick={(e) => {
-                setActiveTab('rewards');
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
-                activeTab === 'rewards'
-                  ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <Star className="w-4 h-4 text-amber-400" />
-              <span>Reward Chart</span>
-            </button>
-
-            <button
-              onClick={(e) => {
-                setActiveTab('advent');
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
-                activeTab === 'advent'
-                  ? 'bg-emerald-600 text-white font-semibold shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <Gift className="w-4 h-4 text-emerald-400" />
-              <span>Advent Calendar</span>
-            </button>
-
-            <button
-              onClick={(e) => {
-                setActiveTab('home-assistant');
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
-                activeTab === 'home-assistant'
-                  ? 'bg-sky-600 text-white font-semibold shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <Zap className="w-4 h-4 text-sky-400" />
-              <span>Home Assistant</span>
-            </button>
-
-            <button
-              onClick={(e) => {
-                setActiveTab('system');
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
-                activeTab === 'system'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <Activity className="w-4 h-4 text-emerald-400" />
-              <span>System & Updates</span>
-            </button>
-
-            <button
-              onClick={(e) => {
-                setActiveTab('about');
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors flex items-center gap-2 shrink-0 ${
-                activeTab === 'about'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <Info className="w-4 h-4 text-sky-400" />
-              <span>About</span>
-              <span className="text-[10px] bg-sky-400/20 text-sky-300 font-bold px-1.5 py-0.5 rounded font-mono">
-                v{APP_VERSION}
-              </span>
-            </button>
-          </div>
-
-          {/* Persistent Overflow & Swipe Guide Indicator */}
-          {hasOverflow && (
-            <div className="flex items-center justify-between text-xs text-slate-400 mt-2 px-1">
-              <div className="flex items-center gap-1.5 text-[11px] text-sky-400 font-medium select-none">
-                <ArrowRightLeft className="w-3.5 h-3.5 text-sky-400 shrink-0 animate-pulse" />
-                <span>Swipe or scroll horizontally to view all menu options</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => scrollTabs('left')}
-                  disabled={!canScrollLeft}
-                  className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center gap-0.5 cursor-pointer"
-                  title="Scroll tabs left"
-                >
-                  <ChevronLeft className="w-3 h-3" />
-                  <span>Prev</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollTabs('right')}
-                  disabled={!canScrollRight}
-                  className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center gap-0.5 cursor-pointer"
-                  title="Scroll tabs right"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
-          )}
+            );
+          })}
         </div>
+
+        <div className="flex flex-col lg:flex-row items-start gap-6 xl:gap-8">
+          {/* Desktop / Wall Display Apple Settings Sidebar */}
+          <aside className="hidden lg:block w-[264px] shrink-0 sticky top-[86px] max-h-[calc(100vh-140px)] overflow-y-auto scrollbar-thin hig-content-surface rounded-[20px] p-3 space-y-4">
+            {SETTINGS_SECTIONS.map((section) => (
+              <div key={section.group}>
+                <div className="px-3 pb-1.5 text-xs font-medium text-white/40">
+                  {section.group}
+                </div>
+                <nav className="space-y-0.5" aria-label={section.group}>
+                  {section.items.map((item) => {
+                    const isSelected = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setActiveTab(item.id)}
+                        className={`min-h-[44px] w-full px-3 rounded-xl text-sm transition-colors flex items-center justify-between gap-2.5 cursor-pointer border ${
+                          isSelected
+                            ? 'bg-sky-400/20 border-sky-300/25 text-white font-semibold'
+                            : 'bg-transparent border-transparent text-white/75 hover:text-white hover:bg-white/[0.06] font-medium'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span className={isSelected ? 'text-sky-300 shrink-0' : 'text-white/50 shrink-0'}>
+                            {item.icon}
+                          </span>
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {item.meta && (
+                          <span className={`text-xs hig-tabular shrink-0 ${isSelected ? 'text-sky-200' : 'text-white/40'}`}>
+                            {item.meta}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+            ))}
+          </aside>
+
+          {/* Active Settings Content Pane */}
+          <main className="flex-1 min-w-0 w-full hig-settings-pane">
+            {/* Active Section Title Header */}
+            <div className="mb-5 pb-4 border-b border-white/[0.08]">
+              <h2 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">
+                {activeSectionMeta.label}
+              </h2>
+              <p className="text-sm text-white/55 mt-0.5">
+                {activeSectionMeta.description}
+              </p>
+            </div>
 
         {/* Tab 1: Screen & Wallpaper */}
         {activeTab === 'display' && (
@@ -4341,6 +4175,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         )}
 
+        {/* Tab: Home Bar Screen Visibility */}
+        {activeTab === 'navigation' && (
+          <NavigationSettingsTab
+            navigationConfig={{
+              ...DEFAULT_NAVIGATION_CONFIG,
+              ...(config.navigation || {}),
+            }}
+            onUpdateNavigation={(updater) =>
+              setConfig((prev) => {
+                const currentNav = {
+                  ...DEFAULT_NAVIGATION_CONFIG,
+                  ...(prev.navigation || {}),
+                };
+                const nextNav = updater(currentNav);
+                return {
+                  ...prev,
+                  navigation: nextNav,
+                  advent: {
+                    ...(prev.advent || DEFAULT_CONFIG.advent!),
+                    enabled: nextNav.showAdvent,
+                  },
+                  homeAssistant: {
+                    ...(prev.homeAssistant || DEFAULT_CONFIG.homeAssistant!),
+                    enabled: nextNav.showHomeAssistant,
+                    musicAssistantEnabled: nextNav.showMusicAssistant,
+                  },
+                };
+              })
+            }
+          />
+        )}
+
         {/* Tab: Party & Events */}
         {activeTab === 'party' && (
           <PartySettingsTab
@@ -4365,10 +4231,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <AdventSettingsTab
             adventConfig={(config.advent || DEFAULT_CONFIG.advent)!}
             onUpdateAdventConfig={(updater) =>
-              setConfig((prev) => ({
-                ...prev,
-                advent: updater((prev.advent || DEFAULT_CONFIG.advent)!),
-              }))
+              setConfig((prev) => {
+                const nextAdvent = updater((prev.advent || DEFAULT_CONFIG.advent)!);
+                return {
+                  ...prev,
+                  advent: nextAdvent,
+                  navigation: {
+                    ...DEFAULT_NAVIGATION_CONFIG,
+                    ...(prev.navigation || {}),
+                    showAdvent: nextAdvent.enabled,
+                  },
+                };
+              })
             }
             onOpenAdvent={onOpenAdvent}
           />
@@ -4379,10 +4253,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <HomeAssistantSettingsTab
             homeAssistantConfig={(config.homeAssistant || DEFAULT_CONFIG.homeAssistant)!}
             onUpdateHomeAssistantConfig={(updater) =>
-              setConfig((prev) => ({
-                ...prev,
-                homeAssistant: updater((prev.homeAssistant || DEFAULT_CONFIG.homeAssistant)!),
-              }))
+              setConfig((prev) => {
+                const nextHa = updater((prev.homeAssistant || DEFAULT_CONFIG.homeAssistant)!);
+                return {
+                  ...prev,
+                  homeAssistant: nextHa,
+                  navigation: {
+                    ...DEFAULT_NAVIGATION_CONFIG,
+                    ...(prev.navigation || {}),
+                    showHomeAssistant: nextHa.enabled,
+                    showMusicAssistant: nextHa.musicAssistantEnabled ?? false,
+                  },
+                };
+              })
             }
             onOpenHomeAssistant={onOpenHomeAssistant}
             onOpenMusicAssistant={onOpenMusicAssistant}
@@ -4396,6 +4279,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {activeTab === 'about' && (
           <AboutSection onNavigateToSystem={() => setActiveTab('system')} />
         )}
+          </main>
+        </div>
       </div>
 
       {/* Briefing Preview Modal */}

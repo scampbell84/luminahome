@@ -8,8 +8,8 @@ import { exec, spawn, execSync } from 'child_process';
 import { promisify } from 'util';
 import ical from 'node-ical';
 import Parser from 'rss-parser';
-import { DEFAULT_CONFIG, DEFAULT_ICLOUD_SAMPLE_PHOTOS, DEFAULT_REWARD_CONFIG } from './src/constants/defaultConfig.js';
-import { APP_VERSION } from './src/constants/version.js';
+import { DEFAULT_CONFIG, DEFAULT_ICLOUD_SAMPLE_PHOTOS, DEFAULT_NAVIGATION_CONFIG, DEFAULT_REWARD_CONFIG } from './src/constants/defaultConfig.js';
+import { APP_VERSION, RELEASE_NOTES } from './src/constants/version.js';
 import { AppConfig, CalendarFeed, CalendarEvent, WeatherData, WeatherAlert, NewsItem, SystemInfo, ICloudPhoto, HourlyPoint, DetailedDailyForecast, RewardConfig, ChildProfile, RewardTask, RewardShopItem } from './src/types/config.js';
 import { GoogleGenAI } from '@google/genai';
 import {
@@ -122,6 +122,44 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
 
   const rewardPayload = parsed.rewards || parsed.reward || defaultCfg.rewards;
 
+  const defaultNav = defaultCfg.navigation || DEFAULT_NAVIGATION_CONFIG;
+  const mergedNavigation = {
+    showCalendar:
+      parsed.navigation?.showCalendar !== undefined
+        ? Boolean(parsed.navigation.showCalendar)
+        : defaultNav.showCalendar,
+    showRewards:
+      parsed.navigation?.showRewards !== undefined
+        ? Boolean(parsed.navigation.showRewards)
+        : defaultNav.showRewards,
+    showAdvent:
+      parsed.navigation?.showAdvent !== undefined
+        ? Boolean(parsed.navigation.showAdvent)
+        : parsed.advent?.enabled !== undefined
+          ? Boolean(parsed.advent.enabled)
+          : defaultNav.showAdvent,
+    showHomeAssistant:
+      parsed.navigation?.showHomeAssistant !== undefined
+        ? Boolean(parsed.navigation.showHomeAssistant)
+        : parsed.homeAssistant?.enabled !== undefined
+          ? Boolean(parsed.homeAssistant.enabled)
+          : defaultNav.showHomeAssistant,
+    showMusicAssistant:
+      parsed.navigation?.showMusicAssistant !== undefined
+        ? Boolean(parsed.navigation.showMusicAssistant)
+        : parsed.homeAssistant?.musicAssistantEnabled !== undefined
+          ? Boolean(parsed.homeAssistant.musicAssistantEnabled)
+          : defaultNav.showMusicAssistant,
+    showParty:
+      parsed.navigation?.showParty !== undefined
+        ? Boolean(parsed.navigation.showParty)
+        : defaultNav.showParty,
+    showScreensaver:
+      parsed.navigation?.showScreensaver !== undefined
+        ? Boolean(parsed.navigation.showScreensaver)
+        : defaultNav.showScreensaver,
+  };
+
   return {
     ...defaultCfg,
     ...parsed,
@@ -153,10 +191,11 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
     briefing: { ...defaultCfg.briefing, ...(parsed.briefing || {}) },
     system: { ...defaultCfg.system, ...(parsed.system || {}) },
     screensaver: { ...defaultCfg.screensaver, ...(parsed.screensaver || {}) },
+    navigation: mergedNavigation,
     party: parsed.party ? { ...defaultCfg.party, ...parsed.party } : defaultCfg.party,
     rewards: mergeRewardConfig(rewardPayload, defaultCfg.rewards || DEFAULT_REWARD_CONFIG),
     advent: {
-      enabled: parsed.advent?.enabled !== undefined ? Boolean(parsed.advent.enabled) : (defaultCfg.advent?.enabled ?? true),
+      enabled: mergedNavigation.showAdvent,
       doorOrder: parsed.advent?.doorOrder === 'sequential' ? 'sequential' : 'shuffled',
       enableAnimations: parsed.advent?.enableAnimations !== false,
       enableSoundEffects: parsed.advent?.enableSoundEffects !== false,
@@ -167,10 +206,7 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
         : [],
     },
     homeAssistant: {
-      enabled:
-        parsed.homeAssistant?.enabled !== undefined
-          ? Boolean(parsed.homeAssistant.enabled)
-          : (defaultCfg.homeAssistant?.enabled ?? true),
+      enabled: mergedNavigation.showHomeAssistant,
       url: (() => {
         const candidate = typeof parsed.homeAssistant?.url === 'string' ? parsed.homeAssistant.url.trim() : '';
         if (!candidate) return defaultCfg.homeAssistant?.url || 'http://homeassistant.local:8123';
@@ -184,10 +220,7 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
         }
         return defaultCfg.homeAssistant?.url || 'http://homeassistant.local:8123';
       })(),
-      musicAssistantEnabled:
-        parsed.homeAssistant?.musicAssistantEnabled !== undefined
-          ? Boolean(parsed.homeAssistant.musicAssistantEnabled)
-          : (defaultCfg.homeAssistant?.musicAssistantEnabled ?? true),
+      musicAssistantEnabled: mergedNavigation.showMusicAssistant,
       musicAssistantUrl: (() => {
         const candidate =
           typeof parsed.homeAssistant?.musicAssistantUrl === 'string'
@@ -908,30 +941,37 @@ function detectWeatherAlerts(
 // API Endpoints
 // -------------------------------------------------------------
 
-// Application Version & Build Info Endpoint (reads automated version.json)
+// Application Version & Build Info Endpoint (reads automated version.json and stays synced with APP_VERSION)
 app.get(['/api/version', '/version.json'], (_req: Request, res: Response) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  let fileData: any = null;
   try {
     const versionPath = path.resolve(process.cwd(), 'version.json');
     if (fs.existsSync(versionPath)) {
-      const data = fs.readFileSync(versionPath, 'utf-8');
-      res.json(JSON.parse(data));
-      return;
+      fileData = JSON.parse(fs.readFileSync(versionPath, 'utf-8'));
     }
   } catch (err: any) {
     console.warn('[Version] Error reading version.json:', err.message);
+  }
+
+  if (fileData && fileData.version === APP_VERSION && Array.isArray(fileData.releaseNotes) && fileData.releaseNotes.length > 0) {
+    res.json(fileData);
+    return;
   }
 
   res.json({
     appName: 'Lumina Home',
     version: APP_VERSION,
     versionTag: `v${APP_VERSION}`,
-    buildNumber: 1,
-    buildTime: new Date().toISOString(),
-    gitCommit: 'latest',
-    gitBranch: 'main',
+    buildNumber: typeof fileData?.buildNumber === 'number' ? fileData.buildNumber : 1,
+    buildTime: fileData?.buildTime || new Date().toISOString(),
+    buildDate: fileData?.buildDate || RELEASE_NOTES[0]?.releaseDate || 'December 2026',
+    gitCommit: fileData?.gitCommit || 'latest',
+    gitBranch: fileData?.gitBranch || 'main',
     nodeVersion: process.version,
-    releaseNotes: [],
+    releaseDate: RELEASE_NOTES[0]?.releaseDate || 'December 2026',
+    currentRelease: RELEASE_NOTES[0] || null,
+    releaseNotes: RELEASE_NOTES,
   });
 });
 
@@ -1299,6 +1339,21 @@ app.get('/api/music-assistant/now-playing', async (_req: Request, res: Response)
   const maUrl = cfg.homeAssistant?.musicAssistantUrl || 'http://homeassistant.local:8095';
   const maToken = cfg.homeAssistant?.musicAssistantToken || '';
   const data = await fetchMusicAssistantNowPlaying(maUrl, maToken);
+  return res.json(data);
+});
+
+app.post('/api/music-assistant/test', async (req: Request, res: Response) => {
+  if (!isLocalLanRequest(req)) {
+    return res.status(403).json({ available: false, error: 'Local network access only.' });
+  }
+  const cfg = loadConfig();
+  const rawUrl = typeof req.body?.url === 'string' && req.body.url.trim()
+    ? req.body.url.trim()
+    : (cfg.homeAssistant?.musicAssistantUrl || 'http://homeassistant.local:8095');
+  const rawToken = typeof req.body?.token === 'string'
+    ? req.body.token.trim()
+    : (cfg.homeAssistant?.musicAssistantToken || '');
+  const data = await fetchMusicAssistantNowPlaying(rawUrl, rawToken);
   return res.json(data);
 });
 

@@ -47,26 +47,26 @@ export const NewsWidget: React.FC<NewsWidgetProps> = ({ config }) => {
 
   if (items.length === 0) return null;
 
-  // Ticker Mode (Continuous smooth marquee)
+  // Ticker Mode (Calm floating glass marquee strip matching the floating dock)
   if (config.displayMode === 'ticker') {
     return (
-      <div className="w-full bg-black/60 backdrop-blur-md border-t border-white/10 px-4 py-2 flex items-center overflow-hidden text-kiosk-shadow select-none">
-        <div className="flex items-center gap-1.5 shrink-0 pr-4 border-r border-white/20 z-10 bg-black/60">
-          <Newspaper className="w-4 h-4 text-amber-400" />
-          <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
+      <div className="hig-content-surface w-full rounded-full px-4 py-2 flex items-center overflow-hidden text-kiosk-shadow select-none">
+        <div className="flex items-center gap-2 shrink-0 pr-3.5 border-r border-white/15 z-10">
+          <Newspaper className="w-4 h-4 text-sky-300 shrink-0" />
+          <span className="text-[12px] font-semibold text-white/90 whitespace-nowrap">
             {feedTitle}
           </span>
         </div>
 
-        <div className="overflow-hidden whitespace-nowrap flex-1 ml-4">
-          <div className="animate-marquee flex items-center gap-8">
+        <div className="overflow-hidden whitespace-nowrap flex-1 ml-3.5">
+          <div className="animate-marquee flex items-center gap-7">
             {items.concat(items).map((item, idx) => (
-              <div key={`${item.id}-${idx}`} className="flex items-center gap-3 text-sm text-white/90">
-                <span className="text-white/40">•</span>
-                <span className="font-medium hover:text-white transition-colors">{item.title}</span>
+              <div key={`${item.id}-${idx}`} className="flex items-center gap-2.5 text-[13px] text-white/85">
+                <span className="text-white/30" aria-hidden="true">·</span>
+                <span className="font-medium text-white/90">{item.title}</span>
                 {item.source && (
-                  <span className="text-[11px] text-sky-300 bg-sky-950/60 px-1.5 py-0.5 rounded border border-sky-500/30">
-                    {item.source}
+                  <span className="text-[12px] text-white/50">
+                    — {item.source}
                   </span>
                 )}
               </div>
@@ -81,25 +81,25 @@ export const NewsWidget: React.FC<NewsWidgetProps> = ({ config }) => {
   const currentItem = items[currentIndex] || items[0];
 
   return (
-    <div className="bg-black/35 backdrop-blur-md rounded-xl p-3 border border-white/10 text-white select-none text-kiosk-shadow">
-      <div className="flex items-center justify-between mb-1.5">
-        <div className="flex items-center gap-1.5">
-          <Newspaper className="w-4 h-4 text-amber-400" />
-          <span className="text-xs font-bold tracking-wide text-amber-300 uppercase">
+    <div className="hig-content-surface p-4 text-white select-none text-kiosk-shadow">
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center gap-2">
+          <Newspaper className="w-4 h-4 text-sky-300" />
+          <span className="text-[14px] font-semibold tracking-[-0.01em] text-white">
             {feedTitle}
           </span>
         </div>
-        <span className="text-[10px] text-white/50 font-mono">
+        <span className="text-[12px] text-white/50 hig-tabular">
           {currentIndex + 1} / {items.length}
         </span>
       </div>
 
-      <p className="text-sm md:text-base font-medium line-clamp-2 text-white/95 leading-snug">
+      <p className="text-[14px] md:text-[15px] font-medium line-clamp-2 text-white/92 leading-snug">
         {currentItem?.title}
       </p>
 
       {currentItem?.snippet && (
-        <p className="text-xs text-white/60 line-clamp-2 mt-1 leading-normal">
+        <p className="text-[12px] text-white/55 line-clamp-2 mt-1.5 leading-relaxed">
           {currentItem.snippet}
         </p>
       )}

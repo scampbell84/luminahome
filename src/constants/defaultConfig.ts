@@ -1,4 +1,14 @@
-import { AppConfig, CalendarTheme, RewardConfig } from '../types/config';
+import { AppConfig, CalendarTheme, NavigationConfig, RewardConfig } from '../types/config';
+
+export const DEFAULT_NAVIGATION_CONFIG: NavigationConfig = {
+  showCalendar: true,
+  showRewards: false,
+  showAdvent: false,
+  showHomeAssistant: false,
+  showMusicAssistant: false,
+  showParty: false,
+  showScreensaver: false,
+};
 
 export const DEFAULT_REWARD_CONFIG: RewardConfig = {
   enabled: true,
@@ -429,6 +439,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     photoFocalOffsetY: 20,
     icloudShuffle: true,
   },
+  navigation: DEFAULT_NAVIGATION_CONFIG,
   ambientDimming: {
     enabled: true,
     dayStartTime: '07:00',
@@ -478,7 +489,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   rewards: DEFAULT_REWARD_CONFIG,
   advent: {
-    enabled: true,
+    enabled: false,
     doorOrder: 'shuffled',
     enableAnimations: true,
     enableSoundEffects: true,
@@ -487,9 +498,9 @@ export const DEFAULT_CONFIG: AppConfig = {
     openedDoors: [],
   },
   homeAssistant: {
-    enabled: true,
+    enabled: false,
     url: 'http://homeassistant.local:8123',
-    musicAssistantEnabled: true,
+    musicAssistantEnabled: false,
     musicAssistantUrl: 'http://homeassistant.local:8095',
     musicAssistantToken: '',
     showNowPlayingBar: true,

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Lock, X, Check, Delete } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Lock, Delete } from 'lucide-react';
 import { playErrorBuzzer } from '../../utils/soundEffects';
 
 interface ParentPinModalProps {
@@ -25,56 +25,75 @@ export const ParentPinModal: React.FC<ParentPinModalProps> = ({
   const [errorShake, setErrorShake] = useState<boolean>(false);
   const [selectedParent, setSelectedParent] = useState<string>(activeParent || parentNames[0] || 'Mom');
 
-  const handleDigit = (digit: string) => {
-    if (pin.length >= 4) return;
-    const newPin = pin + digit;
-    setPin(newPin);
+  const handleDigit = useCallback(
+    (digit: string) => {
+      if (pin.length >= 4) return;
+      const newPin = pin + digit;
+      setPin(newPin);
 
-    // Auto-verify once 4 digits entered
-    if (newPin.length === 4) {
-      if (newPin === (expectedPin || '1234')) {
-        setTimeout(() => onSuccess(selectedParent), 150);
-      } else {
-        playErrorBuzzer();
-        setErrorShake(true);
-        setTimeout(() => {
-          setPin('');
-          setErrorShake(false);
-        }, 600);
+      if (newPin.length === 4) {
+        if (newPin === (expectedPin || '1234')) {
+          setTimeout(() => onSuccess(selectedParent), 150);
+        } else {
+          playErrorBuzzer();
+          setErrorShake(true);
+          setTimeout(() => {
+            setPin('');
+            setErrorShake(false);
+          }, 600);
+        }
       }
-    }
-  };
+    },
+    [pin, expectedPin, onSuccess, selectedParent]
+  );
 
-  const handleDelete = () => {
+  const handleDelete = useCallback(() => {
     setPin((prev) => prev.slice(0, -1));
-  };
+  }, []);
 
-  const handleClear = () => {
+  const handleClear = useCallback(() => {
     setPin('');
-  };
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCancel();
+      } else if (/^[0-9]$/.test(e.key)) {
+        handleDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        handleDelete();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onCancel, handleDigit, handleDelete]);
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 select-none animate-fadeIn"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4 select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
       onClick={onCancel}
     >
       <div
-        className={`w-full max-w-sm bg-slate-900 border border-white/20 rounded-3xl p-6 shadow-2xl flex flex-col items-center text-center ${
+        className={`hig-sheet-surface hig-sheet-enter w-full max-w-sm rounded-[24px] p-6 flex flex-col items-center text-center text-white ${
           errorShake ? 'animate-shake' : ''
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-300 mb-3 shadow-lg">
-          <Lock className="w-6 h-6" />
+        <div className="w-12 h-12 rounded-2xl bg-sky-400/15 border border-sky-300/25 flex items-center justify-center text-sky-300 mb-3.5">
+          <Lock className="w-5 h-5" />
         </div>
 
-        <h3 className="text-xl font-black text-white tracking-tight">{title}</h3>
-        <p className="text-xs text-slate-300 mt-1 max-w-xs">{description}</p>
+        <h3 className="text-lg font-semibold text-white tracking-tight">{title}</h3>
+        <p className="text-xs sm:text-sm text-white/60 mt-1 max-w-xs leading-relaxed">{description}</p>
 
         {/* Approving Parent Selector */}
         {parentNames && parentNames.length > 0 && (
-          <div className="flex items-center gap-1.5 mt-3 px-2 py-1 rounded-xl bg-white/5 border border-white/10 text-xs">
-            <span className="text-[10px] uppercase font-bold text-slate-400 mr-1">Approving:</span>
+          <div className="flex items-center gap-1 mt-4 p-1 rounded-full bg-white/[0.06] border border-white/[0.09]">
             {parentNames.map((pName) => {
               const isSelected = selectedParent === pName;
               return (
@@ -82,10 +101,10 @@ export const ParentPinModal: React.FC<ParentPinModalProps> = ({
                   key={pName}
                   type="button"
                   onClick={() => setSelectedParent(pName)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`min-h-[34px] px-3.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-amber-400 text-slate-950 font-black shadow-md'
-                      : 'text-slate-400 hover:text-white hover:bg-white/10'
+                      ? 'bg-white text-slate-950 font-semibold'
+                      : 'text-white/70 hover:text-white'
                   }`}
                 >
                   {pName}
@@ -96,30 +115,30 @@ export const ParentPinModal: React.FC<ParentPinModalProps> = ({
         )}
 
         {/* PIN Indicators */}
-        <div className="flex items-center gap-3 my-4">
+        <div className="flex items-center gap-4 my-5" aria-label={`${pin.length} of 4 digits entered`}>
           {[0, 1, 2, 3].map((idx) => {
             const isFilled = idx < pin.length;
             return (
               <div
                 key={idx}
-                className={`w-4 h-4 rounded-full transition-all duration-200 ${
+                className={`w-3.5 h-3.5 rounded-full transition-all duration-150 ${
                   isFilled
-                    ? 'bg-amber-400 scale-125 shadow-[0_0_12px_rgba(251,191,36,0.8)]'
-                    : 'bg-white/20 border border-white/30'
+                    ? 'bg-white scale-110'
+                    : 'bg-transparent border border-white/40'
                 }`}
               />
             );
           })}
         </div>
 
-        {/* Touch Numeric Keypad */}
-        <div className="grid grid-cols-3 gap-2.5 w-full max-w-[260px] mb-4">
+        {/* Apple Circular Touch Numeric Keypad */}
+        <div className="grid grid-cols-3 gap-3 justify-items-center w-full max-w-[244px] mb-5">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
             <button
               key={digit}
               type="button"
               onClick={() => handleDigit(digit)}
-              className="h-14 rounded-2xl bg-white/10 hover:bg-white/20 active:bg-amber-500/40 border border-white/10 text-white font-bold text-2xl flex items-center justify-center transition-all cursor-pointer shadow-md active:scale-95"
+              className="w-16 h-16 rounded-full bg-white/[0.09] hover:bg-white/[0.17] active:bg-white/[0.26] text-white font-medium text-2xl hig-tabular flex items-center justify-center transition-all cursor-pointer active:scale-95"
             >
               {digit}
             </button>
@@ -127,21 +146,22 @@ export const ParentPinModal: React.FC<ParentPinModalProps> = ({
           <button
             type="button"
             onClick={handleClear}
-            className="h-14 rounded-2xl bg-white/5 hover:bg-white/10 active:bg-white/20 border border-white/10 text-slate-400 text-xs font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95"
+            className="w-16 h-16 rounded-full hover:bg-white/[0.08] text-white/60 hover:text-white text-xs font-medium flex items-center justify-center transition-all cursor-pointer active:scale-95"
           >
             Clear
           </button>
           <button
             type="button"
             onClick={() => handleDigit('0')}
-            className="h-14 rounded-2xl bg-white/10 hover:bg-white/20 active:bg-amber-500/40 border border-white/10 text-white font-bold text-2xl flex items-center justify-center transition-all cursor-pointer shadow-md active:scale-95"
+            className="w-16 h-16 rounded-full bg-white/[0.09] hover:bg-white/[0.17] active:bg-white/[0.26] text-white font-medium text-2xl hig-tabular flex items-center justify-center transition-all cursor-pointer active:scale-95"
           >
             0
           </button>
           <button
             type="button"
             onClick={handleDelete}
-            className="h-14 rounded-2xl bg-white/5 hover:bg-white/10 active:bg-white/20 border border-white/10 text-slate-400 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+            className="w-16 h-16 rounded-full hover:bg-white/[0.08] text-white/70 hover:text-white flex items-center justify-center transition-all cursor-pointer active:scale-95"
+            aria-label="Backspace"
             title="Backspace"
           >
             <Delete className="w-5 h-5" />
@@ -152,7 +172,7 @@ export const ParentPinModal: React.FC<ParentPinModalProps> = ({
         <button
           type="button"
           onClick={onCancel}
-          className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white/80 hover:text-white font-semibold text-xs tracking-wide transition-colors cursor-pointer"
+          className="min-h-[44px] w-full rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/85 hover:text-white font-medium text-sm transition-colors cursor-pointer"
         >
           Cancel
         </button>

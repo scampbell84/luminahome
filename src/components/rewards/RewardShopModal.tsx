@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ChildProfile, RewardShopItem, RewardRedemption } from '../../types/config';
 import { getAvatarEmoji } from '../../constants/avatarIcons';
 import {
@@ -14,7 +14,6 @@ import {
   CheckCircle,
   History,
   Lock,
-  ChevronRight,
 } from 'lucide-react';
 import { playRedeemFanfare } from '../../utils/soundEffects';
 import { ParentPinModal } from './ParentPinModal';
@@ -51,23 +50,33 @@ export const RewardShopModal: React.FC<RewardShopModalProps> = ({
   const [successCelebration, setSuccessCelebration] = useState<{ childName: string; itemTitle: string } | null>(null);
   const [showHistory, setShowHistory] = useState<boolean>(false);
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !pendingRedeemItem) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, pendingRedeemItem]);
+
   const activeChild = childrenList.find((c) => c.id === selectedChildId) || childrenList[0];
 
   const getRewardIcon = (iconName?: string) => {
     switch (iconName?.toLowerCase()) {
       case 'film':
-        return <Film className="w-6 h-6 text-indigo-400" />;
+        return <Film className="w-5 h-5 text-sky-300" />;
       case 'gamepad':
-        return <Gamepad2 className="w-6 h-6 text-emerald-400" />;
+        return <Gamepad2 className="w-5 h-5 text-emerald-300" />;
       case 'ice-cream':
-        return <IceCream className="w-6 h-6 text-pink-400" />;
+        return <IceCream className="w-5 h-5 text-pink-300" />;
       case 'moon':
-        return <Moon className="w-6 h-6 text-amber-300" />;
+        return <Moon className="w-5 h-5 text-amber-300" />;
       case 'pizza':
-        return <Pizza className="w-6 h-6 text-orange-400" />;
+        return <Pizza className="w-5 h-5 text-orange-300" />;
       case 'gift':
       default:
-        return <Gift className="w-6 h-6 text-yellow-400" />;
+        return <Gift className="w-5 h-5 text-amber-300" />;
     }
   };
 
@@ -100,50 +109,51 @@ export const RewardShopModal: React.FC<RewardShopModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-3 sm:p-6 select-none animate-fadeIn overflow-hidden"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Reward Shop"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-4xl bg-slate-900 border border-white/20 rounded-3xl p-5 sm:p-7 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
+        className="hig-sheet-surface hig-sheet-enter relative w-full max-w-4xl rounded-[24px] p-5 sm:p-6 flex flex-col max-h-[90vh] overflow-hidden text-white"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Strip */}
-        <div className="flex items-center justify-between pb-4 border-b border-white/10 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shadow-lg">
-              <Gift className="w-6 h-6" />
+        <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/[0.08] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-amber-400/15 border border-amber-300/25 flex items-center justify-center text-amber-300 shrink-0">
+              <Gift className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">Reward Shop</h2>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300 bg-amber-400/15 border border-amber-400/30 px-2 py-0.5 rounded-full">
-                  Treats & Prizes
-                </span>
-              </div>
-              <p className="text-xs text-slate-300">
-                Redeem your hard-earned stars for exciting real-world treats!
+            <div className="min-w-0">
+              <h2 className="text-xl font-semibold text-white tracking-tight truncate">
+                Reward Shop
+              </h2>
+              <p className="text-sm text-white/55 truncate">
+                Redeem earned stars for treats and privileges
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setShowHistory(!showHistory)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer ${
+              className={`min-h-[44px] flex items-center gap-2 px-4 rounded-full border text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
                 showHistory
-                  ? 'bg-amber-500/20 border-amber-400/40 text-amber-300'
-                  : 'bg-white/10 border-white/15 text-slate-300 hover:text-white hover:bg-white/15'
+                  ? 'bg-sky-400/20 border-sky-300/35 text-white'
+                  : 'bg-white/[0.07] border-white/[0.1] text-white/80 hover:text-white hover:bg-white/[0.13]'
               }`}
             >
-              <History className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Past Rewards</span>
+              <History className="w-4 h-4" />
+              <span className="hidden sm:inline">{showHistory ? 'Back to Shop' : 'Past Rewards'}</span>
             </button>
 
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 active:bg-white/30 text-white/70 hover:text-white transition-colors cursor-pointer"
+              className="min-w-[44px] min-h-[44px] rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-white/75 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              aria-label="Close Reward Shop"
               title="Close Shop"
             >
               <X className="w-5 h-5" />
@@ -151,11 +161,10 @@ export const RewardShopModal: React.FC<RewardShopModalProps> = ({
           </div>
         </div>
 
-        {/* Child Selector & Bank Balance Bar */}
-        <div className="py-3 px-4 bg-slate-950/60 rounded-2xl border border-white/10 my-3 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-          {/* Child Switcher */}
+        {/* Child Selector & Star Balance Bar */}
+        <div className="py-3 px-4 bg-white/[0.04] rounded-2xl border border-white/[0.08] my-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto scrollbar-none">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">Shopper:</span>
+            <span className="text-xs font-medium text-white/50 mr-1 shrink-0">Shopper</span>
             {childrenList.map((c) => {
               const isSelected = c.id === activeChild?.id;
               return (
@@ -163,10 +172,10 @@ export const RewardShopModal: React.FC<RewardShopModalProps> = ({
                   key={c.id}
                   type="button"
                   onClick={() => onSelectChild(c.id)}
-                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                  className={`min-h-[40px] flex items-center gap-2 px-3.5 rounded-full border text-sm font-medium transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                     isSelected
-                      ? 'bg-amber-500/25 border-amber-400/60 text-white shadow-md'
-                      : 'bg-white/5 border-white/10 text-slate-400 hover:text-white hover:bg-white/10'
+                      ? 'bg-white text-slate-950 border-white font-semibold'
+                      : 'bg-white/[0.05] border-white/[0.09] text-white/75 hover:text-white hover:bg-white/[0.1]'
                   }`}
                 >
                   <span className="text-sm leading-none">{getAvatarEmoji(c.avatarIcon)}</span>
@@ -176,23 +185,20 @@ export const RewardShopModal: React.FC<RewardShopModalProps> = ({
             })}
           </div>
 
-          {/* Active Child's Star Bank Display */}
           {activeChild && (
-            <div className="flex items-center gap-2.5 px-4 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-amber-400/40 shadow-inner">
-              <Star className="w-5 h-5 fill-amber-400 text-amber-400 animate-pulse" />
-              <div className="text-left font-mono">
-                <span className="text-base font-black text-amber-300">
-                  {activeChild.currentStars}
-                </span>{' '}
-                <span className="text-xs font-semibold text-white/90">Stars in Bank</span>
-              </div>
+            <div className="flex items-center gap-2 text-sm hig-tabular shrink-0">
+              <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+              <span className="text-base font-semibold text-amber-300">
+                {activeChild.currentStars}
+              </span>
+              <span className="text-white/60">stars available</span>
             </div>
           )}
         </div>
 
         {/* Category Filters */}
         {!showHistory && (
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-2 shrink-0">
+          <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-3 shrink-0">
             {[
               { id: 'all', label: 'All Rewards' },
               { id: 'privilege', label: 'Privileges' },
@@ -203,10 +209,10 @@ export const RewardShopModal: React.FC<RewardShopModalProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCategory(cat.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                className={`min-h-[38px] px-4 rounded-full text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
                   activeCategory === cat.id
-                    ? 'bg-white text-slate-900 shadow-md'
-                    : 'bg-white/10 hover:bg-white/15 text-slate-300'
+                    ? 'bg-sky-400/20 border border-sky-300/35 text-white font-semibold'
+                    : 'bg-white/[0.06] border border-transparent hover:bg-white/[0.11] text-white/70 hover:text-white'
                 }`}
               >
                 {cat.label}
@@ -216,48 +222,48 @@ export const RewardShopModal: React.FC<RewardShopModalProps> = ({
         )}
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto pr-1 space-y-3 min-h-0 pt-1">
+        <div className="flex-1 overflow-y-auto pr-1 min-h-0 pt-1">
           {showHistory ? (
-            /* History View */
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-                Redemption History for {activeChild?.name}
+            <div>
+              <h4 className="text-xs font-medium text-white/50 mb-3">
+                Redemption history for {activeChild?.name}
               </h4>
               {childRedemptions.length === 0 ? (
-                <div className="py-12 text-center text-slate-400 text-xs">
-                  No rewards redeemed yet. Complete daily tasks and earn stars to shop!
+                <div className="py-14 text-center text-white/50 text-sm">
+                  No rewards redeemed yet. Complete daily habits to earn stars.
                 </div>
               ) : (
-                childRedemptions.map((r) => (
-                  <div
-                    key={r.id}
-                    className="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
-                        <CheckCircle className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="font-bold text-white text-sm">{r.rewardTitle}</div>
-                        <div className="text-[11px] text-slate-400">
-                          {new Date(r.date).toLocaleDateString([], {
-                            weekday: 'short',
-                            month: 'short',
-                            day: 'numeric',
-                          })}
+                <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] divide-y divide-white/[0.07] overflow-hidden">
+                  {childRedemptions.map((r) => (
+                    <div
+                      key={r.id}
+                      className="px-4 py-3.5 flex items-center justify-between gap-3 text-sm"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-emerald-400/15 border border-emerald-300/25 flex items-center justify-center text-emerald-300 shrink-0">
+                          <CheckCircle className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-medium text-white truncate">{r.rewardTitle}</div>
+                          <div className="text-xs text-white/50 hig-tabular mt-0.5">
+                            {new Date(r.date).toLocaleDateString([], {
+                              weekday: 'short',
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </div>
                         </div>
                       </div>
+                      <div className="flex items-center gap-1 font-semibold text-amber-300 hig-tabular shrink-0">
+                        <span>-{r.starCost}</span>
+                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1 font-mono font-bold text-amber-300">
-                      <span>-{r.starCost}</span>
-                      <Star className="w-3.5 h-3.5 fill-amber-400" />
-                    </div>
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
             </div>
           ) : (
-            /* Rewards Grid */
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pb-2">
               {filteredItems.map((item) => {
                 const canAfford = Boolean(activeChild && activeChild.currentStars >= item.cost);
@@ -269,49 +275,49 @@ export const RewardShopModal: React.FC<RewardShopModalProps> = ({
                 return (
                   <div
                     key={item.id}
-                    className={`p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between gap-3 ${
+                    className={`p-4 rounded-2xl border transition-colors flex flex-col justify-between gap-4 ${
                       canAfford
-                        ? 'bg-slate-800/90 hover:bg-slate-800 border-amber-400/40 shadow-lg hover:border-amber-300'
-                        : 'bg-white/[0.04] border-white/10 opacity-75'
+                        ? 'bg-white/[0.06] border-white/[0.14]'
+                        : 'bg-white/[0.03] border-white/[0.07] opacity-80'
                     }`}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-11 h-11 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-11 h-11 rounded-2xl bg-white/[0.07] border border-white/[0.1] flex items-center justify-center shrink-0">
                             {getRewardIcon(item.icon)}
                           </div>
-                          <div>
-                            <h4 className="text-base font-black text-white tracking-tight">{item.title}</h4>
+                          <div className="min-w-0">
+                            <h4 className="text-base font-semibold text-white tracking-tight truncate">
+                              {item.title}
+                            </h4>
                             {item.description && (
-                              <p className="text-xs text-slate-300 mt-0.5 line-clamp-2">{item.description}</p>
+                              <p className="text-xs text-white/60 mt-0.5 line-clamp-2">{item.description}</p>
                             )}
                           </div>
                         </div>
 
-                        {/* Cost Badge */}
-                        <div className="flex items-center gap-1 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 font-mono font-bold text-xs shrink-0 shadow-sm">
+                        {/* Unboxed Cost */}
+                        <div className="flex items-center gap-1 text-amber-300 font-semibold text-sm hig-tabular shrink-0 pt-0.5">
                           <span>{item.cost}</span>
-                          <Star className="w-3.5 h-3.5 fill-amber-400" />
+                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                         </div>
                       </div>
 
-                      {/* Progress bar */}
-                      <div className="mt-3">
-                        <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1">
-                          <span>
-                            {activeChild?.currentStars || 0} / {item.cost} stars
+                      {/* Progress Bar */}
+                      <div className="mt-3.5">
+                        <div className="flex items-center justify-between text-xs hig-tabular mb-1.5">
+                          <span className="text-white/55">
+                            {activeChild?.currentStars || 0} of {item.cost} stars
                           </span>
-                          <span className={canAfford ? 'text-emerald-400 font-bold' : 'text-slate-400'}>
-                            {canAfford ? 'Ready to Redeem!' : `Need ${deficit} more`}
+                          <span className={canAfford ? 'text-emerald-300 font-medium' : 'text-white/50'}>
+                            {canAfford ? 'Ready to redeem' : `${deficit} more needed`}
                           </span>
                         </div>
-                        <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                        <div className="w-full h-1.5 rounded-full bg-white/[0.1] overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-500 ${
-                              canAfford
-                                ? 'bg-gradient-to-r from-amber-400 to-yellow-300 shadow-[0_0_8px_#fbbf24]'
-                                : 'bg-slate-500'
+                              canAfford ? 'bg-amber-400' : 'bg-white/35'
                             }`}
                             style={{ width: `${progressPct}%` }}
                           />
@@ -324,20 +330,20 @@ export const RewardShopModal: React.FC<RewardShopModalProps> = ({
                       type="button"
                       disabled={!canAfford}
                       onClick={() => handleRedeemClick(item)}
-                      className={`w-full py-2.5 px-4 rounded-xl font-bold text-xs tracking-wide transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md ${
+                      className={`min-h-[44px] w-full px-4 rounded-full font-semibold text-sm transition-all flex items-center justify-center gap-2 ${
                         canAfford
-                          ? 'bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 active:scale-98 text-slate-950 font-black'
-                          : 'bg-white/10 text-slate-500 cursor-not-allowed border border-white/5'
+                          ? 'bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-slate-950 cursor-pointer'
+                          : 'bg-white/[0.06] text-white/35 cursor-not-allowed'
                       }`}
                     >
                       {canAfford ? (
                         <>
                           <Sparkles className="w-4 h-4" />
-                          <span>Redeem for {item.cost} Stars</span>
-                          {requirePin && <Lock className="w-3 h-3 opacity-60 ml-1" />}
+                          <span className="hig-tabular">Redeem for {item.cost} Stars</span>
+                          {requirePin && <Lock className="w-3.5 h-3.5 opacity-60" />}
                         </>
                       ) : (
-                        <span>Needs {deficit} More Stars</span>
+                        <span className="hig-tabular">Needs {deficit} More Stars</span>
                       )}
                     </button>
                   </div>
@@ -347,17 +353,16 @@ export const RewardShopModal: React.FC<RewardShopModalProps> = ({
           )}
         </div>
 
-        {/* Celebration Toast Banner */}
+        {/* Calm Celebration Banner */}
         {successCelebration && (
-          <div className="absolute inset-x-6 top-16 z-30 p-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-2xl flex items-center justify-center gap-3 animate-bounce border-2 border-emerald-300">
-            <Sparkles className="w-6 h-6 text-yellow-300" />
+          <div className="hig-liquid-glass absolute inset-x-6 top-20 z-30 px-5 py-3.5 rounded-2xl border border-emerald-300/35 text-white flex items-center justify-center gap-3">
+            <CheckCircle className="w-5 h-5 text-emerald-300 shrink-0" />
             <div className="text-center">
-              <div className="text-base font-black">Woohoo! Reward Approved! 🎉</div>
-              <div className="text-xs text-white/90">
-                {successCelebration.childName} redeemed &quot;{successCelebration.itemTitle}&quot;! Enjoy your prize!
+              <div className="text-sm font-semibold">Reward Approved</div>
+              <div className="text-xs text-white/75">
+                {successCelebration.childName} redeemed &ldquo;{successCelebration.itemTitle}&rdquo;
               </div>
             </div>
-            <Sparkles className="w-6 h-6 text-yellow-300" />
           </div>
         )}
 

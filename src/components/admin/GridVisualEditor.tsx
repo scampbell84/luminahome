@@ -207,61 +207,50 @@ export const GridVisualEditor: React.FC<GridVisualEditorProps> = ({
   return (
     <div className="space-y-4">
       {/* Top Controls Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 p-4 rounded-xl shadow-md">
+      <div className="hig-content-surface rounded-[20px] p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5">
         <div>
-          <h4 className="text-sm font-semibold text-white flex items-center gap-2">
-            <LayoutGrid className="w-4 h-4 text-sky-400" />
-            <span>Visual Drag & Drop Grid Layout Builder</span>
+          <h4 className="text-base font-semibold text-white flex items-center gap-2">
+            <LayoutGrid className="w-4 h-4 text-sky-300" />
+            <span>Home Layout Builder</span>
           </h4>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Drag widgets by their top handle to reposition. Drag the bottom-right corner to resize.
+          <p className="text-xs sm:text-sm text-white/55 mt-0.5">
+            Drag any widget by its header to reposition, or drag the bottom-right corner to resize.
           </p>
         </div>
 
         {/* Quick Presets */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[11px] text-slate-400 font-medium mr-1">Presets:</span>
-          <button
-            type="button"
-            onClick={() => applyPreset('balanced')}
-            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded text-xs font-medium border border-slate-700 transition-colors"
-          >
-            Balanced
-          </button>
-          <button
-            type="button"
-            onClick={() => applyPreset('calendar-focus')}
-            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded text-xs font-medium border border-slate-700 transition-colors"
-          >
-            Calendar Focus
-          </button>
-          <button
-            type="button"
-            onClick={() => applyPreset('split')}
-            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded text-xs font-medium border border-slate-700 transition-colors"
-          >
-            50/50 Split
-          </button>
-          <button
-            type="button"
-            onClick={() => applyPreset('minimal')}
-            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded text-xs font-medium border border-slate-700 transition-colors"
-          >
-            Full Width
-          </button>
+          <span className="text-xs text-white/45 font-medium mr-1">Presets</span>
+          {[
+            { id: 'balanced' as const, label: 'Balanced' },
+            { id: 'calendar-focus' as const, label: 'Calendar Focus' },
+            { id: 'split' as const, label: '50/50 Split' },
+            { id: 'minimal' as const, label: 'Full Width' },
+          ].map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => applyPreset(preset.id)}
+              className="min-h-[38px] px-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.14] text-white/85 hover:text-white text-xs font-medium border border-white/[0.1] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
       </div>
 
       {/* Visual Canvas Area */}
       <div
         ref={containerRef}
-        className="w-full bg-slate-950/90 border-2 border-dashed border-slate-800 rounded-2xl p-4 shadow-inner relative overflow-hidden"
+        className="w-full bg-white/[0.025] border border-dashed border-white/[0.14] rounded-[20px] p-4 relative overflow-hidden"
         style={{ minHeight: '620px' }}
       >
-        {/* Aspect Ratio Badge & Grid Guide */}
-        <div className="absolute top-3 right-4 z-10 flex items-center gap-2">
-          <span className="text-[10px] bg-slate-900/90 text-sky-400 border border-sky-500/30 font-mono px-2 py-0.5 rounded-full uppercase font-medium shadow-sm">
-            {config.general.orientation === 'landscape' ? 'Target: 1920×1200 (16:10 • 12 Columns)' : 'Target: 1200×1920 Portrait'}
+        {/* Clean Unboxed Aspect Ratio Guide */}
+        <div className="flex items-center justify-end mb-2 px-1">
+          <span className="text-xs text-white/45 hig-tabular">
+            {config.general.orientation === 'landscape'
+              ? 'Landscape · 1920×1200 · 12 columns'
+              : 'Portrait · 1200×1920 · 12 columns'}
           </span>
         </div>
 
@@ -270,7 +259,7 @@ export const GridVisualEditor: React.FC<GridVisualEditorProps> = ({
           <GridLayout
             className="layout"
             layout={rglLayout}
-            width={width - 32} // account for padding
+            width={width - 32}
             onLayoutChange={handleLayoutChange}
             gridConfig={{
               cols: 12,
@@ -291,16 +280,16 @@ export const GridVisualEditor: React.FC<GridVisualEditorProps> = ({
               return (
                 <div
                   key={item.i}
-                  className={`rounded-xl border transition-shadow shadow-md flex flex-col justify-between overflow-hidden select-none ${
+                  className={`rounded-2xl border transition-colors flex flex-col justify-between overflow-hidden select-none ${
                     isEnabled
-                      ? 'bg-slate-900/95 border-slate-700/80 hover:border-sky-500/80 text-white'
-                      : 'bg-slate-950/60 border-slate-800/80 text-slate-500 opacity-60'
+                      ? 'bg-[#101829]/95 border-white/[0.13] hover:border-sky-300/45 text-white'
+                      : 'bg-white/[0.02] border-white/[0.06] text-white/40 opacity-60'
                   }`}
                 >
                   {/* Card Header (Drag Handle) */}
-                  <div className="drag-handle px-3 py-2 bg-slate-800/80 hover:bg-slate-800 border-b border-slate-700/60 flex items-center justify-between cursor-move">
+                  <div className="drag-handle px-3 py-2 bg-white/[0.04] hover:bg-white/[0.07] border-b border-white/[0.08] flex items-center justify-between cursor-move">
                     <div className="flex items-center gap-2 min-w-0">
-                      <GripVertical className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <GripVertical className="w-3.5 h-3.5 text-white/40 shrink-0" />
                       <div className="shrink-0">{info.icon}</div>
                       <span className="text-xs font-semibold truncate text-white">
                         {info.title}
@@ -309,7 +298,7 @@ export const GridVisualEditor: React.FC<GridVisualEditorProps> = ({
 
                     {/* Enable/Disable Toggle */}
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[10px] font-mono text-slate-400 hidden sm:inline">
+                      <span className="text-[11px] hig-tabular text-white/45 hidden sm:inline">
                         {item.w}×{item.h}
                       </span>
                       <button
@@ -318,34 +307,35 @@ export const GridVisualEditor: React.FC<GridVisualEditorProps> = ({
                           e.stopPropagation();
                           onToggleWidget(info.configKey);
                         }}
-                        className={`p-1 rounded text-xs transition-colors ${
+                        className={`min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                           isEnabled
-                            ? 'text-sky-400 hover:text-sky-300 hover:bg-sky-500/20'
-                            : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800'
+                            ? 'text-sky-300 hover:bg-sky-400/15'
+                            : 'text-white/40 hover:text-white/80 hover:bg-white/[0.08]'
                         }`}
-                        title={isEnabled ? 'Disable Widget' : 'Enable Widget'}
+                        aria-label={isEnabled ? `Hide ${info.title}` : `Show ${info.title}`}
+                        title={isEnabled ? 'Hide Widget' : 'Show Widget'}
                       >
                         {isEnabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                       </button>
                     </div>
                   </div>
 
-                  {/* Card Body (Widget Preview Miniature) */}
+                  {/* Card Body */}
                   <div className="p-3 flex-1 flex flex-col justify-center items-center text-center">
-                    <span className="text-xs font-medium text-slate-300">
+                    <span className="text-xs font-medium text-white/80">
                       {info.desc}
                     </span>
                     {info.badge && (
-                      <span className="mt-1 text-[10px] bg-slate-800/90 text-slate-400 font-mono px-2 py-0.5 rounded border border-slate-700/60">
+                      <span className="mt-1 text-[11px] text-white/45 hig-tabular">
                         {info.badge}
                       </span>
                     )}
                   </div>
 
-                  {/* Card Footer (Resize indicator helper) */}
-                  <div className="px-3 py-1 bg-slate-950/40 border-t border-slate-800/60 flex items-center justify-between text-[10px] text-slate-500 font-mono">
-                    <span>col {item.x + 1} - {item.x + item.w}</span>
-                    <span className="text-slate-400 font-medium">Drag corner ↘ to resize</span>
+                  {/* Card Footer */}
+                  <div className="px-3 py-1.5 bg-white/[0.02] border-t border-white/[0.06] flex items-center justify-between text-[10px] text-white/40 hig-tabular">
+                    <span>Cols {item.x + 1}–{item.x + item.w}</span>
+                    <span>Drag corner to resize</span>
                   </div>
                 </div>
               );

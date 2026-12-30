@@ -1,19 +1,17 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { AppConfig, CalendarEvent, CalendarFeed } from '../../types/config';
-import { 
-  Calendar as CalendarIcon, 
-  ChevronLeft, 
-  ChevronRight, 
-  Clock, 
-  MapPin, 
+import {
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  MapPin,
   X,
   CalendarRange,
   LayoutGrid,
   CalendarDays,
   ChevronDown,
   ChevronUp,
-  Sparkles,
-  Layers,
   Plus,
   CheckSquare,
   Edit3,
@@ -148,6 +146,18 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
     setActiveFeedIds(new Set(feeds.map((f) => f.id)));
   }, [feeds]);
 
+  useEffect(() => {
+    if (showCreateModal || (!selectedEvent && !selectedDayEvents)) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (selectedEvent) setSelectedEvent(null);
+        else if (selectedDayEvents) setSelectedDayEvents(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedEvent, selectedDayEvents, showCreateModal]);
+
 
   // Today reference with 1-second midnight listener for instant refresh when the day changes
   const [nowDate, setNowDate] = useState<Date>(() => new Date());
@@ -219,74 +229,74 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
     }
   }, [activeEvents]);
 
-  // Theme styling based on config.theme
+  // Theme styling based on config.theme (refined with Apple HIG surface restraint)
   const themeClasses = useMemo(() => {
     const t = config?.theme || 'default';
     switch (t) {
       case 'glass':
         return {
-          aside: 'bg-slate-900/40 backdrop-blur-3xl border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.5)]',
-          main: 'bg-slate-900/35 backdrop-blur-3xl border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.5)]',
-          header: 'bg-black/40 border-white/10 text-slate-300',
-          activeButton: 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30',
-          todayBadge: 'bg-indigo-600 text-white font-bold',
+          aside: 'hig-content-surface',
+          main: 'hig-content-surface',
+          header: 'bg-white/[0.03] border-white/[0.08] text-white/60',
+          activeButton: 'bg-sky-400/20 text-white border border-sky-300/30 font-semibold',
+          todayBadge: 'bg-sky-400 text-slate-950 font-semibold',
         };
       case 'minimal':
         return {
-          aside: 'bg-slate-950/85 border-slate-800/40 backdrop-blur-none',
-          main: 'bg-slate-950/80 border-slate-800/40 backdrop-blur-none',
-          header: 'bg-slate-950 border-slate-800/40 text-slate-400',
-          activeButton: 'bg-slate-700 text-white shadow-sm',
-          todayBadge: 'bg-sky-500 text-white font-bold',
+          aside: 'bg-[#0b0e14] border border-white/[0.08]',
+          main: 'bg-[#090c11] border border-white/[0.08]',
+          header: 'bg-white/[0.02] border-white/[0.08] text-white/55',
+          activeButton: 'bg-white/[0.12] text-white border border-white/[0.14] font-semibold',
+          todayBadge: 'bg-sky-400 text-slate-950 font-semibold',
         };
       case 'vibrant':
         return {
-          aside: 'bg-slate-900/95 border-sky-500/30 shadow-[0_0_30px_rgba(14,165,233,0.12)]',
-          main: 'bg-slate-900/90 border-sky-500/30 shadow-[0_0_30px_rgba(14,165,233,0.12)]',
-          header: 'bg-indigo-950/80 border-slate-800 text-sky-300',
-          activeButton: 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-lg shadow-sky-500/30',
-          todayBadge: 'bg-rose-500 text-white font-bold',
+          aside: 'bg-slate-900/90 backdrop-blur-xl border border-sky-400/20',
+          main: 'bg-slate-900/80 backdrop-blur-xl border border-sky-400/20',
+          header: 'bg-sky-950/40 border-white/[0.08] text-sky-200/80',
+          activeButton: 'bg-sky-400/20 text-white border border-sky-300/35 font-semibold',
+          todayBadge: 'bg-sky-400 text-slate-950 font-semibold',
         };
       case 'monochrome':
         return {
-          aside: 'bg-black border-neutral-800 text-neutral-200',
-          main: 'bg-black border-neutral-800 text-neutral-200',
-          header: 'bg-neutral-950 border-neutral-800 text-neutral-400',
-          activeButton: 'bg-white text-black font-bold shadow-md',
-          todayBadge: 'bg-white text-black font-bold',
+          aside: 'bg-neutral-950 border border-white/[0.1] text-neutral-200',
+          main: 'bg-black border border-white/[0.1] text-neutral-200',
+          header: 'bg-neutral-950 border-white/[0.08] text-neutral-400',
+          activeButton: 'bg-white text-black font-semibold',
+          todayBadge: 'bg-white text-black font-semibold',
         };
       case 'warm':
         return {
-          aside: 'bg-[#15110f]/95 border-amber-900/30 text-amber-100',
-          main: 'bg-[#120f0d]/90 border-amber-900/30 text-amber-100',
-          header: 'bg-[#1a1411]/90 border-amber-900/30 text-amber-300',
-          activeButton: 'bg-amber-600 text-white shadow-md shadow-amber-600/20',
-          todayBadge: 'bg-amber-500 text-slate-950 font-bold',
+          aside: 'bg-[#15110f]/95 border border-amber-200/10 text-amber-50',
+          main: 'bg-[#120f0d]/95 border border-amber-200/10 text-amber-50',
+          header: 'bg-amber-950/20 border-amber-200/10 text-amber-200/70',
+          activeButton: 'bg-amber-400/20 text-amber-100 border border-amber-300/30 font-semibold',
+          todayBadge: 'bg-amber-400 text-slate-950 font-semibold',
         };
       case 'nordic':
         return {
-          aside: 'bg-[#080e1a]/95 border-cyan-900/40 text-cyan-100',
-          main: 'bg-[#060b14]/90 border-cyan-900/40 text-cyan-100',
-          header: 'bg-[#0a1220]/90 border-cyan-900/40 text-cyan-300',
-          activeButton: 'bg-cyan-600 text-white shadow-md shadow-cyan-600/30',
-          todayBadge: 'bg-cyan-500 text-slate-950 font-bold',
+          aside: 'bg-[#080e1a]/95 border border-sky-200/10 text-sky-50',
+          main: 'bg-[#060b14]/95 border border-sky-200/10 text-sky-50',
+          header: 'bg-sky-950/25 border-sky-200/10 text-sky-200/70',
+          activeButton: 'bg-sky-400/20 text-white border border-sky-300/30 font-semibold',
+          todayBadge: 'bg-sky-400 text-slate-950 font-semibold',
         };
       case 'forest':
         return {
-          aside: 'bg-[#06140e]/95 border-emerald-900/40 text-emerald-100',
-          main: 'bg-[#040f0a]/90 border-emerald-900/40 text-emerald-100',
-          header: 'bg-[#081a12]/90 border-emerald-900/40 text-emerald-300',
-          activeButton: 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30',
-          todayBadge: 'bg-emerald-500 text-slate-950 font-bold',
+          aside: 'bg-[#06140e]/95 border border-emerald-200/10 text-emerald-50',
+          main: 'bg-[#040f0a]/95 border border-emerald-200/10 text-emerald-50',
+          header: 'bg-emerald-950/25 border-emerald-200/10 text-emerald-200/70',
+          activeButton: 'bg-emerald-400/20 text-emerald-100 border border-emerald-300/30 font-semibold',
+          todayBadge: 'bg-emerald-400 text-slate-950 font-semibold',
         };
       case 'default':
       default:
         return {
-          aside: 'bg-slate-900/90 backdrop-blur-xl border-slate-800 shadow-2xl',
-          main: 'bg-slate-900/80 backdrop-blur-xl border-slate-800 shadow-2xl',
-          header: 'bg-slate-950/80 border-slate-800 text-slate-400',
-          activeButton: 'bg-sky-600 text-white shadow-md shadow-sky-600/20',
-          todayBadge: 'bg-sky-500 text-white font-bold',
+          aside: 'hig-content-surface',
+          main: 'hig-content-surface',
+          header: 'bg-white/[0.03] border-white/[0.08] text-white/60',
+          activeButton: 'bg-sky-400/20 text-white border border-sky-300/30 font-semibold',
+          todayBadge: 'bg-sky-400 text-slate-950 font-semibold',
         };
     }
   }, [config?.theme]);
@@ -785,51 +795,52 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
   };
 
   return (
-    <div className="flex h-full w-full bg-slate-950 p-2.5 md:p-3.5 gap-3 md:gap-4 overflow-hidden select-none font-sans text-slate-100">
+    <div className="flex h-full w-full bg-[#070a10] p-3 md:p-4 gap-3 md:gap-4 overflow-hidden select-none font-sans text-white">
       {/* ============================================================ */}
       {/* LEFT-HAND SIDEBAR CONTROLS                                    */}
       {/* ============================================================ */}
-      <aside className={`w-64 md:w-72 lg:w-80 shrink-0 h-full flex flex-col ${themeClasses.aside} rounded-2xl p-3 md:p-4 overflow-hidden select-none`}>
+      <aside className={`w-64 md:w-72 lg:w-[290px] shrink-0 h-full flex flex-col ${themeClasses.aside} rounded-[20px] p-4 overflow-hidden select-none`}>
         {/* Top Fixed Area */}
-        <div className="shrink-0 space-y-3">
+        <div className="shrink-0 space-y-4">
           {/* Calendar Month & Navigation */}
           <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <div className="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-sky-400 shadow-md shrink-0">
-                <CalendarIcon className="w-4 h-4" />
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-10 h-10 rounded-2xl bg-sky-400/15 border border-sky-300/20 flex items-center justify-center text-sky-300 shrink-0">
+                <CalendarIcon className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <span className="text-[10px] font-mono tracking-widest text-sky-400 uppercase font-semibold block">
+                <span className="hig-tabular text-xs font-medium text-white/55 block">
                   {currentDate.getFullYear()}
                 </span>
-                <h1 className="text-base md:text-lg font-black tracking-tight text-white leading-none truncate">
+                <h1 className="text-lg md:text-xl font-semibold tracking-tight text-white leading-tight truncate">
                   {viewMode === 'month' && monthData.monthName}
                   {viewMode === 'day' && currentDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                   {viewMode === 'week' && 'Week Schedule'}
-                  {viewMode === 'year' && `${yearData.year} Year`}
+                  {viewMode === 'year' && `${yearData.year}`}
                 </h1>
               </div>
             </div>
 
             {viewMode === 'day' && (
-              <p className="text-xs text-slate-400 font-medium mb-1">
+              <p className="text-xs text-white/60 font-medium mb-1">
                 {currentDate.toLocaleDateString(undefined, { weekday: 'long' })}
               </p>
             )}
 
             {viewMode === 'week' && (
-              <p className="text-xs text-slate-400 font-medium mb-1">
+              <p className="hig-tabular text-xs text-white/60 font-medium mb-1">
                 {weekInfo.weekTitle}
               </p>
             )}
 
             {/* Previous / Today / Next Navigation */}
-            <div className="grid grid-cols-4 gap-1.5 mt-2 pt-2 border-t border-slate-800">
+            <div className="grid grid-cols-4 gap-1.5 mt-3 pt-3 border-t border-white/[0.08]">
               <button
                 type="button"
                 onClick={prevPeriod}
-                className="col-span-1 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl transition-colors border border-slate-700 flex items-center justify-center active:scale-95 shadow-sm cursor-pointer"
-                title="Previous Period"
+                className="col-span-1 min-h-[44px] bg-white/[0.06] hover:bg-white/[0.12] text-white/75 hover:text-white rounded-xl transition-colors flex items-center justify-center active:scale-95 cursor-pointer"
+                title="Previous period"
+                aria-label="Previous period"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -837,7 +848,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
               <button
                 type="button"
                 onClick={goToToday}
-                className="col-span-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-bold text-sky-300 hover:text-sky-200 rounded-xl transition-colors border border-slate-700 flex items-center justify-center active:scale-95 shadow-sm cursor-pointer"
+                className="col-span-2 min-h-[44px] bg-white/[0.06] hover:bg-white/[0.12] text-sm font-medium text-sky-300 hover:text-sky-200 rounded-xl transition-colors flex items-center justify-center active:scale-95 cursor-pointer"
               >
                 Today
               </button>
@@ -845,8 +856,9 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
               <button
                 type="button"
                 onClick={nextPeriod}
-                className="col-span-1 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl transition-colors border border-slate-700 flex items-center justify-center active:scale-95 shadow-sm cursor-pointer"
-                title="Next Period"
+                className="col-span-1 min-h-[44px] bg-white/[0.06] hover:bg-white/[0.12] text-white/75 hover:text-white rounded-xl transition-colors flex items-center justify-center active:scale-95 cursor-pointer"
+                title="Next period"
+                aria-label="Next period"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -861,144 +873,104 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                 setEditingCalendarEvent(null);
                 setShowCreateModal(true);
               }}
-              className="w-full mt-2 py-2 px-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-95 shadow-md shadow-sky-500/25 transition-all cursor-pointer"
+              className="w-full mt-2.5 min-h-[44px] px-4 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
-              <span>Add Event or Reminder</span>
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>New Event</span>
             </button>
           </div>
 
           {/* View Mode Switcher: Day, Week, Month, Year */}
-          <div className="space-y-1 pt-2 border-t border-slate-800">
-            <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block px-1 mb-1">
-              View Layout
+          <div className="space-y-1.5 pt-3 border-t border-white/[0.08]">
+            <span className="text-xs font-medium text-white/50 block px-1">
+              View
             </span>
             <div className="flex flex-col gap-1">
-              {/* Day View */}
-              <button
-                type="button"
-                onClick={() => setViewMode('day')}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  viewMode === 'day'
-                    ? themeClasses.activeButton
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <Clock className="w-4 h-4 shrink-0" />
-                <span>Day View</span>
-              </button>
-
-              {/* Week View */}
-              <button
-                type="button"
-                onClick={() => setViewMode('week')}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  viewMode === 'week'
-                    ? themeClasses.activeButton
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <CalendarRange className="w-4 h-4 shrink-0" />
-                <span>Week View</span>
-              </button>
-
-              {/* Month Grid */}
-              <button
-                type="button"
-                onClick={() => setViewMode('month')}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  viewMode === 'month'
-                    ? themeClasses.activeButton
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <CalendarIcon className="w-4 h-4 shrink-0" />
-                <span>Month Grid</span>
-              </button>
-
-              {/* Year View */}
-              <button
-                type="button"
-                onClick={() => setViewMode('year')}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  viewMode === 'year'
-                    ? themeClasses.activeButton
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <LayoutGrid className="w-4 h-4 shrink-0" />
-                <span>Year View</span>
-              </button>
+              {[
+                { id: 'day' as const, label: 'Day', icon: Clock },
+                { id: 'week' as const, label: 'Week', icon: CalendarRange },
+                { id: 'month' as const, label: 'Month', icon: CalendarIcon },
+                { id: 'year' as const, label: 'Year', icon: LayoutGrid },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = viewMode === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setViewMode(item.id)}
+                    className={`w-full min-h-[40px] flex items-center gap-2.5 px-3 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                      active
+                        ? themeClasses.activeButton
+                        : 'text-white/70 hover:text-white hover:bg-white/[0.06] border border-transparent'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Events Today & Stats Card */}
-          <div className="pt-2 border-t border-slate-800">
-            <div className="p-2.5 bg-slate-950/70 rounded-xl border border-slate-800/80 shadow-sm">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-300 font-medium flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse" />
-                  Events Today
-                </span>
-                <span className="font-bold text-sky-400 font-mono text-sm">
-                  {todayEventsCount}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-xs mt-1 pt-1 border-t border-slate-800/60">
-                <span className="text-slate-400 font-medium">Total Synced</span>
-                <span className="font-bold text-slate-200 font-mono">
-                  {events.length}
-                </span>
-              </div>
+          {/* Summary Counts (Hairline Divided, Unboxed) */}
+          <div className="pt-3 border-t border-white/[0.08] divide-y divide-white/[0.07] text-xs px-1">
+            <div className="flex items-center justify-between pb-2">
+              <span className="text-white/60">Events today</span>
+              <span className="hig-tabular font-semibold text-sky-300 text-sm">
+                {todayEventsCount}
+              </span>
+            </div>
+            <div className="flex items-center justify-between pt-2">
+              <span className="text-white/60">Total synced</span>
+              <span className="hig-tabular font-medium text-white/85">
+                {events.length}
+              </span>
             </div>
           </div>
         </div>
 
         {/* Collapsible Calendars Section - Only Visible Feeds list scrolls */}
-        <div className="pt-2 mt-2 border-t border-slate-800 flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div className="pt-3 mt-3 border-t border-white/[0.08] flex-1 min-h-0 flex flex-col overflow-hidden">
           <button
             type="button"
             onClick={() => setIsCalendarsOpen(!isCalendarsOpen)}
-            className="w-full shrink-0 flex items-center justify-between p-2 rounded-xl bg-slate-950/70 hover:bg-slate-800/70 transition-colors border border-slate-800/80 group cursor-pointer"
+            className="w-full min-h-[44px] shrink-0 flex items-center justify-between px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] transition-colors group cursor-pointer"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <CalendarDays className="w-4 h-4 text-sky-400 shrink-0" />
-              <span className="text-xs font-bold text-slate-200 group-hover:text-white truncate">
-                Calendars ({feeds.length})
+              <CalendarDays className="w-4 h-4 text-sky-300 shrink-0" />
+              <span className="text-sm font-medium text-white truncate">
+                Calendars
               </span>
-              <span className="text-[10px] text-slate-500 font-mono">
-                {activeFeedIds.size} on
+              <span className="hig-tabular text-xs text-white/45 shrink-0">
+                {activeFeedIds.size}/{feeds.length}
               </span>
             </div>
-            <div className="flex items-center gap-1 text-slate-400">
-              <span className="text-[10px] text-slate-500 group-hover:text-slate-400">
-                {isCalendarsOpen ? 'Hide' : 'Show'}
-              </span>
+            <div className="text-white/50 group-hover:text-white transition-colors">
               {isCalendarsOpen ? (
-                <ChevronUp className="w-4 h-4 text-slate-400 group-hover:text-white" />
+                <ChevronUp className="w-4 h-4" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-white" />
+                <ChevronDown className="w-4 h-4" />
               )}
             </div>
           </button>
 
           {isCalendarsOpen && (
-            <div className="mt-2 flex-1 min-h-0 flex flex-col overflow-hidden animate-fadeIn">
-              <div className="flex items-center justify-between px-1 mb-1 shrink-0">
-                <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">
-                  Visible Feeds
+            <div className="mt-2.5 flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between px-1 mb-1.5 shrink-0">
+                <span className="text-xs font-medium text-white/50">
+                  Visible calendars
                 </span>
                 <button
                   type="button"
                   onClick={selectAllFeeds}
-                  className="text-[10px] text-sky-400 hover:text-sky-300 font-semibold cursor-pointer"
+                  className="text-xs text-sky-300 hover:text-sky-200 font-medium cursor-pointer"
                 >
-                  Select All
+                  Show all
                 </button>
               </div>
 
-              {/* ONLY this feeds list itself scrolls! */}
-              <div className="space-y-1 flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-thin pr-1">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-thin divide-y divide-white/[0.06] pr-0.5">
                 {feeds.map((feed) => {
                   const active = activeFeedIds.has(feed.id);
                   const count = events.filter((e) => e.calendarId === feed.id).length;
@@ -1007,13 +979,13 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                       key={feed.id}
                       type="button"
                       onClick={() => toggleFeed(feed.id)}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
+                      className={`w-full min-h-[40px] flex items-center justify-between px-2 py-1.5 text-xs font-medium transition-opacity cursor-pointer ${
                         active
-                          ? 'bg-slate-800/80 text-white border border-slate-700/80'
-                          : 'text-slate-500 opacity-60 hover:opacity-80'
+                          ? 'text-white hover:bg-white/[0.04]'
+                          : 'text-white/40 opacity-60 hover:opacity-85'
                       }`}
                     >
-                      <div className="flex items-center gap-2 truncate">
+                      <div className="flex items-center gap-2.5 truncate">
                         <span
                           className="w-2.5 h-2.5 rounded-full shrink-0"
                           style={{ backgroundColor: feed.color }}
@@ -1021,7 +993,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                         <span className="truncate">{feed.name}</span>
                       </div>
 
-                      <span className="text-[10px] font-mono text-slate-400 px-1.5 py-0.5 rounded bg-slate-950/60 shrink-0">
+                      <span className="hig-tabular text-xs text-white/45 shrink-0 ml-2">
                         {count}
                       </span>
                     </button>
@@ -1036,40 +1008,40 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
       {/* ============================================================ */}
       {/* MAIN CALENDAR DISPLAY AREA (Responsive, fills all space)     */}
       {/* ============================================================ */}
-      <main className={`flex-1 h-full min-w-0 flex flex-col ${themeClasses.main} rounded-2xl overflow-hidden`}>
+      <main className={`flex-1 h-full min-w-0 flex flex-col ${themeClasses.main} rounded-[20px] overflow-hidden`}>
         {/* ============================================================ */}
         {/* VIEW 1: MONTH GRID (Dim passed dates & multi-day bars)       */}
         {/* ============================================================ */}
         {viewMode === 'month' && (
           <div className="flex-1 h-full flex flex-col min-h-0">
             {/* Weekday Headers */}
-            <div className={`grid grid-cols-7 border-b ${themeClasses.header} text-center py-2 shrink-0 font-bold text-xs md:text-sm tracking-wider uppercase`}>
+            <div className={`grid grid-cols-7 border-b ${themeClasses.header} text-center py-2.5 shrink-0 font-medium text-xs md:text-sm`}>
               {daysOfWeek.map((d, i) => (
-                <div key={i} className={i === 5 || i === 6 ? 'text-slate-500' : ''}>
+                <div key={i} className={i === 5 || i === 6 ? 'text-white/40' : ''}>
                   {d}
                 </div>
               ))}
             </div>
 
             {/* Weeks Container */}
-            <div className="flex-1 h-full flex flex-col min-h-0 divide-y divide-slate-800/80">
+            <div className="flex-1 h-full flex flex-col min-h-0 divide-y divide-white/[0.07]">
               {monthData.weeks.map((week) => (
-                <div 
+                <div
                   key={week.weekIndex}
                   className="flex-1 min-h-0 flex flex-col relative group"
                 >
                   {/* Background Columns & Grid Borders (7 columns) */}
-                  <div className="absolute inset-0 grid grid-cols-7 divide-x divide-slate-800/80 pointer-events-none">
+                  <div className="absolute inset-0 grid grid-cols-7 divide-x divide-white/[0.07] pointer-events-none">
                     {week.days.map((day, dIdx) => (
                       <div
                         key={dIdx}
                         className={`h-full transition-opacity ${
-                          day.isToday 
-                            ? 'bg-sky-500/10' 
+                          day.isToday
+                            ? 'bg-sky-400/[0.08]'
                             : day.isPassed
-                            ? 'opacity-40 bg-slate-950/40'
-                            : !day.isCurrentMonth 
-                            ? 'bg-slate-950/30' 
+                            ? 'bg-black/25'
+                            : !day.isCurrentMonth
+                            ? 'bg-black/15'
                             : 'bg-transparent'
                         }`}
                       />
@@ -1086,23 +1058,23 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                         return (
                           <div
                             key={dIdx}
-                            className={`flex items-center justify-between px-1.5 py-0.5 cursor-pointer transition-all ${
+                            className={`flex items-center justify-between px-1.5 py-0.5 cursor-pointer transition-opacity ${
                               day.isPassed && !day.isToday
-                                ? 'opacity-50 hover:opacity-100 transition-opacity'
+                                ? 'opacity-50 hover:opacity-100'
                                 : ''
                             }`}
                             onClick={() => handleOpenDayModal(day.date)}
                           >
                             <div className="flex items-center gap-1 min-w-0">
                               <span
-                                className={`text-xs sm:text-sm font-bold flex items-center justify-center rounded-full transition-transform ${
+                                className={`hig-tabular text-xs sm:text-sm font-semibold flex items-center justify-center rounded-full transition-transform ${
                                   day.isToday
                                     ? `${themeClasses.todayBadge} w-6 h-6 lg:w-7 lg:h-7`
                                     : day.isPassed
-                                    ? 'text-slate-500 font-normal w-5 h-5 lg:w-6 lg:h-6'
+                                    ? 'text-white/40 font-normal w-6 h-6'
                                     : day.isCurrentMonth
-                                    ? 'text-slate-200 w-5 h-5 lg:w-6 lg:h-6'
-                                    : 'text-slate-600 w-5 h-5 lg:w-6 lg:h-6'
+                                    ? 'text-white/90 w-6 h-6'
+                                    : 'text-white/30 w-6 h-6'
                                 }`}
                               >
                                 {day.dayNumber}
@@ -1110,7 +1082,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                             </div>
 
                             {hasEvents && (
-                              <span className={`text-[9px] font-mono hidden md:inline ${day.isToday ? 'text-sky-300 font-bold' : 'text-slate-400'}`}>
+                              <span className={`hig-tabular text-[10px] hidden md:inline ${day.isToday ? 'text-sky-300 font-semibold' : 'text-white/40'}`}>
                                 {timedEvents.length}
                               </span>
                             )}
@@ -1121,7 +1093,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
 
                     {/* 2. All-Day & Multi-Day Spanning Bars Area */}
                     {week.allDaySegments.length > 0 && (
-                      <div 
+                      <div
                         className="grid grid-cols-7 gap-y-1 px-1 my-0.5 shrink-0"
                         style={{
                           gridTemplateRows: `repeat(${week.maxTracks}, minmax(18px, auto))`,
@@ -1141,19 +1113,19 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                                 gridColumnStart: seg.startCol + 1,
                                 gridColumnEnd: seg.endCol + 2,
                                 gridRowStart: seg.track + 1,
-                                backgroundColor: seg.event.color || '#0284c7',
+                                backgroundColor: seg.event.color || '#38bdf8',
                                 color: contrast.text,
                               }}
                               className={`
                                 relative h-[18px] lg:h-[20px] flex items-center px-1.5 z-10 cursor-pointer
-                                shadow-sm hover:brightness-110 active:scale-[0.99] transition-all select-none
-                                ${seg.isStart ? 'rounded-l-md' : 'rounded-l-none border-l border-dashed border-white/60'}
-                                ${seg.isEnd ? 'rounded-r-md' : 'rounded-r-none border-r border-dashed border-white/60'}
-                                ${isPastSegment ? 'opacity-40 saturate-50 hover:opacity-100 hover:saturate-100' : ''}
+                                hover:brightness-110 active:scale-[0.99] transition-all select-none
+                                ${seg.isStart ? 'rounded-l-md' : 'rounded-l-none border-l border-dashed border-white/50'}
+                                ${seg.isEnd ? 'rounded-r-md' : 'rounded-r-none border-r border-dashed border-white/50'}
+                                ${isPastSegment ? 'opacity-45 saturate-50 hover:opacity-100 hover:saturate-100' : ''}
                               `}
                               title={seg.event.title}
                             >
-                              <span className="text-[10px] lg:text-[11px] font-bold truncate leading-none">
+                              <span className="text-[10px] lg:text-[11px] font-semibold truncate leading-none">
                                 {seg.event.title}
                               </span>
                             </div>
@@ -1168,10 +1140,10 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                         const dayTimedEvents = week.timedEventsByDay[dIdx] || [];
                         const isDimmed = day.isPassed && !day.isToday;
                         return (
-                          <div 
+                          <div
                             key={dIdx}
                             className={`flex flex-col gap-1 min-h-0 overflow-y-auto scrollbar-none pb-1 ${
-                              isDimmed ? 'opacity-60 hover:opacity-100 transition-opacity' : ''
+                              isDimmed ? 'opacity-55 hover:opacity-100 transition-opacity' : ''
                             }`}
                             onClick={() => handleOpenDayModal(day.date)}
                           >
@@ -1182,19 +1154,17 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                                   e.stopPropagation();
                                   setSelectedEvent(ev);
                                 }}
-                                className="px-1.5 py-0.5 rounded text-[10px] leading-tight truncate border transition-all cursor-pointer hover:brightness-125"
-                                style={{
-                                  backgroundColor: `${ev.color}25`,
-                                  borderColor: `${ev.color}50`,
-                                  color: '#ffffff',
-                                  borderLeft: `3px solid ${ev.color}`,
-                                }}
+                                className="flex items-center gap-1.5 px-1.5 py-0.5 rounded-md text-[10px] leading-tight truncate transition-colors cursor-pointer bg-white/[0.06] hover:bg-white/[0.12]"
                                 title={`${formatTime(ev.start, false)} - ${ev.title}`}
                               >
-                                <span className="font-mono text-[9px] opacity-75 mr-1 hidden lg:inline">
+                                <span
+                                  className="w-1 h-3 rounded-full shrink-0"
+                                  style={{ backgroundColor: ev.color || '#38bdf8' }}
+                                />
+                                <span className="hig-tabular text-[9px] text-white/55 hidden lg:inline shrink-0">
                                   {formatTimeOnly(ev.start)}
                                 </span>
-                                <span className="font-semibold">{ev.title}</span>
+                                <span className="font-medium text-white/95 truncate">{ev.title}</span>
                               </div>
                             ))}
                           </div>
@@ -1214,31 +1184,31 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
         {viewMode === 'week' && (
           <div className="flex-1 h-full min-h-0 flex flex-col">
             {/* Weekday & Date Header */}
-            <div className={`grid grid-cols-7 border-b ${themeClasses.header} text-center py-2 shrink-0 divide-x divide-slate-800/80`}>
+            <div className={`grid grid-cols-7 border-b ${themeClasses.header} text-center py-2.5 shrink-0 divide-x divide-white/[0.07]`}>
               {weekInfo.days.map((day, idx) => (
                 <div
                   key={idx}
-                  className={`px-1 sm:px-2 flex flex-col items-center justify-center transition-all ${
+                  className={`px-1 sm:px-2 flex flex-col items-center justify-center transition-opacity ${
                     day.isToday
-                      ? 'bg-sky-500/10'
+                      ? 'bg-sky-400/[0.08]'
                       : day.isPassed && !day.isToday
-                      ? 'opacity-50'
+                      ? 'opacity-45'
                       : ''
                   }`}
                 >
                   <span
-                    className={`text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider block ${
-                      day.isToday ? 'text-sky-300' : 'text-slate-400'
+                    className={`text-xs font-medium block ${
+                      day.isToday ? 'text-sky-300' : 'text-white/55'
                     }`}
                   >
                     {day.dayName}
                   </span>
-                  <div className="flex items-center justify-center gap-1 mt-0.5">
+                  <div className="flex items-center justify-center mt-1">
                     <span
-                      className={`inline-flex items-center justify-center rounded-full transition-all ${
+                      className={`hig-tabular inline-flex items-center justify-center rounded-full transition-all ${
                         day.isToday
-                          ? `${themeClasses.todayBadge} w-7 h-7 sm:w-8 sm:h-8 text-sm sm:text-base font-bold`
-                          : 'text-lg md:text-xl font-black text-white w-7 h-7'
+                          ? `${themeClasses.todayBadge} w-8 h-8 text-sm sm:text-base`
+                          : 'text-lg md:text-xl font-semibold text-white/90 w-8 h-8'
                       }`}
                     >
                       {day.dayNum}
@@ -1250,9 +1220,9 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
 
             {/* All-Day Spanning Bars Section for Week View */}
             {weekInfo.allDaySegments.length > 0 && (
-              <div className="border-b border-slate-800/80 bg-slate-950/40 p-2 shrink-0">
-                <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1.5 px-1">
-                  All-Day & Multi-Day
+              <div className="border-b border-white/[0.08] bg-white/[0.02] p-2.5 shrink-0">
+                <div className="text-xs font-medium text-white/45 mb-1.5 px-1">
+                  All-day
                 </div>
                 <div
                   className="grid grid-cols-7 gap-y-1.5 gap-x-1"
@@ -1271,23 +1241,23 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                           gridColumnStart: seg.startCol + 1,
                           gridColumnEnd: seg.endCol + 2,
                           gridRowStart: seg.track + 1,
-                          backgroundColor: seg.event.color || '#0284c7',
+                          backgroundColor: seg.event.color || '#38bdf8',
                           color: contrast.text,
                         }}
                         className={`
                           relative h-[22px] lg:h-[24px] flex items-center px-2 z-10 cursor-pointer
-                          shadow-sm hover:brightness-110 active:scale-[0.99] transition-all select-none
-                          ${seg.isStart ? 'rounded-l-lg' : 'rounded-l-none border-l-2 border-dashed border-white/60 pl-1.5'}
-                          ${seg.isEnd ? 'rounded-r-lg' : 'rounded-r-none border-r-2 border-dashed border-white/60 pr-1.5'}
-                          ${isPastSegment ? 'opacity-40 saturate-50 hover:opacity-100 hover:saturate-100' : ''}
+                          hover:brightness-110 active:scale-[0.99] transition-all select-none
+                          ${seg.isStart ? 'rounded-l-lg' : 'rounded-l-none border-l border-dashed border-white/50 pl-1.5'}
+                          ${seg.isEnd ? 'rounded-r-lg' : 'rounded-r-none border-r border-dashed border-white/50 pr-1.5'}
+                          ${isPastSegment ? 'opacity-45 saturate-50 hover:opacity-100 hover:saturate-100' : ''}
                         `}
                         title={seg.event.title}
                       >
-                        {!seg.isStart && <span className="text-[9px] opacity-75 mr-1 font-mono">◀</span>}
-                        <span className="text-[10px] lg:text-[11px] font-bold truncate leading-none flex-1">
+                        {!seg.isStart && <span className="text-[9px] opacity-75 mr-1">◀</span>}
+                        <span className="text-[11px] font-semibold truncate leading-none flex-1">
                           {seg.event.title}
                         </span>
-                        {!seg.isEnd && <span className="text-[9px] opacity-75 ml-1 font-mono">▶</span>}
+                        {!seg.isEnd && <span className="text-[9px] opacity-75 ml-1">▶</span>}
                       </div>
                     );
                   })}
@@ -1296,51 +1266,51 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
             )}
 
             {/* 7 Daily Columns for Timed Events */}
-            <div className="flex-1 h-full min-h-0 grid grid-cols-7 divide-x divide-slate-800">
+            <div className="flex-1 h-full min-h-0 grid grid-cols-7 divide-x divide-white/[0.07]">
               {weekInfo.days.map((day, idx) => {
                 const dayEvents = weekInfo.timedEventsByDay[idx] || [];
                 const isDimmed = day.isPassed && !day.isToday;
                 return (
                   <div
                     key={idx}
-                    className={`flex flex-col h-full min-h-0 p-2.5 overflow-hidden transition-all ${
+                    className={`flex flex-col h-full min-h-0 p-2 overflow-hidden transition-opacity ${
                       day.isToday
-                        ? 'bg-sky-500/10'
+                        ? 'bg-sky-400/[0.06]'
                         : isDimmed
-                        ? 'bg-slate-950/60 opacity-55 hover:opacity-100'
-                        : 'bg-slate-900/40'
+                        ? 'bg-black/20 opacity-55 hover:opacity-100'
+                        : 'bg-transparent'
                     }`}
                   >
-                    <div className="space-y-1.5 flex-1 overflow-y-auto agenda-scroll pr-1 min-h-0">
+                    <div className="space-y-1.5 flex-1 overflow-y-auto agenda-scroll pr-0.5 min-h-0">
                       {dayEvents.length === 0 ? (
-                        <div className="text-[10px] text-slate-600 text-center pt-8">
-                          No timed events
+                        <div className="text-xs text-white/30 text-center pt-8">
+                          No events
                         </div>
                       ) : (
                         dayEvents.map((ev) => (
                           <div
                             key={ev.id}
                             onClick={() => setSelectedEvent(ev)}
-                            className="p-2 rounded-xl border transition-all cursor-pointer hover:bg-slate-800/80 shadow-sm"
-                            style={{
-                              backgroundColor: `${ev.color}15`,
-                              borderColor: `${ev.color}35`,
-                              borderLeft: `3px solid ${ev.color}`,
-                            }}
+                            className="p-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.07] transition-colors cursor-pointer flex items-stretch gap-2"
                           >
-                            <div className="text-[9.5px] font-mono text-sky-300 font-semibold flex items-center gap-1">
-                              <Clock className="w-2.5 h-2.5 opacity-70" />
-                              <span>{formatTimeOnly(ev.start)}</span>
-                            </div>
-                            <h4 className="text-[10.5px] lg:text-[11px] font-bold text-white mt-0.5 break-words whitespace-normal leading-tight">
-                              {ev.title}
-                            </h4>
-                            {ev.location && (
-                              <div className="flex items-center gap-1 text-[9.5px] text-slate-400 mt-0.5 truncate">
-                                <MapPin className="w-2.5 h-2.5 shrink-0" />
-                                <span className="truncate">{ev.location}</span>
+                            <span
+                              className="w-1 rounded-full shrink-0"
+                              style={{ backgroundColor: ev.color || '#38bdf8' }}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="hig-tabular text-[11px] text-sky-300/90 font-medium">
+                                {formatTimeOnly(ev.start)}
                               </div>
-                            )}
+                              <h4 className="text-xs font-semibold text-white mt-0.5 break-words whitespace-normal leading-snug">
+                                {ev.title}
+                              </h4>
+                              {ev.location && (
+                                <div className="flex items-center gap-1 text-[11px] text-white/50 mt-0.5 truncate">
+                                  <MapPin className="w-3 h-3 shrink-0" />
+                                  <span className="truncate">{ev.location}</span>
+                                </div>
+                              )}
+                            </div>
                           </div>
                         ))
                       )}
@@ -1356,120 +1326,114 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
         {/* VIEW 3: DAY VIEW (Hourly Schedule & Day Overview)            */}
         {/* ============================================================ */}
         {viewMode === 'day' && (
-          <div className="flex-1 h-full min-h-0 flex flex-col p-4 md:p-6 overflow-y-auto agenda-scroll">
-            {/* Day Header Banner */}
-            <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className={`px-3.5 py-1.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 ${
-                  dayInfo.isToday
-                    ? 'bg-sky-500 text-white'
-                    : dayInfo.isPassed
-                    ? 'bg-slate-800 text-slate-400'
-                    : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                }`}>
-                  {dayInfo.isToday && <span className="w-2 h-2 rounded-full bg-amber-300 animate-pulse" />}
-                  <span>{dayInfo.isToday ? 'Today' : dayInfo.isPassed ? 'Past Day' : 'Upcoming'}</span>
-                </div>
-                <h2 className="text-xl md:text-2xl font-black text-white">
+          <div className="flex-1 h-full min-h-0 flex flex-col p-5 md:p-6 overflow-y-auto agenda-scroll">
+            {/* Day Header */}
+            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4 mb-5 border-b border-white/[0.08]">
+              <div>
+                <p className="text-xs font-medium text-sky-300">
+                  {dayInfo.isToday ? 'Today' : dayInfo.isPassed ? 'Past day' : 'Upcoming'}
+                </p>
+                <h2 className="text-xl md:text-2xl font-semibold text-white tracking-tight mt-0.5">
                   {currentDate.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                 </h2>
               </div>
 
-              <div className="text-xs text-slate-400 font-mono">
+              <div className="hig-tabular text-xs text-white/55 font-medium">
                 {dayInfo.totalEvents} event{dayInfo.totalEvents === 1 ? '' : 's'}
               </div>
             </div>
 
-            {/* All-Day Events Banner */}
+            {/* All-Day Events */}
             {dayInfo.allDayEvents.length > 0 && (
               <div className="mb-6 space-y-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block px-1">
-                  All-Day & Multi-Day
+                <span className="text-xs font-medium text-white/55 block px-1">
+                  All-day
                 </span>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] divide-y divide-white/[0.07]">
                   {dayInfo.allDayEvents.map((ev) => (
-                    <div
+                    <button
                       key={ev.id}
+                      type="button"
                       onClick={() => setSelectedEvent(ev)}
-                      className="p-3 rounded-xl border border-slate-800 bg-slate-900/90 hover:bg-slate-850 transition-all cursor-pointer shadow-md flex items-start gap-3"
-                      style={{ borderLeft: `4px solid ${ev.color}` }}
+                      className="w-full min-h-[56px] px-4 py-3 hover:bg-white/[0.05] transition-colors cursor-pointer flex items-stretch gap-3.5 text-left"
                     >
+                      <span
+                        className="w-1 rounded-full shrink-0 my-0.5"
+                        style={{ backgroundColor: ev.color || '#38bdf8' }}
+                      />
                       <div className="min-w-0 flex-1">
-                        <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                          {ev.calendarName}
-                        </span>
-                        <h4 className="text-sm font-bold text-white leading-snug mt-0.5">
+                        <h4 className="text-sm font-semibold text-white leading-snug">
                           {ev.title}
                         </h4>
-                        {ev.location && (
-                          <div className="flex items-center gap-1 text-xs text-slate-400 mt-1">
-                            <MapPin className="w-3 h-3 text-amber-400 shrink-0" />
-                            <span className="truncate">{ev.location}</span>
-                          </div>
-                        )}
+                        <p className="text-xs text-white/50 mt-0.5 truncate">
+                          {ev.calendarName}
+                          {ev.location ? ` · ${ev.location}` : ''}
+                        </p>
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Timed Events Schedule Grid */}
-            <div className="space-y-3">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block px-1">
-                Day Schedule
+            {/* Timed Events Schedule */}
+            <div className="space-y-2.5">
+              <span className="text-xs font-medium text-white/55 block px-1">
+                Schedule
               </span>
 
               {dayInfo.timedEvents.length === 0 ? (
-                <div className="p-8 text-center bg-slate-950/40 rounded-2xl border border-slate-800/80 space-y-2">
-                  <Clock className="w-8 h-8 text-slate-600 mx-auto" />
-                  <h4 className="text-sm font-semibold text-slate-300">No timed events scheduled</h4>
-                  <p className="text-xs text-slate-500">Enjoy your free time!</p>
+                <div className="p-10 text-center bg-white/[0.02] rounded-2xl border border-white/[0.07] space-y-1.5">
+                  <Clock className="w-7 h-7 text-white/30 mx-auto" />
+                  <h4 className="text-sm font-medium text-white/80">No timed events scheduled</h4>
+                  <p className="text-xs text-white/45">Your day is clear.</p>
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] divide-y divide-white/[0.07]">
                   {dayInfo.timedEvents.map((ev) => (
-                    <div
+                    <button
                       key={ev.id}
+                      type="button"
                       onClick={() => setSelectedEvent(ev)}
-                      className="p-3.5 rounded-xl border border-slate-800 bg-slate-950/70 hover:bg-slate-800/60 transition-all cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm hover:border-slate-700"
-                      style={{ borderLeft: `4px solid ${ev.color}` }}
+                      className="w-full min-h-[60px] px-4 py-3.5 hover:bg-white/[0.05] transition-colors cursor-pointer flex items-stretch justify-between gap-4 text-left"
                     >
-                      <div className="flex items-start md:items-center gap-3 min-w-0">
-                        <div className="w-20 shrink-0">
-                          <span className="text-xs font-mono font-bold text-sky-400 block">
+                      <div className="flex items-stretch gap-3.5 min-w-0 flex-1">
+                        <span
+                          className="w-1 rounded-full shrink-0 my-0.5"
+                          style={{ backgroundColor: ev.color || '#38bdf8' }}
+                        />
+                        <div className="hig-tabular w-20 shrink-0 flex flex-col justify-center">
+                          <span className="text-xs font-semibold text-sky-300">
                             {formatTimeOnly(ev.start)}
                           </span>
                           {ev.end && (
-                            <span className="text-[10px] font-mono text-slate-500 block">
-                              to {formatTimeOnly(ev.end)}
+                            <span className="text-xs text-white/45">
+                              {formatTimeOnly(ev.end)}
                             </span>
                           )}
                         </div>
 
-                        <div className="min-w-0">
-                          <h4 className="text-sm font-bold text-white truncate">
+                        <div className="min-w-0 flex-1 flex flex-col justify-center">
+                          <h4 className="text-sm font-semibold text-white truncate">
                             {ev.title}
                           </h4>
                           {ev.location && (
-                            <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-0.5">
-                              <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            <div className="flex items-center gap-1.5 text-xs text-white/50 mt-0.5">
+                              <MapPin className="w-3.5 h-3.5 shrink-0" />
                               <span className="truncate">{ev.location}</span>
                             </div>
                           )}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 self-end md:self-center shrink-0">
+                      <div className="flex items-center gap-2 shrink-0 text-xs text-white/50">
                         <span
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: ev.color }}
+                          className="w-2 h-2 rounded-full"
+                          style={{ backgroundColor: ev.color || '#38bdf8' }}
                         />
-                        <span className="text-xs text-slate-400 font-medium">
-                          {ev.calendarName}
-                        </span>
+                        <span className="hidden sm:inline">{ev.calendarName}</span>
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -1481,13 +1445,13 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
         {/* VIEW 4: YEAR VIEW (12 Month Grid Cards, Dimmed Past Days)     */}
         {/* ============================================================ */}
         {viewMode === 'year' && (
-          <div className="flex-1 h-full min-h-0 p-4 md:p-6 overflow-y-auto agenda-scroll">
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
-              <h2 className="text-xl md:text-2xl font-black text-white">
-                Year {yearData.year}
+          <div className="flex-1 h-full min-h-0 p-5 md:p-6 overflow-y-auto agenda-scroll">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 mb-5 border-b border-white/[0.08]">
+              <h2 className="hig-tabular text-xl md:text-2xl font-semibold text-white tracking-tight">
+                {yearData.year}
               </h2>
-              <span className="text-xs text-slate-400 font-mono">
-                Click any day to open Day View, or month header for Month Grid
+              <span className="text-xs text-white/50">
+                Select a month or day to jump in
               </span>
             </div>
 
@@ -1496,9 +1460,8 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
               {yearData.months.map((m) => (
                 <div
                   key={m.monthIndex}
-                  className="bg-slate-950/60 rounded-xl border border-slate-800/80 p-3 hover:border-slate-700 transition-colors flex flex-col"
+                  className="bg-white/[0.03] rounded-2xl border border-white/[0.08] p-3.5 hover:border-white/[0.15] transition-colors flex flex-col"
                 >
-                  {/* Month Title (Clickable to jump to month view) */}
                   <button
                     type="button"
                     onClick={() => {
@@ -1506,26 +1469,24 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                       setCurrentDate(d);
                       setViewMode('month');
                     }}
-                    className="text-left font-bold text-sm text-sky-400 hover:text-sky-300 pb-2 mb-2 border-b border-slate-800/80 flex items-center justify-between group cursor-pointer"
+                    className="text-left font-semibold text-sm text-sky-300 hover:text-sky-200 pb-2 mb-2 border-b border-white/[0.07] flex items-center justify-between group cursor-pointer"
                   >
                     <span>{m.monthName}</span>
-                    <span className="text-[10px] text-slate-500 group-hover:text-sky-300 font-normal">
-                      Month View →
-                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-white/35 group-hover:text-sky-300 transition-colors" />
                   </button>
 
                   {/* Day of Week Headers */}
-                  <div className="grid grid-cols-7 text-center text-[10px] font-bold text-slate-500 mb-1.5">
+                  <div className="grid grid-cols-7 text-center text-[10px] font-medium text-white/40 mb-1.5">
                     {daysOfWeek.map((d, i) => (
                       <span key={i}>{d.slice(0, 1)}</span>
                     ))}
                   </div>
 
                   {/* Days */}
-                  <div className="grid grid-cols-7 gap-y-1 gap-x-0.5 text-center text-[11px]">
+                  <div className="hig-tabular grid grid-cols-7 gap-y-1 gap-x-0.5 text-center text-[11px]">
                     {m.dayCells.map((cell) => {
                       if (cell.blank) {
-                        return <div key={cell.key} className="h-6" />;
+                        return <div key={cell.key} className="h-7" />;
                       }
 
                       return (
@@ -1538,12 +1499,12 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                               setViewMode('day');
                             }
                           }}
-                          className={`h-6 rounded-md flex flex-col items-center justify-center relative cursor-pointer transition-all ${
+                          className={`h-7 rounded-full flex flex-col items-center justify-center relative cursor-pointer transition-colors ${
                             cell.isToday
-                              ? 'bg-sky-500 text-white font-bold z-10'
+                              ? 'bg-sky-400 text-slate-950 font-semibold z-10'
                               : cell.isPassed
-                              ? 'text-slate-600 font-normal hover:text-slate-300'
-                              : 'text-slate-300 hover:bg-slate-800 font-medium'
+                              ? 'text-white/30 font-normal hover:text-white/70'
+                              : 'text-white/85 hover:bg-white/[0.1] font-medium'
                           }`}
                           title={`${cell.dateKey}${cell.hasEvents ? ` (${cell.events.length} events)` : ''}`}
                         >
@@ -1551,7 +1512,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                           {cell.hasEvents && (
                             <span
                               className={`w-1 h-1 rounded-full mt-0.5 ${
-                                cell.isToday ? 'bg-white' : 'bg-sky-400'
+                                cell.isToday ? 'bg-slate-950' : 'bg-sky-400'
                               }`}
                             />
                           )}
@@ -1567,27 +1528,30 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
       </main>
 
       {/* ============================================================ */}
-      {/* MODAL: DAY EVENTS LIST MODAL                                 */}
+      {/* MODAL: DAY EVENTS LIST SHEET                                 */}
       {/* ============================================================ */}
       {selectedDayEvents && (
-        <div 
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Events for selected day"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4"
           onClick={() => setSelectedDayEvents(null)}
         >
-          <div 
-            className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col"
+          <div
+            className="hig-sheet-surface hig-sheet-enter rounded-[24px] max-w-lg w-full overflow-hidden max-h-[85vh] flex flex-col text-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800 shrink-0">
-              <div>
-                <span className="text-xs font-mono text-sky-400 font-semibold block uppercase tracking-wider">
+            <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <span className="text-xs font-medium text-sky-300 block">
                   {selectedDayEvents.dayDate.toLocaleDateString(undefined, { weekday: 'long' })}
                 </span>
-                <h3 className="text-lg font-black text-white">
+                <h3 className="text-lg font-semibold text-white tracking-tight truncate">
                   {selectedDayEvents.dayDate.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
                 </h3>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -1597,16 +1561,16 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                     setEditingCalendarEvent(null);
                     setShowCreateModal(true);
                   }}
-                  className="h-8 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 shadow-sm cursor-pointer"
-                  title="Add Event or Reminder on this date"
+                  className="min-h-[44px] px-4 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 flex items-center gap-1.5 text-sm font-semibold transition-all active:scale-95 cursor-pointer"
+                  title="New event on this date"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
                   <span>Add</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedDayEvents(null)}
-                  className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] rounded-full bg-white/[0.08] hover:bg-white/[0.16] flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
                   aria-label="Close"
                 >
                   <X className="w-5 h-5" />
@@ -1614,11 +1578,11 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1 agenda-scroll">
+            <div className="flex-1 overflow-y-auto p-5 agenda-scroll">
               {selectedDayEvents.events.length === 0 ? (
-                <div className="text-center py-8 space-y-4">
-                  <p className="text-xs text-slate-400">No events on this date</p>
-                  <div className="flex items-center justify-center gap-2.5">
+                <div className="text-center py-8 space-y-5">
+                  <p className="text-sm text-white/55">No events scheduled for this date.</p>
+                  <div className="flex items-center justify-center gap-2.5 flex-wrap">
                     <button
                       type="button"
                       onClick={() => {
@@ -1628,10 +1592,10 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                         setEditingCalendarEvent(null);
                         setShowCreateModal(true);
                       }}
-                      className="h-10 px-4 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 text-xs font-bold flex items-center gap-2 active:scale-95 transition-all cursor-pointer shadow-sm"
+                      className="min-h-[44px] px-5 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 text-sm font-semibold flex items-center gap-2 active:scale-95 transition-all cursor-pointer"
                     >
-                      <Plus className="w-4 h-4" />
-                      <span>Add Event</span>
+                      <Plus className="w-4 h-4 stroke-[2.5]" />
+                      <span>New Event</span>
                     </button>
                     <button
                       type="button"
@@ -1642,18 +1606,19 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                         setEditingCalendarEvent(null);
                         setShowCreateModal(true);
                       }}
-                      className="h-10 px-4 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-400/30 text-xs font-bold flex items-center gap-2 active:scale-95 transition-all cursor-pointer shadow-sm"
+                      className="min-h-[44px] px-5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white text-sm font-medium flex items-center gap-2 active:scale-95 transition-all cursor-pointer"
                     >
-                      <CheckSquare className="w-4 h-4" />
-                      <span>Add Reminder</span>
+                      <CheckSquare className="w-4 h-4 text-sky-300" />
+                      <span>New Reminder</span>
                     </button>
                   </div>
                 </div>
               ) : (
-                <>
+                <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] divide-y divide-white/[0.07]">
                   {selectedDayEvents.events.map((ev) => (
-                    <div
+                    <button
                       key={ev.id}
+                      type="button"
                       onClick={() => {
                         if (ev.isLocal) {
                           setCreateModalDate(new Date(ev.start).toISOString().slice(0, 10));
@@ -1664,178 +1629,181 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                           setSelectedEvent(ev);
                         }
                       }}
-                      className="p-3 rounded-xl border border-slate-800 bg-slate-950/80 hover:bg-slate-800/80 cursor-pointer transition-all flex items-center justify-between group"
-                      style={{ borderLeft: `4px solid ${ev.color}` }}
+                      className="w-full min-h-[56px] px-4 py-3 hover:bg-white/[0.06] cursor-pointer transition-colors flex items-stretch justify-between gap-3 text-left group"
                       title={ev.isLocal ? 'Tap to edit or delete local event' : undefined}
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono text-sky-300 font-semibold block">
+                      <div className="flex items-stretch gap-3 min-w-0 flex-1">
+                        <span
+                          className="w-1 rounded-full shrink-0 my-0.5"
+                          style={{ backgroundColor: ev.color || '#38bdf8' }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <span className="hig-tabular text-xs text-sky-300 font-medium block">
                             {formatTime(ev.start, ev.allDay)}
+                            {ev.calendarName ? ` · ${ev.calendarName}` : ''}
                           </span>
-                          {ev.isLocal && (
-                            <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">
-                              Kiosk
-                            </span>
+                          <h4 className="text-sm font-semibold text-white break-words whitespace-normal mt-0.5 leading-snug">
+                            {ev.title}
+                          </h4>
+                          {ev.location && (
+                            <span className="text-xs text-white/50 block truncate mt-0.5">{ev.location}</span>
                           )}
                         </div>
-                        <h4 className="text-sm font-bold text-white break-words whitespace-normal mt-0.5 leading-snug">
-                          {ev.title}
-                        </h4>
-                        {ev.location && (
-                          <span className="text-xs text-slate-400 block truncate mt-0.5">{ev.location}</span>
-                        )}
                       </div>
                       {ev.isLocal && (
-                        <div className="flex items-center gap-1 text-xs text-sky-400 opacity-70 group-hover:opacity-100 transition-opacity ml-2">
+                        <div className="flex items-center gap-1 text-xs text-sky-300 opacity-75 group-hover:opacity-100 transition-opacity shrink-0">
                           <Edit3 className="w-3.5 h-3.5" />
                           <span>Edit</span>
                         </div>
                       )}
-                    </div>
+                    </button>
                   ))}
-
-                  {/* Quick Add Buttons at bottom of day list */}
-                  <div className="pt-2 flex items-center gap-2 border-t border-slate-800">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const dateStr = selectedDayEvents.dayDate.toISOString().slice(0, 10);
-                        setCreateModalDate(dateStr);
-                        setCreateModalInitialMode('event');
-                        setEditingCalendarEvent(null);
-                        setShowCreateModal(true);
-                      }}
-                      className="flex-1 h-9 px-3 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/25 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>+ Event</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const dateStr = selectedDayEvents.dayDate.toISOString().slice(0, 10);
-                        setCreateModalDate(dateStr);
-                        setCreateModalInitialMode('reminder');
-                        setEditingCalendarEvent(null);
-                        setShowCreateModal(true);
-                      }}
-                      className="flex-1 h-9 px-3 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-400/25 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                    >
-                      <CheckSquare className="w-3.5 h-3.5" />
-                      <span>+ Reminder</span>
-                    </button>
-                  </div>
-                </>
+                </div>
               )}
             </div>
+
+            {selectedDayEvents.events.length > 0 && (
+              <div className="px-6 py-4 border-t border-white/[0.08] flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const dateStr = selectedDayEvents.dayDate.toISOString().slice(0, 10);
+                    setCreateModalDate(dateStr);
+                    setCreateModalInitialMode('event');
+                    setEditingCalendarEvent(null);
+                    setShowCreateModal(true);
+                  }}
+                  className="flex-1 min-h-[44px] px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white text-sm font-medium flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 text-sky-300" />
+                  <span>New Event</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const dateStr = selectedDayEvents.dayDate.toISOString().slice(0, 10);
+                    setCreateModalDate(dateStr);
+                    setCreateModalInitialMode('reminder');
+                    setEditingCalendarEvent(null);
+                    setShowCreateModal(true);
+                  }}
+                  className="flex-1 min-h-[44px] px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white text-sm font-medium flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
+                >
+                  <CheckSquare className="w-4 h-4 text-sky-300" />
+                  <span>New Reminder</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {/* ============================================================ */}
-      {/* MODAL: EVENT DETAILS                                         */}
+      {/* MODAL: EVENT DETAILS SHEET                                   */}
       {/* ============================================================ */}
       {selectedEvent && (
-        <div 
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedEvent.title}
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4"
           onClick={() => setSelectedEvent(null)}
         >
-          <div 
-            className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+          <div
+            className="hig-sheet-surface hig-sheet-enter rounded-[24px] max-w-md w-full overflow-hidden text-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <span 
-                  className="w-3.5 h-3.5 rounded-full shrink-0" 
-                  style={{ backgroundColor: selectedEvent.color }} 
+            <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: selectedEvent.color || '#38bdf8' }}
                 />
-                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                <span className="text-xs font-medium text-white/60 truncate">
                   {selectedEvent.calendarName}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedEvent(null)}
-                className="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-white/[0.08] hover:bg-white/[0.16] flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer shrink-0"
+                aria-label="Close"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <h3 className="text-lg font-bold text-white break-words whitespace-normal">
-              {selectedEvent.title}
-            </h3>
+            <div className="p-6 space-y-4">
+              <h3 className="text-xl font-semibold text-white tracking-tight break-words whitespace-normal">
+                {selectedEvent.title}
+              </h3>
 
-            <div className="space-y-2 text-xs md:text-sm text-slate-300 pt-2 border-t border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <Clock className="w-4 h-4 text-sky-400 shrink-0" />
-                <span>
-                  {selectedEvent.allDay ? (
-                    (() => {
-                      const { startDate, endDate, isMultiDay } = normalizeEventDates(selectedEvent);
-                      if (isMultiDay) {
+              <div className="space-y-3 text-sm text-white/85 pt-3 border-t border-white/[0.08]">
+                <div className="flex items-start gap-3">
+                  <Clock className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
+                  <span className="hig-tabular">
+                    {selectedEvent.allDay ? (
+                      (() => {
+                        const { startDate, endDate, isMultiDay } = normalizeEventDates(selectedEvent);
+                        if (isMultiDay) {
+                          return (
+                            <>
+                              <span className="font-medium text-white block">
+                                {startDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+                                {' – '}
+                                {endDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                              </span>
+                              <span className="text-xs text-sky-300">
+                                All day · Multi-day
+                              </span>
+                            </>
+                          );
+                        }
                         return (
                           <>
-                            <span className="font-semibold text-white">
-                              {startDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-                              {' – '}
-                              {endDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                            <span className="font-medium text-white block">
+                              {startDate.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
                             </span>
-                            <br />
-                            <span className="font-mono text-sky-300 font-semibold">
-                              All Day (Multi-Day Span)
-                            </span>
+                            <span className="text-xs text-sky-300">All day</span>
                           </>
                         );
-                      }
-                      return (
-                        <>
-                          <span className="font-semibold text-white">
-                            {startDate.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
-                          </span>
-                          <br />
-                          <span className="font-mono text-sky-300 font-semibold">All Day</span>
-                        </>
-                      );
-                    })()
-                  ) : (
-                    <>
-                      <span className="font-semibold text-white">
-                        {new Date(selectedEvent.start).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
-                      </span>
-                      <br />
-                      <span className="font-mono text-sky-300">
-                        {formatTime(selectedEvent.start, false)}
-                        {selectedEvent.end && ` – ${formatTime(selectedEvent.end, false)}`}
-                      </span>
-                    </>
-                  )}
-                </span>
+                      })()
+                    ) : (
+                      <>
+                        <span className="font-medium text-white block">
+                          {new Date(selectedEvent.start).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+                        </span>
+                        <span className="text-xs text-sky-300">
+                          {formatTime(selectedEvent.start, false)}
+                          {selectedEvent.end && ` – ${formatTime(selectedEvent.end, false)}`}
+                        </span>
+                      </>
+                    )}
+                  </span>
+                </div>
+
+                {selectedEvent.location && (
+                  <div className="flex items-start gap-3">
+                    <MapPin className="w-4 h-4 text-white/50 shrink-0 mt-0.5" />
+                    <span className="text-white/80">{selectedEvent.location}</span>
+                  </div>
+                )}
+
+                {selectedEvent.description && (
+                  <div className="mt-2 p-3.5 bg-white/[0.04] rounded-xl border border-white/[0.08] text-xs text-white/70 leading-relaxed max-h-40 overflow-y-auto">
+                    {selectedEvent.description}
+                  </div>
+                )}
               </div>
-
-              {selectedEvent.location && (
-                <div className="flex items-center gap-2.5">
-                  <MapPin className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span>{selectedEvent.location}</span>
-                </div>
-              )}
-
-              {selectedEvent.description && (
-                <div className="mt-3 p-3 bg-slate-950 rounded-xl border border-slate-800 text-xs text-slate-400 leading-relaxed max-h-40 overflow-y-auto">
-                  {selectedEvent.description}
-                </div>
-              )}
             </div>
 
-            <div className="pt-3 border-t border-slate-800 flex justify-end">
+            <div className="px-6 py-4 border-t border-white/[0.08] flex justify-end">
               <button
                 type="button"
                 onClick={() => setSelectedEvent(null)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="min-h-[44px] px-6 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 text-sm font-semibold transition-colors cursor-pointer"
               >
-                Close
+                Done
               </button>
             </div>
           </div>

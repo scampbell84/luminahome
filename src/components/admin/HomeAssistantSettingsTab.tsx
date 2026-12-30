@@ -205,24 +205,44 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
     setTestingNowPlaying(true);
     setNowPlayingTestResult(null);
     try {
-      const res = await fetch('/api/music-assistant/now-playing', {
-        headers: { Accept: 'application/json' },
+      const res = await fetch('/api/music-assistant/test', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          url: homeAssistantConfig.musicAssistantUrl || musicAssistantUrl,
+          token: homeAssistantConfig.musicAssistantToken || '',
+        }),
       });
       const data = await res.json();
-      if (!res.ok || !data.reachable) {
-        setNowPlayingTestResult({
-          type: 'err',
-          text: data.error || 'Could not reach Music Assistant on port 8095. Remember to Save Changes first if you edited the URL or token.',
-        });
-      } else if (data.track?.isPlaying && data.track?.title) {
+      if (!res.ok || !data.available) {
+        if (data.authRequired) {
+          setNowPlayingTestResult({
+            type: 'err',
+            text: 'Music Assistant requires an Access Token (401). Open Music Assistant → Settings → Profile → Security, create a Long-Lived Access Token, paste it above, and click Save Changes.',
+          });
+        } else {
+          setNowPlayingTestResult({
+            type: 'err',
+            text: data.error || 'Could not reach Music Assistant on port 8095. Check the URL and ensure Music Assistant is running on the same network.',
+          });
+        }
+      } else if (data.isPlaying) {
         setNowPlayingTestResult({
           type: 'ok',
-          text: `Connected · Playing "${data.track.title}"${data.track.artist ? ` — ${data.track.artist}` : ''} on ${data.track.playerName || 'Music Assistant'}.`,
+          text: `Connected · Playing "${data.title || 'Active Stream'}"${data.artist ? ` — ${data.artist}` : ''} on ${data.playerName || 'Music Assistant'}.`,
+        });
+      } else if (data.state === 'paused' && data.title) {
+        setNowPlayingTestResult({
+          type: 'ok',
+          text: `Connected (${data.playerCount ?? 1} players) · "${data.title}" is currently paused — press Play to see the floating bar on Home.`,
         });
       } else {
         setNowPlayingTestResult({
           type: 'ok',
-          text: 'Connected to Music Assistant! Nothing is currently playing — the floating bar will appear automatically when music starts.',
+          text: `Connected to Music Assistant (${data.playerCount ?? 0} players found). Nothing is playing right now — start music to show the floating bar.`,
         });
       }
     } catch {
@@ -236,17 +256,17 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
   };
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-5 max-w-4xl">
       {/* Header Banner */}
-      <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 shrink-0">
-            <Home className="w-6 h-6" />
+      <div className="hig-content-surface rounded-[20px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-sky-400/15 border border-sky-300/25 flex items-center justify-center text-sky-300 shrink-0">
+            <Home className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-white">Home Assistant &amp; Music Assistant</h2>
-            <p className="text-sm text-slate-400 mt-0.5">
-              Full-screen access to your Home Assistant dashboards and Music Assistant directly from the bottom navigation bar.
+            <h3 className="text-lg font-semibold text-white tracking-tight">Home Assistant &amp; Music Assistant</h3>
+            <p className="text-sm text-white/55 mt-0.5">
+              Full-screen access to your Home Assistant dashboards and Music Assistant directly from the dock.
             </p>
           </div>
         </div>
@@ -256,7 +276,7 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
             <button
               type="button"
               onClick={onOpenHomeAssistant}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-4 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap"
             >
               Open Home Assistant
             </button>
@@ -265,7 +285,7 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
             <button
               type="button"
               onClick={onOpenMusicAssistant}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.1] text-white font-medium text-sm transition-colors cursor-pointer whitespace-nowrap"
             >
               Open Music Assistant
             </button>
@@ -513,7 +533,7 @@ export const HomeAssistantSettingsTab: React.FC<HomeAssistantSettingsTabProps> =
               className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/25 text-sm font-mono text-white placeholder-slate-500 focus:outline-none transition-colors"
             />
             <p className="text-xs text-slate-400">
-              Only required on Music Assistant v2.7+ servers with API authentication enabled (create a long-lived token in Music Assistant → Settings → Profile). Save Changes before testing.
+              Required on Music Assistant v2.7+ (which shows a Sign In screen): open Music Assistant → <strong className="text-slate-300">Settings → Profile → Security</strong>, create a <strong className="text-slate-300">Long-Lived Access Token</strong>, paste it here, and click <strong className="text-slate-300">Save Changes</strong>.
             </p>
 
             {nowPlayingTestResult && (

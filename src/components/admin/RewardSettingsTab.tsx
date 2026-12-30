@@ -311,30 +311,30 @@ export const RewardSettingsTab: React.FC<RewardSettingsTabProps> = ({ config, on
   };
 
   return (
-    <div className="space-y-8 animate-fadeIn">
-      {/* 1. Sub-Tab Switcher: General Setup vs Hidden Audit Log */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-3xl bg-slate-900 border border-white/10 shadow-xl">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-slate-950 font-black shadow-lg shadow-amber-500/20">
-            <Star className="w-6 h-6 fill-slate-950" />
+    <div className="space-y-6">
+      {/* 1. Sub-Tab Switcher: Chart Setup, Audit Log, and Backups */}
+      <div className="hig-content-surface rounded-[20px] p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-amber-400/15 border border-amber-300/25 flex items-center justify-center text-amber-300 shrink-0">
+            <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
           </div>
           <div>
-            <h3 className="text-xl font-black text-white tracking-tight">Reward Chart & Star Bank</h3>
-            <p className="text-xs text-slate-400">
-              Manage children profiles, habit tasks, shop treats, and audit activity trail
+            <h3 className="text-lg font-semibold text-white tracking-tight">Reward Chart &amp; Star Bank</h3>
+            <p className="text-xs sm:text-sm text-white/55">
+              Children profiles, daily habits, shop treats, and activity history
             </p>
           </div>
         </div>
 
-        {/* Sub-Tabs Button Strip */}
-        <div className="flex items-center gap-1.5 p-1 bg-white/5 border border-white/10 rounded-2xl w-full sm:w-auto flex-wrap">
+        {/* Apple Segmented Sub-Tab Control */}
+        <div className="flex items-center gap-1 p-1 bg-white/[0.06] border border-white/[0.09] rounded-full w-full sm:w-auto flex-wrap">
           <button
             type="button"
             onClick={() => setSettingsSubTab('config')}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`min-h-[38px] flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
               settingsSubTab === 'config'
-                ? 'bg-amber-400 text-slate-950 font-black shadow-md'
-                : 'text-slate-400 hover:text-white hover:bg-white/5'
+                ? 'bg-white text-slate-950 font-semibold'
+                : 'text-white/70 hover:text-white'
             }`}
           >
             <span>Chart Setup</span>
@@ -343,36 +343,30 @@ export const RewardSettingsTab: React.FC<RewardSettingsTabProps> = ({ config, on
           <button
             type="button"
             onClick={() => setSettingsSubTab('audit_log')}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`min-h-[38px] flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
               settingsSubTab === 'audit_log'
-                ? 'bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-black shadow-md shadow-indigo-500/20'
-                : 'text-slate-400 hover:text-white hover:bg-white/5'
+                ? 'bg-white text-slate-950 font-semibold'
+                : 'text-white/70 hover:text-white'
             }`}
-            title="Hidden Audit Log for parent activity tracking"
+            title="Parent activity audit trail"
           >
-            <Shield className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Hidden Audit Log</span>
-            {isAuditLogUnlocked ? (
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            ) : (
-              <span title="Protected by PIN">
-                <Lock className="w-3 h-3 text-amber-400" />
-              </span>
-            )}
+            <Shield className="w-3.5 h-3.5" />
+            <span>Audit Log</span>
+            {!isAuditLogUnlocked && <Lock className="w-3 h-3 opacity-65" />}
           </button>
 
           <button
             type="button"
             onClick={() => setSettingsSubTab('backups')}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`min-h-[38px] flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
               settingsSubTab === 'backups'
-                ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black shadow-md shadow-emerald-500/20'
-                : 'text-slate-400 hover:text-white hover:bg-white/5'
+                ? 'bg-white text-slate-950 font-semibold'
+                : 'text-white/70 hover:text-white'
             }`}
-            title="Data Safety, Snapshots & 1-Click Recovery"
+            title="Snapshots and recovery"
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Data Safety & Backups</span>
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Backups</span>
           </button>
         </div>
       </div>

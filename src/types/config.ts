@@ -311,11 +311,22 @@ export interface AppConfig {
     photoFocalOffsetY?: number; // 0 to 100 percentage (default: 20 for face bias)
     icloudShuffle?: boolean; // Random non-repeating shuffle (default: true) vs sequential
   };
+  navigation?: NavigationConfig;
   ambientDimming?: AmbientDimmingConfig; // Smart Day/Evening/Night ambient auto-dimming schedule
   party?: PartyConfig;
   rewards?: RewardConfig;
   advent?: AdventConfig;
   homeAssistant?: HomeAssistantConfig;
+}
+
+export interface NavigationConfig {
+  showCalendar: boolean;       // Default: true (only extra screen enabled on new install)
+  showRewards: boolean;        // Default: false
+  showAdvent: boolean;         // Default: false
+  showHomeAssistant: boolean;  // Default: false
+  showMusicAssistant: boolean; // Default: false
+  showParty: boolean;          // Default: false
+  showScreensaver: boolean;    // Default: false
 }
 
 export interface HomeAssistantShortcut {
@@ -336,9 +347,9 @@ export interface AmbientDimmingConfig {
 }
 
 export interface HomeAssistantConfig {
-  enabled: boolean; // Controls Home Assistant tab visibility in BottomMenuBar (default: true)
+  enabled: boolean; // Controls Home Assistant tab visibility in BottomMenuBar (default: false)
   url: string; // Base Home Assistant URL (default: "http://homeassistant.local:8123")
-  musicAssistantEnabled?: boolean; // Controls Music Assistant tab visibility in BottomMenuBar (default: true)
+  musicAssistantEnabled?: boolean; // Controls Music Assistant tab visibility in BottomMenuBar (default: false)
   musicAssistantUrl?: string; // Direct Music Assistant URL (default: "http://homeassistant.local:8095")
   musicAssistantToken?: string; // Optional Music Assistant long-lived API token (server-side use only)
   showNowPlayingBar?: boolean; // Show subtle floating Now Playing bar on Home screen while playing (default: true)
@@ -346,7 +357,7 @@ export interface HomeAssistantConfig {
 }
 
 export interface AdventConfig {
-  enabled: boolean; // Manual Settings toggle controlling BottomMenuBar visibility
+  enabled: boolean; // Manual Settings toggle controlling BottomMenuBar visibility (default: false)
   doorOrder: 'shuffled' | 'sequential';
   enableAnimations: boolean;
   enableSoundEffects: boolean;

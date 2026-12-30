@@ -1,5 +1,5 @@
-import React from 'react';
-import { AlertCircle, Star, X } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { Star } from 'lucide-react';
 
 interface StarRemovalModalProps {
   childName: string;
@@ -18,43 +18,56 @@ export const StarRemovalModal: React.FC<StarRemovalModalProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onCancel]);
+
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 select-none animate-fadeIn"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4 select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Remove Star"
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-sm bg-slate-900 border border-white/20 rounded-3xl p-6 shadow-2xl flex flex-col items-center text-center"
+        className="hig-sheet-surface hig-sheet-enter w-full max-w-sm rounded-[24px] p-6 flex flex-col items-center text-center text-white"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-rose-300 mb-3 shadow-lg">
-          <Star className="w-6 h-6 fill-rose-400 text-rose-400" />
+        <div className="w-12 h-12 rounded-2xl bg-rose-400/15 border border-rose-300/25 flex items-center justify-center text-rose-300 mb-3.5">
+          <Star className="w-5 h-5 fill-rose-400 text-rose-400" />
         </div>
 
-        <h3 className="text-xl font-black text-white tracking-tight">Remove Star?</h3>
-        
-        <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-          Are you sure you want to remove the star for <strong className="text-white">{childName}</strong> for{' '}
-          <strong className="text-amber-300">{taskTitle}</strong> on{' '}
-          <span className="font-mono text-slate-300">{dateStr}</span>?
+        <h3 className="text-lg font-semibold text-white tracking-tight">Remove Star?</h3>
+
+        <p className="text-sm text-white/75 mt-2 leading-relaxed">
+          Remove the star for <strong className="text-white font-semibold">{childName}</strong> on{' '}
+          <strong className="text-amber-300 font-semibold">{taskTitle}</strong> ({' '}
+          <span className="hig-tabular text-white/90">{dateStr}</span>)?
         </p>
 
-        <p className="text-[11px] text-slate-400 mt-1 mb-5">
-          This will deduct {starsDeducted} star{starsDeducted > 1 ? 's' : ''} from their Star Bank balance.
+        <p className="text-xs text-white/50 mt-1.5 mb-6 hig-tabular">
+          Deducts {starsDeducted} {starsDeducted === 1 ? 'star' : 'stars'} from their Star Bank.
         </p>
 
-        <div className="flex items-center gap-3 w-full">
+        <div className="flex items-center gap-2.5 w-full">
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 py-3 rounded-2xl bg-white/10 hover:bg-white/20 active:bg-white/30 text-white font-bold text-xs transition-colors cursor-pointer"
+            className="min-h-[44px] flex-1 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white font-medium text-sm transition-colors cursor-pointer"
           >
             Keep Star
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="flex-1 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold text-xs transition-colors cursor-pointer shadow-lg shadow-rose-950/50"
+            className="min-h-[44px] flex-1 rounded-full bg-rose-500 hover:bg-rose-400 text-white font-semibold text-sm transition-colors cursor-pointer"
           >
             Remove Star
           </button>

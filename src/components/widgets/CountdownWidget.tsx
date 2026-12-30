@@ -320,139 +320,117 @@ export const CountdownWidget: React.FC<CountdownWidgetProps> = ({ config, onUpda
 
   if (sortedCalculations.length === 0) {
     return (
-      <div className="bg-black/35 backdrop-blur-md rounded-xl p-3 border border-white/10 text-white select-none text-kiosk-shadow">
+      <div className="hig-content-surface p-4 text-white select-none text-kiosk-shadow">
         <div className="flex items-center gap-2 mb-2">
-          <Clock className="w-4 h-4 text-amber-300" />
-          <span className="text-xs md:text-sm font-semibold tracking-wide">
+          <Clock className="w-4 h-4 text-sky-300" />
+          <span className="text-[14px] font-semibold tracking-[-0.01em]">
             Event Countdowns
           </span>
         </div>
-        <div className="py-4 text-center text-xs text-white/50">
-          No active countdown timers. Add events in Settings.
+        <div className="py-4 text-center text-[13px] text-white/50">
+          No active countdowns. Add milestones in Settings.
         </div>
       </div>
     );
   }
 
-  // If only 1 item, display the featured countdown card
+  // Single featured countdown card
   if (sortedCalculations.length === 1) {
     const single = sortedCalculations[0];
     return (
-      <div className="bg-black/35 backdrop-blur-md rounded-xl p-3.5 border border-white/10 text-white select-none text-kiosk-shadow shadow-lg transition-all">
-        <div className="flex items-center justify-between mb-2.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-6 h-6 rounded-lg bg-amber-400/20 border border-amber-400/40 flex items-center justify-center shrink-0 text-amber-300">
-              {renderIcon(single.item.icon, 'w-3.5 h-3.5')}
+      <div className="hig-content-surface p-4 text-white select-none text-kiosk-shadow">
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-white/[0.08] border border-white/10 flex items-center justify-center shrink-0 text-sky-300">
+              {renderIcon(single.item.icon, 'w-4 h-4')}
             </div>
             <div className="min-w-0">
-              <span className="text-xs md:text-sm font-bold tracking-wide truncate block text-white">
+              <span className="text-[14px] font-semibold tracking-[-0.01em] truncate block text-white">
                 {single.item.title || 'Event Countdown'}
               </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {single.item.annual && (
-              <span className="text-[9px] bg-sky-400/20 text-sky-300 border border-sky-400/30 px-1.5 py-0.5 rounded-full font-mono flex items-center gap-1">
-                <Repeat className="w-2.5 h-2.5" />
-                <span>Annual</span>
+              <span className="text-[12px] text-white/50 block">
+                {formatDisplayDate(single.item.targetDate)}
+                {single.item.annual ? ' · Annual' : ''}
               </span>
-            )}
-            <span className="text-[10px] text-white/50 uppercase tracking-widest font-mono">
-              {single.isToday ? 'EVENT' : 'COUNTDOWN'}
-            </span>
+            </div>
           </div>
         </div>
 
         {single.isToday ? (
-          <div className="py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500/25 via-rose-500/25 to-amber-500/25 border border-amber-400/50 text-center space-y-1 shadow-lg animate-pulse">
-            <div className="text-lg md:text-xl font-black text-amber-300 tracking-wider flex items-center justify-center gap-2">
-              <span>🎉 TODAY 🎉</span>
-            </div>
-            <p className="text-xs text-amber-100/90 font-medium">
-              Today is the day! Enjoy every single moment!
-            </p>
+          <div className="py-3.5 px-4 rounded-xl bg-amber-400/15 border border-amber-400/35 text-center space-y-0.5">
+            <div className="text-[16px] font-semibold text-amber-300">Today is the day</div>
+            <p className="text-[12px] text-white/75">Enjoy every moment!</p>
           </div>
         ) : config.displayMode === 'full' ? (
-          <div className="grid grid-cols-4 gap-1.5 text-center">
-            <div className="bg-white/10 rounded-lg py-1.5 px-1 border border-white/10 shadow-sm">
-              <span className="text-xl md:text-2xl font-black tracking-tight text-white block">
+          <div className="grid grid-cols-4 gap-2 text-center hig-tabular">
+            <div className="bg-white/[0.06] rounded-xl py-2 px-1">
+              <span className="text-xl md:text-2xl font-semibold tracking-tight text-white block">
                 {single.days}
               </span>
-              <span className="text-[10px] font-medium text-white/60 uppercase">Days</span>
+              <span className="text-[11px] text-white/55">Days</span>
             </div>
 
-            <div className="bg-white/10 rounded-lg py-1.5 px-1 border border-white/10 shadow-sm">
-              <span className="text-xl md:text-2xl font-black tracking-tight text-white block">
+            <div className="bg-white/[0.06] rounded-xl py-2 px-1">
+              <span className="text-xl md:text-2xl font-semibold tracking-tight text-white block">
                 {pad(single.hours)}
               </span>
-              <span className="text-[10px] font-medium text-white/60 uppercase">Hours</span>
+              <span className="text-[11px] text-white/55">Hours</span>
             </div>
 
-            <div className="bg-white/10 rounded-lg py-1.5 px-1 border border-white/10 shadow-sm">
-              <span className="text-xl md:text-2xl font-black tracking-tight text-white block">
+            <div className="bg-white/[0.06] rounded-xl py-2 px-1">
+              <span className="text-xl md:text-2xl font-semibold tracking-tight text-white block">
                 {pad(single.minutes)}
               </span>
-              <span className="text-[10px] font-medium text-white/60 uppercase">Mins</span>
+              <span className="text-[11px] text-white/55">Mins</span>
             </div>
 
-            <div className="bg-white/10 rounded-lg py-1.5 px-1 border border-white/10 shadow-sm">
-              <span className="text-xl md:text-2xl font-black tracking-tight text-cyan-300 block">
+            <div className="bg-white/[0.06] rounded-xl py-2 px-1">
+              <span className="text-xl md:text-2xl font-semibold tracking-tight text-white/80 block">
                 {pad(single.seconds)}
               </span>
-              <span className="text-[10px] font-medium text-white/60 uppercase">Secs</span>
+              <span className="text-[11px] text-white/55">Secs</span>
             </div>
           </div>
         ) : (
-          <div className="flex items-center justify-center py-2">
-            <div className="bg-white/10 rounded-xl px-6 py-2 border border-white/15 text-center shadow-md flex items-baseline gap-2">
-              <span className="text-3xl md:text-4xl font-black tracking-tight text-white block">
+          <div className="flex items-baseline justify-between px-3 py-2.5 rounded-xl bg-white/[0.06] hig-tabular">
+            <span className="text-[13px] text-white/65">Time remaining</span>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-3xl font-semibold tracking-tight text-white">
                 {single.daysRemaining}
               </span>
-              <span className="text-xs font-bold text-sky-200/80 uppercase tracking-widest">
-                {single.daysRemaining === 1 ? 'Day to go' : 'Days to go'}
+              <span className="text-[13px] font-medium text-sky-300">
+                {single.daysRemaining === 1 ? 'day' : 'days'}
               </span>
             </div>
           </div>
         )}
-
-        <div className="mt-2 text-[10px] text-white/40 flex items-center justify-between px-0.5">
-          <span>Target: {formatDisplayDate(single.item.targetDate)}</span>
-          {single.item.annual && <span>Repeats every year</span>}
-        </div>
       </div>
     );
   }
 
-  // Multiple items view: Scrollable list of countdown cards (sorted closest to furthest away)
+  // Multiple items view: Calm hairline-divided list (sorted closest to furthest)
   const todayItemsCount = sortedCalculations.filter((c) => c.isToday).length;
 
   return (
-    <div className="bg-black/35 backdrop-blur-md rounded-xl p-3 border border-white/10 text-white select-none text-kiosk-shadow flex flex-col shadow-lg">
+    <div className="hig-content-surface p-4 text-white select-none text-kiosk-shadow flex flex-col">
       {/* Widget Header */}
-      <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-white/10 shrink-0">
+      <div className="flex items-center justify-between mb-2.5 pb-2.5 border-b border-white/10 shrink-0">
         <div className="flex items-center gap-2">
-          <Clock className="w-4 h-4 text-amber-300" />
-          <h3 className="text-xs md:text-sm font-semibold tracking-wide">
-            Event Countdowns ({sortedCalculations.length})
+          <Clock className="w-4 h-4 text-sky-300" />
+          <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-white">
+            Countdowns
           </h3>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {todayItemsCount > 0 && (
-            <span className="text-[10px] bg-amber-500/25 text-amber-300 border border-amber-400/40 px-2 py-0.5 rounded-full font-bold flex items-center gap-1 animate-pulse">
-              <span>🎉</span>
-              <span>{todayItemsCount} Today</span>
-            </span>
-          )}
-          <span className="text-[10px] text-white/40 uppercase tracking-widest font-mono hidden sm:inline">
-            Active
-          </span>
-        </div>
+        <span className="text-[12px] text-white/50 hig-tabular">
+          {todayItemsCount > 0
+            ? `${todayItemsCount} today · ${sortedCalculations.length} total`
+            : `${sortedCalculations.length} upcoming`}
+        </span>
       </div>
 
-      {/* Scrollable Countdown List (Ordered Closest to Furthest) */}
-      <div className="max-h-[250px] sm:max-h-[290px] md:max-h-[330px] overflow-y-auto agenda-scroll pr-1.5 space-y-2">
+      {/* Scrollable Countdown List */}
+      <div className="max-h-[250px] sm:max-h-[290px] md:max-h-[330px] overflow-y-auto agenda-scroll pr-1 divide-y divide-white/[0.07]">
         {sortedCalculations.map((calc) => {
           const { item, days, daysRemaining, hours, minutes, seconds, isToday } = calc;
 
@@ -460,31 +438,26 @@ export const CountdownWidget: React.FC<CountdownWidgetProps> = ({ config, onUpda
             return (
               <div
                 key={item.id}
-                className="bg-gradient-to-r from-amber-500/20 via-rose-500/20 to-amber-500/20 border border-amber-400/50 rounded-xl p-2.5 flex items-center justify-between gap-2.5 shadow-md transition-all animate-pulse"
+                className="py-2.5 px-2 rounded-xl bg-amber-400/12 flex items-center justify-between gap-3 my-1"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-amber-400/25 border border-amber-400/50 flex items-center justify-center shrink-0 text-amber-300">
+                  <div className="w-8 h-8 rounded-xl bg-amber-400/20 flex items-center justify-center shrink-0 text-amber-300">
                     {renderIcon(item.icon, 'w-4 h-4')}
                   </div>
                   <div className="min-w-0">
-                    <h4 className="text-xs md:text-sm font-bold text-white truncate">
+                    <h4 className="text-[14px] font-semibold text-white truncate">
                       {item.title}
                     </h4>
-                    <div className="flex items-center gap-1.5 text-[10px] text-amber-200/90 font-medium mt-0.5">
-                      <span>{formatDisplayDate(item.targetDate)}</span>
-                      {item.annual && (
-                        <span className="bg-amber-400/20 text-amber-300 px-1.5 py-0.2 rounded text-[9px] font-mono flex items-center gap-0.5">
-                          <Repeat className="w-2.5 h-2.5" />
-                          <span>Annual</span>
-                        </span>
-                      )}
+                    <div className="text-[12px] text-amber-200/80 truncate">
+                      {formatDisplayDate(item.targetDate)}
+                      {item.annual ? ' · Annual' : ''}
                     </div>
                   </div>
                 </div>
 
-                <div className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-black text-xs md:text-sm tracking-wider uppercase shadow-md shrink-0 flex items-center gap-1">
-                  <span>🎉 Today</span>
-                </div>
+                <span className="text-[13px] font-semibold text-amber-300 shrink-0 pr-1">
+                  Today
+                </span>
               </div>
             );
           }
@@ -492,67 +465,39 @@ export const CountdownWidget: React.FC<CountdownWidgetProps> = ({ config, onUpda
           return (
             <div
               key={item.id}
-              className="bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl p-2.5 flex items-center justify-between gap-2.5 transition-all shadow-sm"
+              className="py-2.5 px-1.5 flex items-center justify-between gap-3"
             >
               {/* Event Icon & Title */}
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center shrink-0 text-sky-300">
+                <div className="w-8 h-8 rounded-xl bg-white/[0.07] flex items-center justify-center shrink-0 text-sky-300">
                   {renderIcon(item.icon, 'w-4 h-4')}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h4 className="text-xs md:text-sm font-bold text-white truncate">
+                  <h4 className="text-[14px] font-medium text-white truncate">
                     {item.title}
                   </h4>
-                  <div className="flex items-center gap-1.5 text-[10px] text-white/50 font-medium mt-0.5">
-                    <span>{formatDisplayDate(item.targetDate)}</span>
-                    {item.annual && (
-                      <span className="bg-sky-400/10 text-sky-300 border border-sky-400/20 px-1 rounded text-[9px] font-mono flex items-center gap-0.5">
-                        <Repeat className="w-2.5 h-2.5" />
-                        <span>Annual</span>
-                      </span>
-                    )}
+                  <div className="text-[12px] text-white/50 truncate">
+                    {formatDisplayDate(item.targetDate)}
+                    {item.annual ? ' · Annual' : ''}
                   </div>
                 </div>
               </div>
 
-              {/* Countdown Digits - by default just show number of days */}
+              {/* Tabular Countdown Readout */}
               {config.displayMode === 'full' ? (
-                <div className="flex items-center gap-1 shrink-0">
-                  <div className="bg-white/10 rounded-lg px-2 py-1 text-center min-w-[36px] sm:min-w-[40px] border border-white/10">
-                    <span className="text-xs md:text-sm font-black text-white block leading-tight">
-                      {days}
-                    </span>
-                    <span className="text-[8px] text-white/50 uppercase font-bold">Days</span>
-                  </div>
-
-                  <div className="bg-white/10 rounded-lg px-2 py-1 text-center min-w-[34px] sm:min-w-[38px] border border-white/10">
-                    <span className="text-xs md:text-sm font-black text-white block leading-tight">
-                      {pad(hours)}
-                    </span>
-                    <span className="text-[8px] text-white/50 uppercase font-bold">Hrs</span>
-                  </div>
-
-                  <div className="bg-white/10 rounded-lg px-2 py-1 text-center min-w-[34px] sm:min-w-[38px] border border-white/10">
-                    <span className="text-xs md:text-sm font-black text-white block leading-tight">
-                      {pad(minutes)}
-                    </span>
-                    <span className="text-[8px] text-white/50 uppercase font-bold">Min</span>
-                  </div>
-
-                  <div className="bg-white/10 rounded-lg px-2 py-1 text-center min-w-[34px] sm:min-w-[38px] border border-white/10">
-                    <span className="text-xs md:text-sm font-black text-cyan-300 block leading-tight">
-                      {pad(seconds)}
-                    </span>
-                    <span className="text-[8px] text-white/50 uppercase font-bold">Sec</span>
-                  </div>
+                <div className="flex items-center gap-2 shrink-0 text-[12px] hig-tabular text-white/85">
+                  <span className="font-semibold text-white">{days}d</span>
+                  <span>{pad(hours)}h</span>
+                  <span>{pad(minutes)}m</span>
+                  <span className="text-white/55">{pad(seconds)}s</span>
                 </div>
               ) : (
-                <div className="bg-white/10 rounded-xl px-3 py-1.5 text-center min-w-[54px] sm:min-w-[62px] border border-white/15 shrink-0 flex flex-col items-center justify-center shadow-sm">
-                  <span className="text-sm md:text-base font-black text-white block leading-tight">
+                <div className="text-right shrink-0 hig-tabular">
+                  <span className="text-[16px] font-semibold text-white leading-none block">
                     {daysRemaining}
                   </span>
-                  <span className="text-[8px] sm:text-[9px] text-sky-200/80 uppercase font-bold tracking-wider mt-0.5">
-                    {daysRemaining === 1 ? 'Day' : 'Days'}
+                  <span className="text-[11px] text-white/55 mt-0.5 block">
+                    {daysRemaining === 1 ? 'day' : 'days'}
                   </span>
                 </div>
               )}

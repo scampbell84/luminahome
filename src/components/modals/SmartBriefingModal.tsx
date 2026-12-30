@@ -108,6 +108,17 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen || showAddModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, showAddModal, onClose]);
+
   const handleToggleVoice = () => {
     if (!('speechSynthesis' in window) || !data?.briefing) return;
 
@@ -124,7 +135,7 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
     utterance.pitch = 1.0;
 
     const voices = window.speechSynthesis.getVoices();
-    const naturalVoice = voices.find(v => 
+    const naturalVoice = voices.find(v =>
       v.lang.startsWith('en') && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Daniel'))
     ) || voices.find(v => v.lang.startsWith('en'));
 
@@ -143,87 +154,75 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
   const getPeriodIcon = (period?: string) => {
     switch (period) {
       case 'morning':
-        return <Sunrise className="w-6 h-6 text-amber-400" />;
+        return <Sunrise className="w-5 h-5 text-amber-300" />;
       case 'afternoon':
-        return <Sun className="w-6 h-6 text-amber-300" />;
+        return <Sun className="w-5 h-5 text-amber-300" />;
       case 'evening':
-        return <Sunset className="w-6 h-6 text-indigo-400" />;
+        return <Sunset className="w-5 h-5 text-sky-300" />;
       case 'night':
       default:
-        return <Moon className="w-6 h-6 text-sky-400" />;
-    }
-  };
-
-  const getPeriodGlow = (period?: string) => {
-    switch (period) {
-      case 'morning':
-        return 'from-amber-500/20 via-orange-500/10 to-transparent border-amber-500/30';
-      case 'afternoon':
-        return 'from-sky-500/20 via-blue-500/10 to-transparent border-sky-500/30';
-      case 'evening':
-        return 'from-indigo-500/25 via-purple-500/10 to-transparent border-indigo-500/35';
-      case 'night':
-      default:
-        return 'from-slate-800/50 via-sky-950/30 to-transparent border-sky-400/25';
+        return <Moon className="w-5 h-5 text-sky-300" />;
     }
   };
 
   if (!isOpen) return null;
 
+  const periodTitle =
+    slotLabel ||
+    (data?.period === 'morning'
+      ? 'Morning Briefing'
+      : data?.period === 'afternoon'
+      ? 'Afternoon Briefing'
+      : data?.period === 'evening'
+      ? 'Evening Briefing'
+      : 'Daily Briefing');
+
   return (
     <>
-      <div 
-        className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 md:p-6 animate-in fade-in duration-200"
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={periodTitle}
+        className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4 md:p-6"
         onClick={onClose}
       >
-        <div 
-          className={`w-full max-w-2xl bg-slate-900/95 border rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] text-white transition-all ${getPeriodGlow(data?.period)}`}
+        <div
+          className="hig-sheet-surface hig-sheet-enter w-full max-w-2xl rounded-[24px] overflow-hidden flex flex-col max-h-[90vh] text-white"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Popup Header */}
-          <div className="px-6 py-5 border-b border-white/10 flex items-start justify-between bg-white/5">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-white/10 border border-white/15 shadow-inner">
+          {/* Sheet Header */}
+          <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-2xl flex items-center justify-center bg-white/[0.08] border border-white/[0.1] shrink-0">
                 {getPeriodIcon(data?.period)}
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono font-bold tracking-wider text-sky-400 uppercase">
-                    {slotLabel || (data?.period === 'morning' ? 'Morning Briefing' : data?.period === 'afternoon' ? 'Afternoon Briefing' : 'Evening Briefing')}
-                  </span>
-                  {data?.isAiGenerated ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-                      <Sparkles className="w-3 h-3 text-indigo-300" /> AI Synthesized
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-white/10 text-white/70 border border-white/15">
-                      Circadian Overview
-                    </span>
-                  )}
-                </div>
-                <h2 className="text-xl md:text-2xl font-black text-white tracking-tight mt-0.5">
-                  {data?.greeting ? `${data.greeting}!` : 'Household Summary'}
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-white/55 truncate">
+                  {periodTitle}
+                  {data?.isAiGenerated ? ' · Smart summary' : ''}
+                </p>
+                <h2 className="text-xl md:text-2xl font-semibold text-white tracking-tight truncate">
+                  {data?.greeting ? `${data.greeting}` : 'Household Summary'}
                 </h2>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              {/* Force Refresh */}
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => fetchBriefing(true)}
                 disabled={loading}
-                className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-white/70 hover:text-white transition-all border border-white/10 disabled:opacity-50 cursor-pointer"
-                title="Refresh Briefing"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:scale-95 flex items-center justify-center text-white/75 hover:text-white transition-all disabled:opacity-45 cursor-pointer"
+                title="Refresh briefing"
+                aria-label="Refresh briefing"
               >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-sky-400' : ''}`} />
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-sky-300' : ''}`} />
               </button>
 
-              {/* Close Button */}
               <button
                 type="button"
                 onClick={onClose}
-                className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-white/70 hover:text-white transition-all cursor-pointer"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:scale-95 flex items-center justify-center text-white/80 hover:text-white transition-all cursor-pointer"
                 aria-label="Close"
               >
                 <X className="w-5 h-5" />
@@ -233,70 +232,60 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
 
           {/* Narrative Content Body */}
           <div className="p-6 overflow-y-auto space-y-5 flex-1">
-            {/* Spoken Text Container */}
-            <div className="p-4 rounded-2xl bg-black/40 border border-white/10 shadow-sm relative">
+            {/* Spoken Briefing Block */}
+            <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/[0.08]">
               {loading && !data ? (
-                <div className="flex items-center gap-3 py-6 text-white/60 text-sm animate-pulse">
-                  <Sparkles className="w-5 h-5 text-sky-400 animate-spin" />
-                  <span>Synthesizing today's household briefing...</span>
+                <div className="flex items-center gap-3 py-6 text-white/60 text-sm">
+                  <Sparkles className="w-4 h-4 text-sky-300 animate-spin" />
+                  <span>Preparing today&apos;s household briefing…</span>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  <p className="text-base md:text-lg leading-relaxed text-white/95 font-medium tracking-wide">
-                    {data?.briefing || 'Loading ambient briefing...'}
+                <div className="space-y-4">
+                  <p className="text-base md:text-[17px] leading-relaxed text-white/95 font-normal">
+                    {data?.briefing || 'Loading household briefing…'}
                   </p>
 
-                  {/* Audio Listen Bar */}
-                  <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                  <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-3">
                     <button
                       type="button"
                       onClick={handleToggleVoice}
                       disabled={!data?.briefing}
-                      className={`h-10 px-4 rounded-xl border flex items-center gap-2.5 text-xs font-bold transition-all active:scale-95 shadow-sm cursor-pointer ${
+                      className={`min-h-[44px] px-4 rounded-full flex items-center gap-2 text-sm font-medium transition-all active:scale-95 cursor-pointer disabled:opacity-40 ${
                         isPlayingAudio
-                          ? 'bg-amber-400 text-slate-950 border-amber-300 animate-pulse'
-                          : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
+                          ? 'bg-sky-400 text-slate-950'
+                          : 'bg-white/[0.09] hover:bg-white/[0.16] text-white'
                       }`}
                     >
                       {isPlayingAudio ? (
                         <>
                           <VolumeX className="w-4 h-4" />
                           <span>Stop Voice</span>
-                          <span className="flex items-center gap-0.5 h-3 ml-1">
-                            <span className="w-0.5 h-2 bg-slate-950 animate-bounce" style={{ animationDelay: '0ms' }} />
-                            <span className="w-0.5 h-3 bg-slate-950 animate-bounce" style={{ animationDelay: '150ms' }} />
-                            <span className="w-0.5 h-1.5 bg-slate-950 animate-bounce" style={{ animationDelay: '300ms' }} />
-                          </span>
                         </>
                       ) : (
                         <>
-                          <Volume2 className="w-4 h-4 text-amber-300" />
-                          <span>Listen to Briefing</span>
+                          <Volume2 className="w-4 h-4 text-sky-300" />
+                          <span>Listen</span>
                         </>
                       )}
                     </button>
-
-                    <span className="text-[11px] font-mono text-white/40">
-                      Auto-scheduled overlay
-                    </span>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Highlights Breakdown Cards */}
+            {/* Highlights List */}
             {data && data.highlights && data.highlights.length > 0 && (
               <div>
-                <span className="text-xs font-mono uppercase tracking-wider text-white/50 block mb-2 font-semibold">
-                  Today's Household Highlights
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <h3 className="text-xs font-medium text-white/55 mb-2.5 px-1">
+                  Today&apos;s Highlights
+                </h3>
+                <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] divide-y divide-white/[0.07]">
                   {data.highlights.map((highlight, idx) => (
-                    <div 
+                    <div
                       key={idx}
-                      className="p-3 rounded-xl bg-white/5 border border-white/10 text-xs md:text-sm font-semibold text-white/90 flex items-center gap-2 shadow-sm"
+                      className="px-4 py-3 text-sm text-white/90 flex items-center gap-3"
                     >
-                      <span className="text-sky-400 shrink-0">•</span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" />
                       <span>{highlight}</span>
                     </div>
                   ))}
@@ -306,7 +295,7 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
           </div>
 
           {/* Action Footer */}
-          <div className="px-6 py-4 border-t border-white/10 bg-white/5 flex items-center justify-between gap-3">
+          <div className="px-6 py-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -314,11 +303,10 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
                   setAddModalMode('event');
                   setShowAddModal(true);
                 }}
-                className="h-11 px-3.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 flex items-center gap-1.5 text-xs font-bold active:scale-95 transition-all cursor-pointer"
-                title="Add Event"
+                className="min-h-[44px] px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/90 flex items-center gap-2 text-sm font-medium active:scale-95 transition-all cursor-pointer"
               >
-                <CalendarPlus className="w-4 h-4" />
-                <span>+ Event</span>
+                <CalendarPlus className="w-4 h-4 text-sky-300" />
+                <span>New Event</span>
               </button>
 
               <button
@@ -327,22 +315,20 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
                   setAddModalMode('reminder');
                   setShowAddModal(true);
                 }}
-                className="h-11 px-3.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-400/30 flex items-center gap-1.5 text-xs font-bold active:scale-95 transition-all cursor-pointer"
-                title="Add Reminder"
+                className="min-h-[44px] px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/90 flex items-center gap-2 text-sm font-medium active:scale-95 transition-all cursor-pointer"
               >
-                <CheckSquare className="w-4 h-4" />
-                <span>+ Reminder</span>
+                <CheckSquare className="w-4 h-4 text-sky-300" />
+                <span>New Reminder</span>
               </button>
             </div>
 
-            {/* Dismiss Button */}
             <button
               type="button"
               onClick={onClose}
-              className="h-11 px-7 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-sky-500/30 flex items-center gap-2 active:scale-95 transition-all cursor-pointer"
+              className="min-h-[44px] px-6 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-sm flex items-center gap-2 active:scale-95 transition-all cursor-pointer"
             >
-              <Check className="w-4 h-4 stroke-[3]" />
-              <span>Dismiss</span>
+              <Check className="w-4 h-4 stroke-[2.5]" />
+              <span>Done</span>
             </button>
           </div>
         </div>

@@ -71,11 +71,25 @@ function extractReleaseNotes() {
   ];
 }
 
+function extractAppVersion(fallbackVersion) {
+  try {
+    const versionTsPath = path.resolve(__dirname, '..', 'src', 'constants', 'version.ts');
+    if (fs.existsSync(versionTsPath)) {
+      const content = fs.readFileSync(versionTsPath, 'utf-8');
+      const match = content.match(/export const APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+      if (match && match[1]) {
+        return match[1].trim();
+      }
+    }
+  } catch {}
+  return fallbackVersion;
+}
+
 function generateVersion() {
   const rootDir = path.resolve(__dirname, '..');
   const pkgPath = path.join(rootDir, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-  const version = pkg.version || '3.1.0';
+  const version = extractAppVersion(pkg.version || '3.8.0');
 
   const gitInfo = getGitInfo();
 
@@ -112,7 +126,7 @@ function generateVersion() {
     gitCommit: gitInfo.commit,
     gitBranch: gitInfo.branch,
     nodeVersion: process.version,
-    releaseDate: 'October 2026',
+    releaseDate: (releaseNotes[0] && releaseNotes[0].releaseDate) || 'December 2026',
     currentRelease: releaseNotes[0] || null,
     releaseNotes,
   };

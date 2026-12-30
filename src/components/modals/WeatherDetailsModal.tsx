@@ -5,7 +5,7 @@ import {
   HourlyPoint,
 } from "../../types/config";
 import { WeatherIcon } from "../widgets/WeatherIcon";
-import { X, Cloud, Droplets, ArrowUp, ArrowDown, Info } from "lucide-react";
+import { X, Cloud, Droplets, Info } from "lucide-react";
 
 interface WeatherDetailsModalProps {
   isOpen: boolean;
@@ -289,45 +289,40 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Detailed Weather Conditions"
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-2xl flex items-center justify-center p-2 sm:p-4 select-none animate-fadeIn"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 select-none"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-2xl max-h-[92vh] bg-slate-950/95 text-white rounded-3xl border border-white/10 shadow-2xl flex flex-col overflow-hidden"
+        className="hig-sheet-surface hig-sheet-enter relative w-full max-w-2xl max-h-[90vh] text-white rounded-[24px] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ============================================================ */}
-        {/* HEADER BAR                                                  */}
+        {/* HEADER BAR                                                   */}
         {/* ============================================================ */}
-        <div className="shrink-0 px-4 pt-4 pb-2 border-b border-white/10 flex items-center justify-between">
+        <div className="shrink-0 px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3">
+          <div className="w-11" aria-hidden="true" />
+
+          <div className="flex items-center gap-2 min-w-0">
+            <Cloud className="w-4 h-4 text-sky-300 shrink-0" />
+            <h2 className="text-base font-semibold tracking-tight text-white truncate">
+              Conditions
+            </h2>
+          </div>
+
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white/80 hover:text-white transition-all flex items-center justify-center cursor-pointer"
-            title="Close detailed weather overlay"
+            className="min-w-[44px] min-h-[44px] rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:scale-95 text-white/80 hover:text-white transition-all flex items-center justify-center cursor-pointer shrink-0"
+            aria-label="Close"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
-
-          <div className="flex items-center gap-2">
-            <Cloud className="w-4 h-4 text-white/90" />
-            <h2 className="text-sm font-bold tracking-wide text-white">
-              Conditions
-            </h2>
-            {weather.modelSource && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] bg-sky-500/15 text-sky-300 border border-sky-500/30 font-medium">
-                {weather.modelSource}
-              </span>
-            )}
-          </div>
-
-          <div className="w-8" />
         </div>
 
         {/* ============================================================ */}
         {/* DAY SELECTOR STRIP (Apple Weather Style)                     */}
         {/* ============================================================ */}
-        <div className="shrink-0 px-3 pt-3 pb-2 border-b border-white/5 bg-slate-900/40">
+        <div className="shrink-0 px-4 pt-3 pb-2.5 border-b border-white/[0.08] bg-white/[0.02]">
           <div className="flex items-center justify-between gap-1 overflow-x-auto scrollbar-none px-1">
             {days.slice(0, 8).map((dayItem, idx) => {
               const isSelected = selectedDayIndex === idx;
@@ -340,27 +335,27 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
                     setSelectedDayIndex(idx);
                     setActiveScrubHour(null);
                   }}
-                  className="flex flex-col items-center gap-1 py-1 px-2 rounded-xl transition-all cursor-pointer group"
+                  className="min-w-[44px] min-h-[54px] flex flex-col items-center justify-center gap-1 py-1 px-1.5 rounded-xl transition-all cursor-pointer group"
                 >
                   <span
                     className={`text-[11px] font-medium transition-colors ${
                       isSelected
-                        ? "text-white font-bold"
+                        ? "text-white font-semibold"
                         : isCurrentDay
-                          ? "text-sky-400"
-                          : "text-slate-400 group-hover:text-slate-200"
+                          ? "text-sky-300"
+                          : "text-white/50 group-hover:text-white/80"
                     }`}
                   >
                     {dayItem.dayInitial ||
                       (dayItem.dayName ? dayItem.dayName[0] : "")}
                   </span>
                   <div
-                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs transition-all font-mono ${
+                    className={`hig-tabular w-8 h-8 rounded-full flex items-center justify-center text-xs transition-all ${
                       isSelected
-                        ? "bg-sky-400 text-slate-950 font-black shadow-md shadow-sky-400/30 scale-105"
+                        ? "bg-sky-400 text-slate-950 font-semibold"
                         : isCurrentDay
-                          ? "text-sky-400 font-bold border border-sky-400/50 group-hover:bg-white/10"
-                          : "text-slate-300 font-medium group-hover:bg-white/10"
+                          ? "text-sky-300 font-semibold border border-sky-400/45 group-hover:bg-white/10"
+                          : "text-white/80 font-medium group-hover:bg-white/10"
                     }`}
                   >
                     {dayItem.dayNum ||
@@ -373,7 +368,7 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
             })}
           </div>
 
-          <p className="text-center text-xs text-slate-300 font-medium mt-1">
+          <p className="text-center text-xs text-white/65 font-medium mt-1">
             {fullDateTitle}
           </p>
         </div>
@@ -381,12 +376,12 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
         {/* ============================================================ */}
         {/* SCROLLABLE DETAIL BODY                                       */}
         {/* ============================================================ */}
-        <div className="flex-1 overflow-y-auto scrollbar-thin px-4 py-4 space-y-5">
+        <div className="flex-1 overflow-y-auto scrollbar-thin px-5 py-4 space-y-4">
           {/* Hero Temperature & Condition */}
-          <div className="flex items-start justify-between">
+          <div className="flex items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-3">
-                <span className="text-4xl sm:text-5xl font-light tracking-tight text-white font-mono">
+                <span className="hig-tabular text-4xl sm:text-5xl font-light tracking-tight text-white">
                   {displayTemp !== undefined ? `${displayTemp}°` : "--"}
                 </span>
                 <WeatherIcon
@@ -394,15 +389,15 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
                   className="w-10 h-10 sm:w-12 sm:h-12 drop-shadow-md"
                 />
               </div>
-              <div className="flex items-center gap-2 mt-1 text-xs text-slate-400 font-medium">
-                <span>H:{selectedDay?.maxTemp}°</span>
-                <span>L:{selectedDay?.minTemp}°</span>
+              <div className="hig-tabular flex items-center gap-2 mt-1 text-xs text-white/60 font-medium">
+                <span>H: {selectedDay?.maxTemp}°</span>
+                <span>L: {selectedDay?.minTemp}°</span>
                 <span aria-hidden="true">·</span>
-                <span className="text-slate-300 font-semibold">
+                <span className="text-white/85 font-medium">
                   {displayPoint?.condition || selectedDay?.condition}
                 </span>
                 {activeScrubHour !== null && (
-                  <span className="text-sky-400 font-mono">
+                  <span className="text-sky-300">
                     ({displayPoint?.hourLabel})
                   </span>
                 )}
@@ -410,10 +405,10 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
             </div>
 
             <div className="text-right">
-              <span className="text-xs text-slate-400 uppercase font-mono tracking-wider">
+              <span className="text-xs text-white/55 font-medium">
                 {weather.tempUnit === "°F" ? "Fahrenheit (°F)" : "Celsius (°C)"}
               </span>
-              <p className="text-xs text-slate-500 font-medium">
+              <p className="text-xs text-white/45 font-medium mt-0.5">
                 {weather.city}
               </p>
             </div>
@@ -422,7 +417,7 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
           {/* ============================================================ */}
           {/* HOURLY TEMPERATURE SPLINE CHART (SVG)                        */}
           {/* ============================================================ */}
-          <div className="bg-slate-900/60 rounded-2xl p-3 border border-white/10">
+          <div className="bg-white/[0.04] rounded-2xl p-3.5 border border-white/[0.08]">
             {/* Hour Condition Icons Row */}
             <div
               className="grid grid-cols-8 text-center mb-1.5"
@@ -607,15 +602,17 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
                     <circle
                       cx={points[currentHour].x}
                       cy={points[currentHour].y}
-                      r="6"
+                      r="7"
                       fill="#38bdf8"
-                      className="animate-pulse"
+                      opacity="0.28"
                     />
                     <circle
                       cx={points[currentHour].x}
                       cy={points[currentHour].y}
-                      r="2.5"
+                      r="3.5"
                       fill="#ffffff"
+                      stroke="#38bdf8"
+                      strokeWidth="2"
                     />
                   </g>
                 )}
@@ -691,15 +688,15 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
             </div>
 
             {/* Segmented Actual vs Feels Like Toggle */}
-            <div className="mt-4 pt-3 border-t border-white/10">
-              <div className="w-full max-w-xs mx-auto p-1 bg-white/10 rounded-xl flex items-center gap-1">
+            <div className="mt-4 pt-3.5 border-t border-white/[0.08]">
+              <div className="w-full max-w-xs mx-auto p-1 bg-white/[0.08] rounded-full flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setTempMode("actual")}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`flex-1 min-h-[38px] text-xs font-semibold rounded-full transition-all cursor-pointer ${
                     tempMode === "actual"
-                      ? "bg-white text-slate-950 shadow-md"
-                      : "text-slate-300 hover:text-white"
+                      ? "bg-white text-slate-950 shadow-sm"
+                      : "text-white/70 hover:text-white"
                   }`}
                 >
                   Actual
@@ -707,20 +704,20 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setTempMode("feels_like")}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`flex-1 min-h-[38px] text-xs font-semibold rounded-full transition-all cursor-pointer ${
                     tempMode === "feels_like"
-                      ? "bg-white text-slate-950 shadow-md"
-                      : "text-slate-300 hover:text-white"
+                      ? "bg-white text-slate-950 shadow-sm"
+                      : "text-white/70 hover:text-white"
                   }`}
                 >
                   Feels Like
                 </button>
               </div>
 
-              <p className="text-center text-[11px] text-slate-400 mt-1.5">
+              <p className="text-center text-xs text-white/55 mt-2">
                 {tempMode === "actual"
-                  ? "The actual temperature."
-                  : "What the temperature feels like as a result of humidity, sunlight or wind."}
+                  ? "The actual measured temperature."
+                  : "What the temperature feels like with humidity, sunlight, and wind."}
               </p>
             </div>
           </div>
@@ -728,23 +725,23 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
           {/* ============================================================ */}
           {/* CHANCE OF PRECIPITATION SECTION                              */}
           {/* ============================================================ */}
-          <div className="bg-slate-900/60 rounded-2xl p-4 border border-white/10">
+          <div className="bg-white/[0.04] rounded-2xl p-4 border border-white/[0.08]">
             <div className="flex items-center justify-between mb-2">
               <div>
-                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-                  <Droplets className="w-3.5 h-3.5 text-sky-400" />
+                <h3 className="text-sm font-semibold text-white flex items-center gap-1.5">
+                  <Droplets className="w-4 h-4 text-sky-300" />
                   <span>Chance of Precipitation</span>
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="hig-tabular text-xs text-white/55 mt-0.5">
                   {selectedDay?.dayName}&apos;s chance:{" "}
-                  <span className="text-sky-300 font-bold">
+                  <span className="text-sky-300 font-semibold">
                     {selectedDay?.precipitationProb}%
                   </span>
                 </p>
               </div>
               {selectedDay?.precipitationAmount !== undefined &&
                 selectedDay.precipitationAmount > 0 && (
-                  <span className="text-xs font-mono text-slate-300 bg-white/5 px-2 py-0.5 rounded-md border border-white/10">
+                  <span className="hig-tabular text-xs text-white/70 font-medium">
                     {selectedDay.precipitationAmount} mm total
                   </span>
                 )}
@@ -905,32 +902,32 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
           </div>
 
           {/* ============================================================ */}
-          {/* SUMMARY CARDS (Apple Weather Screen 4)                       */}
+          {/* SUMMARY CARDS                                                */}
           {/* ============================================================ */}
           <div className="space-y-3">
-            {/* 1. Precipitation Totals Card */}
-            <div className="bg-slate-900/60 rounded-2xl p-4 border border-white/10 space-y-3">
-              <h4 className="text-xs uppercase tracking-wider font-bold text-slate-400">
+            {/* 1. Precipitation Totals */}
+            <div className="bg-white/[0.04] rounded-2xl p-4 border border-white/[0.08] space-y-3">
+              <h4 className="text-xs font-semibold text-white/60">
                 Precipitation Totals
               </h4>
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between pb-2 border-b border-white/5">
-                  <div className="flex items-center gap-2 text-slate-300">
+              <div className="divide-y divide-white/[0.07] text-xs">
+                <div className="flex items-center justify-between pb-2.5">
+                  <div className="flex items-center gap-2 text-white/75">
                     <span className="w-2 h-2 rounded-full bg-sky-400" />
-                    <span>LAST 24 HOURS</span>
+                    <span>Last 24 hours</span>
                   </div>
-                  <span className="font-mono font-bold text-white">
+                  <span className="hig-tabular font-semibold text-white">
                     {weather.past24hPrecipitation !== undefined
                       ? `${weather.past24hPrecipitation} mm`
                       : "0 mm"}
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-slate-300">
+                <div className="flex items-center justify-between pt-2.5">
+                  <div className="flex items-center gap-2 text-white/75">
                     <span className="w-2 h-2 rounded-full bg-sky-400" />
-                    <span>NEXT 24 HOURS</span>
+                    <span>Next 24 hours</span>
                   </div>
-                  <span className="font-mono font-bold text-white">
+                  <span className="hig-tabular font-semibold text-white">
                     {weather.next24hPrecipitation !== undefined
                       ? `${weather.next24hPrecipitation} mm`
                       : `${selectedDay?.precipitationAmount || 0} mm`}
@@ -939,54 +936,54 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
               </div>
             </div>
 
-            {/* 2. Forecast Summary Prose Card */}
-            <div className="bg-slate-900/60 rounded-2xl p-4 border border-white/10 space-y-2">
-              <h4 className="text-xs uppercase tracking-wider font-bold text-slate-400">
+            {/* 2. Forecast Summary */}
+            <div className="bg-white/[0.04] rounded-2xl p-4 border border-white/[0.08] space-y-2">
+              <h4 className="text-xs font-semibold text-white/60">
                 Forecast Narrative
               </h4>
-              <p className="text-xs text-slate-200 leading-relaxed">
+              <p className="text-sm text-white/85 leading-relaxed">
                 {selectedDay?.summaryText ||
                   `${weather.temp}° now and ${weather.condition.toLowerCase()}. Today's temperature range is from ${selectedDay?.minTemp}° to ${selectedDay?.maxTemp}°.`}
               </p>
             </div>
 
-            {/* 3. Daily Comparison Card */}
-            <div className="bg-slate-900/60 rounded-2xl p-4 border border-white/10 space-y-3">
-              <h4 className="text-xs uppercase tracking-wider font-bold text-slate-400">
+            {/* 3. Daily Comparison */}
+            <div className="bg-white/[0.04] rounded-2xl p-4 border border-white/[0.08] space-y-3">
+              <h4 className="text-xs font-semibold text-white/60">
                 Daily Comparison
               </h4>
-              <p className="text-xs text-slate-300">{comparisonText}</p>
+              <p className="text-xs text-white/75">{comparisonText}</p>
 
-              <div className="space-y-2 pt-1">
+              <div className="space-y-2.5 pt-1">
                 {/* Today range bar */}
-                <div className="flex items-center gap-3 text-xs">
-                  <span className="w-16 text-slate-400 font-medium">Today</span>
-                  <span className="font-mono text-slate-300 w-6 text-right">
+                <div className="hig-tabular flex items-center gap-3 text-xs">
+                  <span className="w-16 text-white/65 font-medium">Today</span>
+                  <span className="text-white/75 w-7 text-right">
                     {selectedDay?.minTemp}°
                   </span>
-                  <div className="flex-1 h-1.5 bg-slate-800 rounded-full relative overflow-hidden">
-                    <div className="absolute inset-0 bg-gradient-to-r from-sky-400 to-teal-400 rounded-full" />
+                  <div className="flex-1 h-1.5 bg-white/10 rounded-full relative overflow-hidden">
+                    <div className="absolute inset-0 bg-gradient-to-r from-sky-400 to-teal-300 rounded-full" />
                   </div>
-                  <span className="font-mono text-slate-300 w-6">
+                  <span className="text-white font-medium w-7">
                     {selectedDay?.maxTemp}°
                   </span>
                 </div>
 
                 {/* Yesterday range bar */}
                 {selectedDay?.yesterdayMaxTemp !== undefined && (
-                  <div className="flex items-center gap-3 text-xs">
-                    <span className="w-16 text-slate-400 font-medium">
+                  <div className="hig-tabular flex items-center gap-3 text-xs">
+                    <span className="w-16 text-white/55 font-medium">
                       Yesterday
                     </span>
-                    <span className="font-mono text-slate-400 w-6 text-right">
+                    <span className="text-white/55 w-7 text-right">
                       {selectedDay.yesterdayMinTemp !== undefined
                         ? `${selectedDay.yesterdayMinTemp}°`
                         : "--"}
                     </span>
-                    <div className="flex-1 h-1.5 bg-slate-800 rounded-full relative overflow-hidden">
-                      <div className="absolute inset-0 bg-gradient-to-r from-teal-500/70 to-sky-500/70 rounded-full" />
+                    <div className="flex-1 h-1.5 bg-white/10 rounded-full relative overflow-hidden">
+                      <div className="absolute inset-0 bg-white/30 rounded-full" />
                     </div>
-                    <span className="font-mono text-slate-400 w-6">
+                    <span className="text-white/65 w-7">
                       {selectedDay.yesterdayMaxTemp}°
                     </span>
                   </div>
@@ -994,32 +991,35 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
               </div>
             </div>
 
-            {/* 4. About Feels Like Note */}
-            <div className="bg-slate-900/40 rounded-2xl p-4 border border-white/5 space-y-1 text-slate-400 text-xs">
-              <h4 className="font-semibold text-slate-300 flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-sky-400" />
+            {/* 4. About Feels Like */}
+            <div className="bg-white/[0.03] rounded-2xl p-4 border border-white/[0.06] space-y-1.5 text-white/60 text-xs">
+              <h4 className="font-semibold text-white/80 flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-sky-300" />
                 <span>About Feels Like Temperature</span>
               </h4>
-              <p className="leading-relaxed text-[11px] text-slate-400">
+              <p className="leading-relaxed text-xs text-white/55">
                 Feels Like conveys how warm or cold it feels and can be
-                different from the actual temperature. The Feels Like
-                temperature is affected by humidity, sunlight, and wind.
+                different from the actual temperature based on humidity,
+                sunlight, and wind.
               </p>
             </div>
 
             {/* 5. Forecast Model & Source Attribution */}
-            <div className="bg-slate-900/40 rounded-2xl p-4 border border-white/5 space-y-1 text-slate-400 text-xs">
+            <div className="bg-white/[0.03] rounded-2xl p-4 border border-white/[0.06] space-y-1.5 text-white/60 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <h4 className="font-semibold text-slate-300 flex items-center gap-1.5">
-                  <Cloud className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Forecast Model & Provider</span>
+                <h4 className="font-semibold text-white/80 flex items-center gap-1.5">
+                  <Cloud className="w-3.5 h-3.5 text-sky-300" />
+                  <span>Forecast Model &amp; Provider</span>
                 </h4>
-                <span className="text-[10px] text-sky-300 font-mono font-bold bg-sky-950/60 px-2 py-0.5 rounded-full border border-sky-500/25">
-                  {weather.modelSource || 'UK Met Office (UKV 2km)'}
+                <span className="text-xs text-sky-300 font-medium">
+                  {weather.modelSource || "UK Met Office (UKV 2km)"}
                 </span>
               </div>
-              <p className="leading-relaxed text-[11px] text-slate-400">
-                Weather predictions are provided by open meteorological data via Open-Meteo. In the UK and Ireland, high-resolution UK Met Office (UKV 2km) convective models are prioritized to match official UK Met Office forecasts.
+              <p className="leading-relaxed text-xs text-white/55">
+                Weather predictions are provided by open meteorological data via
+                Open-Meteo. In the UK and Ireland, high-resolution UK Met Office
+                (UKV 2km) convective models are prioritized to match official UK
+                Met Office forecasts.
               </p>
             </div>
           </div>

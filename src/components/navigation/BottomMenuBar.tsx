@@ -1,15 +1,40 @@
 import React, { useState, useEffect } from 'react';
-import { Home, Calendar, Settings, Maximize2, Minimize2, Sparkles, RefreshCw, PartyPopper, Star, Gift, Zap, Music, Keyboard } from 'lucide-react';
+import {
+  Home,
+  Calendar,
+  Settings,
+  Maximize2,
+  Minimize2,
+  MoonStar,
+  RefreshCw,
+  PartyPopper,
+  Star,
+  Gift,
+  Zap,
+  Music,
+  Keyboard,
+} from 'lucide-react';
 
-export type NavigationTab = 'home' | 'calendar' | 'rewards' | 'advent' | 'home-assistant' | 'music-assistant' | 'settings';
+export type NavigationTab =
+  | 'home'
+  | 'calendar'
+  | 'rewards'
+  | 'advent'
+  | 'home-assistant'
+  | 'music-assistant'
+  | 'settings';
 
 interface BottomMenuBarProps {
   activeTab: NavigationTab;
   onSelectTab: (tab: NavigationTab) => void;
   format24?: boolean;
+  showCalendarTab?: boolean;
+  showRewardsTab?: boolean;
   showAdventTab?: boolean;
   showHomeAssistantTab?: boolean;
   showMusicAssistantTab?: boolean;
+  showPartyButton?: boolean;
+  showScreensaverButton?: boolean;
   showKeyboardButton?: boolean;
   onTriggerScreensaver?: () => void;
   onTriggerPartyMode?: () => void;
@@ -21,9 +46,13 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
   activeTab,
   onSelectTab,
   format24 = false,
+  showCalendarTab = true,
+  showRewardsTab = false,
   showAdventTab = false,
-  showHomeAssistantTab = true,
-  showMusicAssistantTab = true,
+  showHomeAssistantTab = false,
+  showMusicAssistantTab = false,
+  showPartyButton = false,
+  showScreensaverButton = false,
   showKeyboardButton = true,
   onTriggerScreensaver,
   onTriggerPartyMode,
@@ -38,9 +67,21 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
     const updateTime = () => {
       const now = new Date();
       if (format24) {
-        setTimeStr(now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }));
+        setTimeStr(
+          now.toLocaleTimeString(undefined, {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          })
+        );
       } else {
-        setTimeStr(now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true }));
+        setTimeStr(
+          now.toLocaleTimeString(undefined, {
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+          })
+        );
       }
     };
     updateTime();
@@ -48,15 +89,21 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
     return () => clearInterval(interval);
   }, [format24]);
 
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => {});
       setIsFullscreen(true);
-    } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-        setIsFullscreen(false);
-      }
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+      setIsFullscreen(false);
     }
   };
 
@@ -74,78 +121,61 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
   const navItems: Array<{
     id: NavigationTab;
     label: string;
-    icon: React.ReactNode;
+    icon: React.ComponentType<{ className?: string }>;
   }> = [
-    {
-      id: 'home',
-      label: 'Home',
-      icon: <Home className="w-5 h-5" />,
-    },
-    {
-      id: 'calendar',
-      label: 'Calendar',
-      icon: <Calendar className="w-5 h-5" />,
-    },
-    {
-      id: 'rewards',
-      label: 'Reward Chart',
-      icon: <Star className="w-5 h-5 text-amber-400" />,
-    },
+    { id: 'home', label: 'Home', icon: Home },
+    ...(showCalendarTab
+      ? [{ id: 'calendar' as NavigationTab, label: 'Calendar', icon: Calendar }]
+      : []),
+    ...(showRewardsTab
+      ? [{ id: 'rewards' as NavigationTab, label: 'Rewards', icon: Star }]
+      : []),
     ...(showAdventTab
-      ? [
-          {
-            id: 'advent' as NavigationTab,
-            label: 'Advent',
-            icon: <Gift className="w-5 h-5 text-emerald-400" />,
-          },
-        ]
+      ? [{ id: 'advent' as NavigationTab, label: 'Advent', icon: Gift }]
       : []),
     ...(showHomeAssistantTab
-      ? [
-          {
-            id: 'home-assistant' as NavigationTab,
-            label: 'Home Assistant',
-            icon: <Zap className="w-5 h-5 text-sky-400" />,
-          },
-        ]
+      ? [{ id: 'home-assistant' as NavigationTab, label: 'Home Assistant', icon: Zap }]
       : []),
     ...(showMusicAssistantTab
-      ? [
-          {
-            id: 'music-assistant' as NavigationTab,
-            label: 'Music Assistant',
-            icon: <Music className="w-5 h-5 text-emerald-400" />,
-          },
-        ]
+      ? [{ id: 'music-assistant' as NavigationTab, label: 'Music', icon: Music }]
       : []),
-    {
-      id: 'settings',
-      label: 'Settings',
-      icon: <Settings className="w-5 h-5" />,
-    },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
+  const hasLeadingUtilityButtons = Boolean(
+    (showPartyButton && onTriggerPartyMode) ||
+    (showScreensaverButton && onTriggerScreensaver) ||
+    (showKeyboardButton && onToggleKeyboard)
+  );
+
   return (
-    <nav 
+    <nav
       aria-label="Smart Display Navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 border-t border-white/10 px-3 md:px-6 py-2 md:py-2.5 flex items-center justify-between select-none shadow-2xl [transform:translateZ(0)]"
+      className="fixed bottom-2.5 md:bottom-3.5 left-3 right-3 md:left-5 md:right-5 z-40 pointer-events-none select-none flex items-center justify-between gap-2.5"
     >
-      {/* Navigation Items (Left / Center) */}
-      <div className="flex items-center gap-1.5 md:gap-2.5 overflow-x-auto scrollbar-none py-0.5">
+      {/* Primary Floating Liquid Glass Navigation Capsule */}
+      <div className="hig-liquid-glass pointer-events-auto rounded-full p-1.5 flex items-center gap-1 overflow-x-auto scrollbar-none min-w-0">
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
+          const IconComponent = item.icon;
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => onSelectTab(item.id)}
-              className={`relative flex flex-col md:flex-row items-center gap-1 md:gap-2 px-3 md:px-4 py-1.5 md:py-2 rounded-xl transition-all text-xs md:text-sm font-semibold tracking-wide whitespace-nowrap shrink-0 cursor-pointer ${
+              aria-current={isActive ? 'page' : undefined}
+              className={`min-h-[44px] px-3.5 md:px-4 rounded-full flex items-center gap-2 transition-[background-color,color,transform] duration-150 whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.97] ${
                 isActive
-                  ? 'bg-white text-black shadow-lg shadow-white/10 scale-105'
-                  : 'text-white/70 hover:text-white hover:bg-white/10 active:scale-95'
+                  ? 'bg-sky-400/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] border border-sky-300/30'
+                  : 'text-white/68 hover:text-white hover:bg-white/[0.08] border border-transparent'
               }`}
             >
-              {item.icon}
-              <span className="text-[11px] md:text-xs uppercase tracking-wider font-bold">
+              <IconComponent
+                className={`w-[18px] h-[18px] shrink-0 transition-colors ${
+                  isActive ? 'text-sky-300' : 'text-white/65'
+                }`}
+              />
+              <span className="text-[13px] font-medium tracking-[-0.01em] hidden sm:inline">
                 {item.label}
               </span>
             </button>
@@ -153,27 +183,31 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
         })}
       </div>
 
-      {/* Right Side: Live Clock, Refresh, Screensaver, Party Mode & Fullscreen Toggle */}
-      <div className="flex items-center gap-2.5 shrink-0 ml-4 border-l border-white/15 pl-4">
-        {onTriggerPartyMode && (
+      {/* Secondary Floating Liquid Glass System Utility Capsule */}
+      <div className="hig-liquid-glass pointer-events-auto rounded-full p-1.5 flex items-center gap-1 shrink-0">
+        {showPartyButton && onTriggerPartyMode && (
           <button
+            type="button"
             onClick={onTriggerPartyMode}
-            className="px-2.5 py-1.5 bg-gradient-to-r from-amber-500/25 to-pink-500/25 hover:from-amber-500/40 hover:to-pink-500/40 text-amber-200 hover:text-white rounded-lg transition-all flex items-center gap-1.5 text-xs font-bold border border-amber-400/40 shadow-sm active:scale-95 cursor-pointer group"
-            title="Launch Celebration & Party Screen"
+            className="min-h-[44px] px-3 rounded-full text-white/75 hover:text-white hover:bg-white/[0.09] transition-[background-color,color,transform] duration-150 flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap active:scale-[0.97] cursor-pointer"
+            title="Party Mode"
+            aria-label="Launch Party Mode"
           >
-            <PartyPopper className="w-3.5 h-3.5 text-amber-300 group-hover:rotate-12 transition-transform" />
-            <span className="hidden sm:inline">Party Mode</span>
+            <PartyPopper className="w-[18px] h-[18px] text-white/80 shrink-0" />
+            <span className="hidden xl:inline">Party</span>
           </button>
         )}
 
-        {onTriggerScreensaver && (
+        {showScreensaverButton && onTriggerScreensaver && (
           <button
+            type="button"
             onClick={onTriggerScreensaver}
-            className="px-2.5 py-1.5 bg-white/10 hover:bg-white/20 text-white/90 hover:text-white rounded-lg transition-all flex items-center gap-1.5 text-xs font-semibold border border-white/15 shadow-sm active:scale-95 cursor-pointer"
-            title="Display Screen Saver"
+            className="min-h-[44px] px-3 rounded-full text-white/75 hover:text-white hover:bg-white/[0.09] transition-[background-color,color,transform] duration-150 flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap active:scale-[0.97] cursor-pointer"
+            title="Screen Saver"
+            aria-label="Start Screen Saver"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span className="hidden sm:inline">Screen Saver</span>
+            <MoonStar className="w-[18px] h-[18px] text-white/80 shrink-0" />
+            <span className="hidden xl:inline">Screen Saver</span>
           </button>
         )}
 
@@ -184,7 +218,7 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
             onMouseDown={(e) => e.preventDefault()}
             onPointerDown={(e) => e.preventDefault()}
             onClick={onToggleKeyboard}
-            className="p-1.5 bg-white/10 hover:bg-white/20 text-sky-400 hover:text-sky-300 rounded-lg border border-white/15 shadow-sm transition-all active:scale-95 cursor-pointer flex items-center justify-center"
+            className="min-h-[44px] min-w-[44px] rounded-full text-sky-300 hover:text-sky-200 hover:bg-white/[0.09] transition-[background-color,color,transform] duration-150 active:scale-[0.96] cursor-pointer flex items-center justify-center"
             title="Toggle On-Screen Keyboard"
             aria-label="Toggle On-Screen Keyboard"
           >
@@ -193,29 +227,44 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
         )}
 
         {timeStr && (
-          <span className="text-sm md:text-base font-bold font-mono text-white/90 tracking-tight text-kiosk-shadow hidden md:inline">
-            {timeStr}
-          </span>
+          <div
+            className={`hidden lg:flex items-center pr-1.5 ${
+              hasLeadingUtilityButtons ? 'pl-2.5 ml-0.5 border-l border-white/12' : 'pl-3'
+            }`}
+          >
+            <span className="text-[14px] font-medium hig-tabular text-white/88 tracking-[-0.01em] whitespace-nowrap">
+              {timeStr}
+            </span>
+          </div>
         )}
 
         {onRefresh && (
           <button
+            type="button"
             onClick={handleRefreshClick}
             disabled={isRefreshing}
-            className="p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-all active:scale-95 disabled:opacity-50"
+            className="min-h-[44px] min-w-[44px] rounded-full text-white/70 hover:text-white hover:bg-white/[0.09] transition-[background-color,color,transform] duration-150 active:scale-[0.96] disabled:opacity-50 flex items-center justify-center cursor-pointer"
             title="Refresh Dashboard & Feeds"
             aria-label="Refresh Dashboard & Feeds"
           >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-sky-400' : ''}`} />
+            <RefreshCw
+              className={`w-[17px] h-[17px] ${isRefreshing ? 'animate-spin text-sky-300' : ''}`}
+            />
           </button>
         )}
 
         <button
+          type="button"
           onClick={toggleFullscreen}
-          className="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+          className="min-h-[44px] min-w-[44px] rounded-full text-white/65 hover:text-white hover:bg-white/[0.09] transition-[background-color,color,transform] duration-150 active:scale-[0.96] flex items-center justify-center cursor-pointer"
           title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+          aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
         >
-          {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          {isFullscreen ? (
+            <Minimize2 className="w-[17px] h-[17px]" />
+          ) : (
+            <Maximize2 className="w-[17px] h-[17px]" />
+          )}
         </button>
       </div>
     </nav>

@@ -7,14 +7,52 @@ export interface ReleaseNote {
   details: string[];
 }
 
-export const APP_VERSION = '3.6.0';
+export const APP_VERSION = '3.8.0';
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: 'v3.8.0',
+    releaseDate: 'December 2026',
+    title: 'Ambient Home Polish, Floating Live Now Playing, Phone Companion & Smart Auto-Dimming',
+    isCurrent: true,
+    highlights: [
+      'Subtle floating frosted-glass Live Now Playing bar on the Home screen powered directly by Music Assistant (port 8095), appearing only while music is actively playing',
+      'Upgraded /remote into a 3-tab Local Wi-Fi Phone Companion (Remote, Quick Settings, Keyboard) for switching wall views, modes, brightness, and settings from your phone',
+      'Smart Day, Evening & Night Auto-Dimming schedule that automatically softens wall display brightness across the day with manual override',
+      'Cleaner minimal ambient Home dashboard (removed duplicate top-right Party Mode pill and softened Daily Briefing trigger)',
+      'Music Assistant v2.7+ Long-Lived Access Token support, active queue & live radio stream detection, and instant Live Now Playing connection tester in Settings',
+    ],
+    details: [
+      'Floating Glass Live Now Playing Bar: Connects directly to Music Assistant on port 8095 (supporting both active player queues, speaker groups, and live radio streams) with album art, animated equalizer indicator, Previous/Play-Pause/Next buttons, and one-tap jump to the full Music Assistant tab.',
+      'Local Wi-Fi Phone Companion (/remote): Manage Lumina Home effortlessly from your phone or laptop on home Wi-Fi without fiddling at the wall screen—live wall screen switcher, Screen Saver, Party Mode, Daily Briefing, Now Playing controls, live brightness slider, auto-dimming & tab toggles, and full Raspberry Pi remote keyboard.',
+      'Smart Day / Evening / Night Auto-Dimming: Configure custom Day, Evening, and Night start times and brightness levels (with instant live sync between phone companion and full Display Settings) so the wall display stays crisp by morning and gentle at night.',
+      'Instant Sync via Live Wall Events: Changes saved from the phone companion or Settings push immediately to the wall display over local server-sent events with zero manual refreshes.',
+    ],
+  },
+  {
+    version: 'v3.7.0',
+    releaseDate: 'December 2026',
+    title: 'Home Assistant & Music Assistant Tabs, System Pi OS Keyboard & Resilient Briefings',
+    isCurrent: false,
+    highlights: [
+      'Dedicated full-screen Home Assistant and Music Assistant tabs in the bottom navigation bar with direct port 8095 Music Assistant support',
+      'Unobstructed embedded dashboards (removed floating controls overlay; tap the active tab or bottom tray refresh icon anytime to reload)',
+      'System-level Raspberry Pi OS keyboard integration auto-detecting Wayland and X11 with a dedicated icon in the bottom system tray',
+      'Local Wi-Fi credential typing & QR companion inside Home Assistant Settings for effortless login entry inside embedded frames',
+      'Upgraded Daily Smart Briefing AI integration with graceful offline fallback and automatic billing/quota cooldown',
+    ],
+    details: [
+      'Dedicated Home Assistant & Music Assistant Tabs: Separated Home Assistant and Music Assistant into clean full-screen bottom-bar tabs, connecting Music Assistant directly on port 8095 to avoid Home Assistant Ingress 401 iframe blocks.',
+      'System-Level Raspberry Pi Input: Auto-detects Wayland and X11 desktop sessions on Raspberry Pi to launch native OS keyboard overlays and inject keystrokes reliably into cross-origin login screens, accessible from a compact icon in the bottom system tray.',
+      'Centralized Setup & Typing Tools: Consolidated Home Assistant URL, Music Assistant URL, Pi OS keyboard controls, and the Local Wi-Fi QR code inside Settings → Home Assistant.',
+      'Resilient Daily Briefings: Migrated briefing synthesis to the modern Gemini Interactions API with automatic local template fallback and rate-limit/billing cooldown to keep logs clean.',
+    ],
+  },
   {
     version: 'v3.6.0',
     releaseDate: 'December 2026',
     title: 'Interactive Starlit Winter Village Advent Calendar',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'New 24-door Interactive Advent Calendar screen (Dec 1 to Christmas Eve) with strict local calendar date-locking',
       'Starlit Winter Village & Aurora visual theme with falling snow, twinkling stars, northern lights, and gliding sleigh animations',

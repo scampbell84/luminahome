@@ -447,15 +447,19 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
       {/* Gradient Vignette Layer */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/60 pointer-events-none" />
 
-      {/* Optional Photo Badge for iCloud Shared Album */}
+      {/* Optional Photo Caption for iCloud Shared Album */}
       {config.general.backgroundType === 'icloud_album' && activeICloudPhoto && mouseActive && (
-        <div className="absolute bottom-20 left-6 z-20 flex items-center gap-2 px-3 py-1 rounded-full bg-black/50 backdrop-blur-md border border-white/10 text-white/80 text-[11px] font-mono pointer-events-none transition-opacity">
-          <Camera className="w-3.5 h-3.5 text-sky-300" />
-          <span>
-            {albumInfo.title || 'iCloud Photos'} • {activeICloudIndex + 1}/{icloudPhotos.length}
+        <div
+          className={`absolute ${
+            config.news.enabled ? 'bottom-[126px] md:bottom-[134px]' : 'bottom-[82px] md:bottom-[90px]'
+          } left-5 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/45 backdrop-blur-md border border-white/10 text-white/75 text-[12px] pointer-events-none transition-opacity`}
+        >
+          <Camera className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+          <span className="hig-tabular">
+            {albumInfo.title || 'iCloud Photos'} · {activeICloudIndex + 1}/{icloudPhotos.length}
           </span>
           {activeICloudPhoto.caption && (
-            <span className="hidden sm:inline text-white/60 border-l border-white/20 pl-2 max-w-[200px] truncate">
+            <span className="hidden sm:inline text-white/55 border-l border-white/15 pl-2 max-w-[220px] truncate">
               {activeICloudPhoto.caption}
             </span>
           )}
@@ -463,15 +467,15 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
       )}
 
       {/* Main Kiosk Layout Container */}
-      <div className="relative z-10 w-full h-full flex flex-col justify-between p-4 md:p-6 lg:p-8 pb-28 md:pb-32 overflow-hidden">
-        {/* Minimal Ambient Briefing Trigger (Duplicate Party Mode pill removed from top chrome) */}
+      <div className="relative z-10 w-full h-full flex flex-col justify-between p-4 md:p-6 lg:p-8 pb-[96px] md:pb-[108px] overflow-hidden">
+        {/* Minimal Ambient Briefing Trigger (44px touch target, calm glass) */}
         {config.briefing?.enabled !== false && (
           config.briefing?.showInHeader ? (
             <div className="w-full mb-3 shrink-0">
               <SmartBriefingWidget onEventCreated={onRefreshConfig} />
             </div>
           ) : (
-            <div className="w-full flex justify-end items-center mb-1.5 shrink-0">
+            <div className="w-full flex justify-end items-center mb-2 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -484,10 +488,10 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
                   setBriefingSlotLabel(label);
                   setIsBriefingOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/25 hover:bg-slate-900/75 text-white/65 hover:text-white border border-white/10 backdrop-blur-md transition-all active:scale-95 cursor-pointer text-xs font-medium"
-                title="Open Daily Summary Briefing Overlay"
+                className="min-h-[44px] flex items-center gap-2 px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/85 hover:text-white border border-white/12 backdrop-blur-md transition-[background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer text-[13px] font-medium whitespace-nowrap"
+                title="Open Daily Summary Briefing"
               >
-                <Sparkles className="w-3.5 h-3.5 text-amber-300/85" />
+                <Sparkles className="w-4 h-4 text-sky-300" />
                 <span>Briefing</span>
               </button>
             </div>
@@ -594,22 +598,22 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
       <NowPlayingBar
         enabled={config.homeAssistant?.showNowPlayingBar !== false}
         hasNewsTicker={config.news.enabled}
+        configKey={`${config.homeAssistant?.musicAssistantUrl || ''}|${config.homeAssistant?.musicAssistantToken ? 'tok' : 'none'}`}
         onOpenMusicAssistant={onOpenMusicAssistant}
       />
 
-      {/* Docked News Ticker (Sits directly above the bottom menu buttons) */}
+      {/* Floating Glass News Ticker (Cleanly clears the Floating Liquid Glass Dock) */}
       {config.news.enabled && (
-        <div className="fixed bottom-[49px] md:bottom-[52px] left-0 right-0 z-30 shadow-lg">
+        <div className="fixed bottom-[76px] md:bottom-[82px] left-3 right-3 md:left-5 md:right-5 z-30">
           <NewsWidget config={config.news} />
         </div>
       )}
 
-
-      {/* Network dropout silent indicator badge (only if disconnected) */}
+      {/* Network dropout quiet status capsule (only if disconnected) */}
       {!isOnline && (
-        <div className="fixed bottom-3 left-3 z-50 bg-rose-950/80 text-rose-300 border border-rose-600/50 px-3 py-1 rounded-full text-xs flex items-center gap-2 backdrop-blur-md animate-pulse">
-          <AlertCircle className="w-3.5 h-3.5" />
-          <span>Reconnecting to Lumina Home Server...</span>
+        <div className="fixed top-4 left-4 z-50 bg-rose-950/90 text-rose-200 border border-rose-500/40 px-3.5 py-2 rounded-full text-[12px] font-medium flex items-center gap-2 backdrop-blur-md shadow-lg">
+          <AlertCircle className="w-4 h-4 text-rose-300 shrink-0" />
+          <span>Reconnecting to Lumina Home…</span>
         </div>
       )}
 

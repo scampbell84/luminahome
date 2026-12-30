@@ -19,12 +19,14 @@ export interface NowPlayingState {
 interface NowPlayingBarProps {
   enabled?: boolean;
   hasNewsTicker?: boolean;
+  configKey?: string;
   onOpenMusicAssistant?: () => void;
 }
 
 export const NowPlayingBar: React.FC<NowPlayingBarProps> = ({
   enabled = true,
   hasNewsTicker = false,
+  configKey = '',
   onOpenMusicAssistant,
 }) => {
   const [track, setTrack] = useState<NowPlayingState | null>(null);
@@ -70,7 +72,7 @@ export const NowPlayingBar: React.FC<NowPlayingBarProps> = ({
         window.clearTimeout(timerRef.current);
       }
     };
-  }, [enabled, pollNowPlaying]);
+  }, [enabled, configKey, pollNowPlaying]);
 
   const sendCommand = async (command: 'play_pause' | 'next' | 'previous') => {
     if (!track?.playerId || sendingCmd) return;
@@ -92,36 +94,39 @@ export const NowPlayingBar: React.FC<NowPlayingBarProps> = ({
   };
 
   // Appear ONLY when music is actively playing (keeps Home screen minimal & hands-off)
-  if (!enabled || !track || !track.isPlaying || !track.title) {
+  if (!enabled || !track || !track.isPlaying) {
     return null;
   }
 
+  const displayTitle = track.title || (track.playerName ? `Playing on ${track.playerName}` : 'Now Playing');
+
   const bottomOffsetClass = hasNewsTicker
-    ? 'bottom-[94px] md:bottom-[100px]'
-    : 'bottom-[62px] md:bottom-[68px]';
+    ? 'bottom-[120px] md:bottom-[128px]'
+    : 'bottom-[78px] md:bottom-[86px]';
 
   return (
     <div
-      className={`fixed ${bottomOffsetClass} left-1/2 -translate-x-1/2 z-30 w-[min(560px,calc(100vw-32px))] pointer-events-auto animate-in fade-in slide-in-from-bottom-3 duration-300`}
+      className={`fixed ${bottomOffsetClass} left-1/2 -translate-x-1/2 z-[38] w-[min(540px,calc(100vw-32px))] pointer-events-auto hig-sheet-enter`}
     >
-      <div className="flex items-center gap-3 px-3 py-2 rounded-2xl bg-slate-950/75 backdrop-blur-2xl border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.65)]">
+      <div className="hig-liquid-glass flex items-center gap-3 pl-2.5 pr-2 py-2 rounded-full">
         {/* Tap Artwork + Track Metadata to Open Full Music Assistant */}
         <button
           type="button"
           onClick={onOpenMusicAssistant}
-          className="flex items-center gap-3 min-w-0 flex-1 text-left group cursor-pointer rounded-xl focus:outline-none"
+          className="flex items-center gap-3 min-w-0 flex-1 text-left group cursor-pointer rounded-full pr-2 min-h-[44px]"
           title="Open Music Assistant"
         >
-          <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-emerald-500/15 border border-white/10 shrink-0 flex items-center justify-center">
+          <div className="relative w-11 h-11 rounded-full overflow-hidden bg-white/[0.08] border border-white/15 shrink-0 flex items-center justify-center">
             {track.artworkUrl && !artworkError ? (
               <img
                 src={track.artworkUrl}
-                alt={track.title}
+                alt={displayTitle}
+                referrerPolicy="no-referrer"
                 onError={() => setArtworkError(true)}
                 className="w-full h-full object-cover"
               />
             ) : (
-              <Music className="w-5 h-5 text-emerald-300" />
+              <Music className="w-5 h-5 text-sky-300" />
             )}
           </div>
 
@@ -132,30 +137,30 @@ export const NowPlayingBar: React.FC<NowPlayingBarProps> = ({
                 <span className="w-[2.5px] h-3 bg-emerald-300 rounded-full animate-pulse [animation-delay:150ms]" />
                 <span className="w-[2.5px] h-1.5 bg-emerald-400 rounded-full animate-pulse [animation-delay:300ms]" />
               </span>
-              <p className="text-sm font-semibold text-white truncate group-hover:text-emerald-200 transition-colors">
-                {track.title}
+              <p className="text-[14px] font-semibold text-white truncate tracking-[-0.01em] group-hover:text-sky-200 transition-colors">
+                {displayTitle}
               </p>
             </div>
-            <p className="text-xs text-slate-300/85 truncate mt-0.5">
+            <p className="text-[12px] text-white/65 truncate mt-0.5">
               {track.artist || track.album || 'Playing'}
               {track.playerName ? (
-                <span className="text-slate-400"> · {track.playerName}</span>
+                <span className="text-white/45"> · {track.playerName}</span>
               ) : null}
             </p>
           </div>
         </button>
 
-        {/* Minimal Tactile Playback Controls */}
-        <div className="flex items-center gap-1 shrink-0 pl-1 border-l border-white/10">
+        {/* Minimal Tactile 44px Playback Controls */}
+        <div className="flex items-center gap-0.5 shrink-0 pl-1.5 border-l border-white/12">
           <button
             type="button"
             onClick={() => sendCommand('previous')}
             disabled={sendingCmd !== null}
             aria-label="Previous track"
             title="Previous track"
-            className="w-9 h-9 rounded-xl text-white/75 hover:text-white hover:bg-white/10 flex items-center justify-center transition-all active:scale-90 cursor-pointer disabled:opacity-50"
+            className="w-11 h-11 rounded-full text-white/75 hover:text-white hover:bg-white/10 flex items-center justify-center transition-[background-color,color,transform] duration-150 active:scale-[0.94] cursor-pointer disabled:opacity-50"
           >
-            <SkipBack className="w-4 h-4" />
+            <SkipBack className="w-[17px] h-[17px]" />
           </button>
 
           <button
@@ -164,12 +169,12 @@ export const NowPlayingBar: React.FC<NowPlayingBarProps> = ({
             disabled={sendingCmd !== null}
             aria-label={track.isPlaying ? 'Pause' : 'Play'}
             title={track.isPlaying ? 'Pause' : 'Play'}
-            className="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all active:scale-90 cursor-pointer disabled:opacity-50"
+            className="w-11 h-11 rounded-full bg-white/14 hover:bg-white/22 text-white flex items-center justify-center transition-[background-color,transform] duration-150 active:scale-[0.94] cursor-pointer disabled:opacity-50"
           >
             {track.isPlaying ? (
-              <Pause className="w-4 h-4 fill-current" />
+              <Pause className="w-[17px] h-[17px] fill-current" />
             ) : (
-              <Play className="w-4 h-4 fill-current ml-0.5" />
+              <Play className="w-[17px] h-[17px] fill-current ml-0.5" />
             )}
           </button>
 
@@ -179,9 +184,9 @@ export const NowPlayingBar: React.FC<NowPlayingBarProps> = ({
             disabled={sendingCmd !== null}
             aria-label="Next track"
             title="Next track"
-            className="w-9 h-9 rounded-xl text-white/75 hover:text-white hover:bg-white/10 flex items-center justify-center transition-all active:scale-90 cursor-pointer disabled:opacity-50"
+            className="w-11 h-11 rounded-full text-white/75 hover:text-white hover:bg-white/10 flex items-center justify-center transition-[background-color,color,transform] duration-150 active:scale-[0.94] cursor-pointer disabled:opacity-50"
           >
-            <SkipForward className="w-4 h-4" />
+            <SkipForward className="w-[17px] h-[17px]" />
           </button>
         </div>
       </div>

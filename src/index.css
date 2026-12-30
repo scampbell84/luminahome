@@ -172,6 +172,148 @@
   transform: translateZ(0);
 }
 
+/* ============================================================================
+   Apple Human Interface Guidelines (HIG) Material & Motion Primitives
+   - Functional Layer: .hig-liquid-glass (Floating Dock, Now Playing, Toasts)
+   - Content Layer: .hig-content-surface (Standard frosted dashboard widgets)
+   - Sheet Layer: .hig-sheet-surface (Unified Apple modal sheets)
+   ============================================================================ */
+
+.hig-liquid-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(22, 31, 48, 0.78) 0%,
+    rgba(11, 17, 29, 0.74) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.04),
+    0 18px 42px -12px rgba(0, 0, 0, 0.65),
+    0 4px 12px -2px rgba(0, 0, 0, 0.4);
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+@supports (backdrop-filter: blur(18px)) {
+  .hig-liquid-glass {
+    backdrop-filter: blur(18px) saturate(165%);
+    -webkit-backdrop-filter: blur(18px) saturate(165%);
+  }
+}
+
+.hig-content-surface {
+  background: rgba(11, 17, 29, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+    0 10px 30px -10px rgba(0, 0, 0, 0.45);
+  border-radius: 20px;
+  transform: translateZ(0);
+}
+
+@supports (backdrop-filter: blur(10px)) {
+  .hig-content-surface {
+    backdrop-filter: blur(10px) saturate(135%);
+    -webkit-backdrop-filter: blur(10px) saturate(135%);
+  }
+}
+
+.hig-sheet-surface {
+  background: linear-gradient(
+    180deg,
+    rgba(20, 28, 44, 0.96) 0%,
+    rgba(11, 16, 28, 0.98) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+    0 28px 70px -16px rgba(0, 0, 0, 0.78);
+  border-radius: 24px;
+  transform: translateZ(0);
+}
+
+@supports (backdrop-filter: blur(20px)) {
+  .hig-sheet-surface {
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+  }
+}
+
+.hig-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes hig-sheet-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.hig-sheet-enter {
+  animation: hig-sheet-in 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Accessible keyboard/remote focus ring */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.85);
+  outline-offset: 2px;
+}
+
+/* Apple HIG Settings Content Pane Harmonization */
+.hig-settings-pane {
+  font-variant-numeric: tabular-nums;
+}
+
+.hig-settings-pane .bg-slate-900\/80,
+.hig-settings-pane .bg-slate-900\/90,
+.hig-settings-pane .bg-slate-900 {
+  background-color: rgba(14, 21, 35, 0.76);
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+.hig-settings-pane .bg-slate-950,
+.hig-settings-pane .bg-slate-950\/80,
+.hig-settings-pane .bg-slate-950\/70,
+.hig-settings-pane .bg-slate-950\/60 {
+  background-color: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.hig-settings-pane input[type="text"],
+.hig-settings-pane input[type="url"],
+.hig-settings-pane input[type="number"],
+.hig-settings-pane input[type="password"],
+.hig-settings-pane input[type="time"],
+.hig-settings-pane input[type="date"],
+.hig-settings-pane select {
+  min-height: 42px;
+  border-radius: 12px;
+  background-color: rgba(7, 10, 16, 0.65);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.hig-settings-pane input[type="text"]:focus,
+.hig-settings-pane input[type="url"]:focus,
+.hig-settings-pane input[type="number"]:focus,
+.hig-settings-pane input[type="password"]:focus,
+.hig-settings-pane input[type="time"]:focus,
+.hig-settings-pane input[type="date"]:focus,
+.hig-settings-pane select:focus,
+.hig-settings-pane textarea:focus {
+  border-color: rgba(56, 189, 248, 0.6);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+}
+
 /* Marquee animation for RSS feed */
 @keyframes marquee {
   0% { transform: translateX(0%); }
@@ -624,6 +766,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-colon-pulse,
+  .hig-sheet-enter,
   .advent-snowflake,
   .advent-aurora,
   .advent-star,

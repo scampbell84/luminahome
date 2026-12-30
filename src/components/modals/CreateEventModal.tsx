@@ -110,6 +110,17 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
     setError(null);
   }, [isOpen, initialDate, initialMode, editingEvent]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -227,74 +238,78 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
     : '';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div 
-        className="w-full max-w-lg bg-slate-900/95 border border-white/20 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] text-white"
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={editingEvent ? 'Edit Event' : mode === 'reminder' ? 'New Reminder' : 'New Event'}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-black/65 backdrop-blur-md"
+      onClick={onClose}
+    >
+      <div
+        className="hig-sheet-surface hig-sheet-enter w-full max-w-lg rounded-[24px] overflow-hidden flex flex-col max-h-[90vh] text-white"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-white/5">
-          <div className="flex items-center gap-2.5">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center border shadow-sm ${
-              mode === 'reminder'
-                ? 'bg-purple-500/20 text-purple-400 border-purple-500/30'
-                : 'bg-sky-500/20 text-sky-400 border-sky-500/30'
-            }`}>
+        {/* Sheet Header */}
+        <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl flex items-center justify-center bg-sky-400/15 text-sky-300 border border-sky-300/20 shrink-0">
               {mode === 'reminder' ? <CheckSquare className="w-5 h-5" /> : <CalendarIcon className="w-5 h-5" />}
             </div>
-            <div>
-              <h3 className="text-base font-bold text-white tracking-wide">
-                {editingEvent ? 'Edit Calendar Event' : mode === 'reminder' ? 'Add Household Reminder' : 'Add Calendar Event'}
+            <div className="min-w-0">
+              <h3 className="text-base font-semibold text-white tracking-tight truncate">
+                {editingEvent ? 'Edit Event' : mode === 'reminder' ? 'New Reminder' : 'New Event'}
               </h3>
-              <p className="text-xs text-white/60">
-                {formattedDisplayDate || 'Direct Touch Entry'}
+              <p className="text-xs text-white/55 truncate">
+                {formattedDisplayDate || 'Schedule entry'}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             type="button"
-            className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-white/70 hover:text-white transition-all cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:scale-95 flex items-center justify-center text-white/80 hover:text-white transition-all cursor-pointer shrink-0"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Mode Selector Tabs (only when not editing existing event) */}
+        {/* Apple Segmented Mode Control (only when not editing existing event) */}
         {!editingEvent && (
-          <div className="px-5 pt-3 pb-1 border-b border-white/10 bg-black/20 flex gap-2">
-            <button
-              type="button"
-              onClick={() => setMode('event')}
-              className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                mode === 'event'
-                  ? 'bg-sky-500 text-white shadow-md'
-                  : 'bg-white/5 text-white/60 hover:text-white hover:bg-white/10'
-              }`}
-            >
-              <CalendarPlus className="w-4 h-4" />
-              <span>Calendar Event</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('reminder')}
-              className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                mode === 'reminder'
-                  ? 'bg-purple-600 text-white shadow-md'
-                  : 'bg-white/5 text-white/60 hover:text-white hover:bg-white/10'
-              }`}
-            >
-              <CheckSquare className="w-4 h-4" />
-              <span>To-Do Reminder</span>
-            </button>
+          <div className="px-6 pt-3.5 pb-1">
+            <div className="p-1 rounded-full bg-white/[0.07] border border-white/[0.08] flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setMode('event')}
+                className={`flex-1 min-h-[40px] px-3 rounded-full text-sm font-medium transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                  mode === 'event'
+                    ? 'bg-white text-slate-950 font-semibold shadow-sm'
+                    : 'text-white/70 hover:text-white'
+                }`}
+              >
+                <CalendarPlus className="w-4 h-4" />
+                <span>Event</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('reminder')}
+                className={`flex-1 min-h-[40px] px-3 rounded-full text-sm font-medium transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                  mode === 'reminder'
+                    ? 'bg-white text-slate-950 font-semibold shadow-sm'
+                    : 'text-white/70 hover:text-white'
+                }`}
+              >
+                <CheckSquare className="w-4 h-4" />
+                <span>Reminder</span>
+              </button>
+            </div>
           </div>
         )}
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4 flex-1">
+        <form onSubmit={handleSubmit} className="px-6 py-4 overflow-y-auto space-y-4 flex-1">
           {error && (
-            <div className="p-3 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-200 text-xs font-medium">
+            <div className="px-4 py-3 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs font-medium">
               {error}
             </div>
           )}
@@ -304,31 +319,38 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             <>
               {/* Quick Preset Chips */}
               <div>
-                <label className="block text-xs font-semibold text-white/70 mb-1.5 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                  Quick Presets
+                <label className="text-xs font-medium text-white/60 mb-2 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-sky-300" />
+                  <span>Quick Presets</span>
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {EVENT_PRESET_CATEGORIES.map((preset) => (
-                    <button
-                      type="button"
-                      key={preset.label}
-                      onClick={() => {
-                        setTitle(preset.label);
-                        setColor(preset.color);
-                      }}
-                      className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/15 active:scale-95 border border-white/10 text-xs text-left font-medium transition-all flex items-center gap-1.5 truncate cursor-pointer"
-                    >
-                      <span className="text-sm shrink-0">{preset.icon}</span>
-                      <span className="truncate">{preset.label}</span>
-                    </button>
-                  ))}
+                  {EVENT_PRESET_CATEGORIES.map((preset) => {
+                    const isSelected = title === preset.label;
+                    return (
+                      <button
+                        type="button"
+                        key={preset.label}
+                        onClick={() => {
+                          setTitle(preset.label);
+                          setColor(preset.color);
+                        }}
+                        className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-xs text-left font-medium transition-all active:scale-95 flex items-center gap-1.5 truncate cursor-pointer ${
+                          isSelected
+                            ? 'bg-sky-400/20 border-sky-300/40 text-white'
+                            : 'bg-white/[0.05] hover:bg-white/[0.11] border-white/[0.08] text-white/85'
+                        }`}
+                      >
+                        <span className="text-sm shrink-0">{preset.icon}</span>
+                        <span className="truncate">{preset.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* Title Input */}
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
+                <label className="block text-xs font-medium text-white/70 mb-1.5">
                   Event Title <span className="text-rose-400">*</span>
                 </label>
                 <input
@@ -336,7 +358,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g., Parent Teacher Conference"
-                  className="w-full h-12 px-3.5 rounded-xl bg-black/40 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-sky-400 text-sm font-medium"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/[0.06] border border-white/[0.12] text-white placeholder-white/35 focus:outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-400/25 text-sm font-normal"
                   required
                   autoFocus
                 />
@@ -345,33 +367,37 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               {/* Date & All Day */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block text-xs font-medium text-white/70 mb-1.5">
                     Date
                   </label>
                   <input
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-xl bg-black/40 border border-white/20 text-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+                    className="hig-tabular w-full min-h-[44px] px-3.5 rounded-xl bg-white/[0.06] border border-white/[0.12] text-white text-sm focus:outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-400/25"
                     required
                   />
                 </div>
                 <div className="flex flex-col justify-end">
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={allDay}
                     onClick={() => setAllDay(!allDay)}
-                    className={`h-11 px-3.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
+                    className={`min-h-[44px] px-3.5 rounded-xl border flex items-center justify-between gap-2 text-xs font-medium transition-all active:scale-95 cursor-pointer ${
                       allDay
-                        ? 'bg-sky-500/25 border-sky-400 text-sky-200'
-                        : 'bg-black/30 border-white/15 text-white/70 hover:text-white'
+                        ? 'bg-sky-400/15 border-sky-300/35 text-white'
+                        : 'bg-white/[0.05] border-white/[0.1] text-white/75 hover:text-white'
                     }`}
                   >
-                    <div className={`w-4 h-4 rounded border flex items-center justify-center ${
-                      allDay ? 'bg-sky-500 border-sky-400 text-white' : 'border-white/30'
-                    }`}>
-                      {allDay && <Check className="w-3 h-3 stroke-[3]" />}
-                    </div>
                     <span>All Day</span>
+                    <span
+                      className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                        allDay ? 'bg-sky-400 justify-end' : 'bg-white/20 justify-start'
+                      }`}
+                    >
+                      <span className="w-4 h-4 rounded-full bg-white shadow-sm" />
+                    </span>
                   </button>
                 </div>
               </div>
@@ -380,25 +406,27 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               {!allDay && (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-white/80 mb-1 flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-sky-400" /> Start Time
+                    <label className="text-xs font-medium text-white/70 mb-1.5 flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-white/45" />
+                      <span>Start Time</span>
                     </label>
                     <input
                       type="time"
                       value={startTime}
                       onChange={(e) => setStartTime(e.target.value)}
-                      className="w-full h-11 px-3 rounded-xl bg-black/40 border border-white/20 text-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+                      className="hig-tabular w-full min-h-[44px] px-3.5 rounded-xl bg-white/[0.06] border border-white/[0.12] text-white text-sm focus:outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-400/25"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-white/80 mb-1 flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-sky-400" /> End Time
+                    <label className="text-xs font-medium text-white/70 mb-1.5 flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-white/45" />
+                      <span>End Time</span>
                     </label>
                     <input
                       type="time"
                       value={endTime}
                       onChange={(e) => setEndTime(e.target.value)}
-                      className="w-full h-11 px-3 rounded-xl bg-black/40 border border-white/20 text-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+                      className="hig-tabular w-full min-h-[44px] px-3.5 rounded-xl bg-white/[0.06] border border-white/[0.12] text-white text-sm focus:outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-400/25"
                     />
                   </div>
                 </div>
@@ -406,36 +434,44 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
 
               {/* Location */}
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1 flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-white/50" /> Location (Optional)
+                <label className="text-xs font-medium text-white/70 mb-1.5 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-white/45" />
+                  <span>Location (Optional)</span>
                 </label>
                 <input
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="e.g., Community Hall, Living Room"
-                  className="w-full h-11 px-3.5 rounded-xl bg-black/40 border border-white/20 text-white placeholder-white/40 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/[0.06] border border-white/[0.12] text-white placeholder-white/35 text-sm focus:outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-400/25"
                 />
               </div>
 
               {/* Color Tag */}
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1.5 flex items-center gap-1">
-                  <Tag className="w-3 h-3 text-white/50" /> Color Accent
+                <label className="text-xs font-medium text-white/70 mb-1.5 flex items-center gap-1.5">
+                  <Tag className="w-3.5 h-3.5 text-white/45" />
+                  <span>Calendar Color</span>
                 </label>
-                <div className="flex items-center gap-2.5 flex-wrap">
+                <div className="flex items-center gap-1 flex-wrap">
                   {COLOR_OPTIONS.map((c) => (
                     <button
                       type="button"
                       key={c}
                       onClick={() => setColor(c)}
-                      className={`w-9 h-9 rounded-full transition-transform active:scale-90 flex items-center justify-center cursor-pointer ${
-                        color === c ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-900 scale-110' : 'opacity-80 hover:opacity-100'
-                      }`}
-                      style={{ backgroundColor: c }}
+                      className="w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
                       aria-label={`Select color ${c}`}
                     >
-                      {color === c && <Check className="w-4 h-4 text-white stroke-[3]" />}
+                      <span
+                        className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
+                          color === c
+                            ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-900 scale-110'
+                            : 'opacity-80 hover:opacity-100'
+                        }`}
+                        style={{ backgroundColor: c }}
+                      >
+                        {color === c && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -448,36 +484,43 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             <>
               {/* Quick Preset Reminder Chips */}
               <div>
-                <label className="block text-xs font-semibold text-white/70 mb-1.5 flex items-center gap-1.5">
-                  <Bell className="w-3.5 h-3.5 text-purple-400" />
-                  Quick Reminder Presets
+                <label className="text-xs font-medium text-white/60 mb-2 flex items-center gap-1.5">
+                  <Bell className="w-3.5 h-3.5 text-sky-300" />
+                  <span>Quick Presets</span>
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {REMINDER_PRESET_CATEGORIES.map((preset) => (
-                    <button
-                      type="button"
-                      key={preset.label}
-                      onClick={() => setReminderText(preset.label)}
-                      className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/15 active:scale-95 border border-white/10 text-xs text-left font-medium transition-all flex items-center gap-2 truncate cursor-pointer"
-                    >
-                      <span className="text-base shrink-0">{preset.icon}</span>
-                      <span className="truncate">{preset.label}</span>
-                    </button>
-                  ))}
+                  {REMINDER_PRESET_CATEGORIES.map((preset) => {
+                    const isSelected = reminderText === preset.label;
+                    return (
+                      <button
+                        type="button"
+                        key={preset.label}
+                        onClick={() => setReminderText(preset.label)}
+                        className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs text-left font-medium transition-all active:scale-95 flex items-center gap-2 truncate cursor-pointer ${
+                          isSelected
+                            ? 'bg-sky-400/20 border-sky-300/40 text-white'
+                            : 'bg-white/[0.05] hover:bg-white/[0.11] border-white/[0.08] text-white/85'
+                        }`}
+                      >
+                        <span className="text-base shrink-0">{preset.icon}</span>
+                        <span className="truncate">{preset.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* Reminder Text Field */}
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
-                  Reminder / Task Description <span className="text-rose-400">*</span>
+                <label className="block text-xs font-medium text-white/70 mb-1.5">
+                  Reminder <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
                   value={reminderText}
                   onChange={(e) => setReminderText(e.target.value)}
                   placeholder="e.g., Take out recycling bins before 8am"
-                  className="w-full h-12 px-3.5 rounded-xl bg-black/40 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-purple-400 text-sm font-medium"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/[0.06] border border-white/[0.12] text-white placeholder-white/35 focus:outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-400/25 text-sm font-normal"
                   required
                   autoFocus
                 />
@@ -485,46 +528,53 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
 
               {/* Target Date */}
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
-                  Target Date
+                <label className="block text-xs font-medium text-white/70 mb-1.5">
+                  Date
                 </label>
                 <input
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl bg-black/40 border border-white/20 text-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                  className="hig-tabular w-full min-h-[44px] px-3.5 rounded-xl bg-white/[0.06] border border-white/[0.12] text-white text-sm focus:outline-none focus:border-sky-400/70 focus:ring-2 focus:ring-sky-400/25"
                   required
                 />
               </div>
 
-              {/* Calendar Sync Checkbox */}
-              <div className="p-3.5 rounded-xl bg-purple-950/30 border border-purple-500/30 flex items-center justify-between">
+              {/* Calendar Sync Toggle Row */}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={pinToCalendar}
+                onClick={() => setPinToCalendar(!pinToCalendar)}
+                className="w-full min-h-[56px] px-4 py-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
+              >
                 <div>
-                  <span className="text-xs font-bold text-white block">
-                    Pin to Calendar on this Date
+                  <span className="text-sm font-medium text-white block">
+                    Pin to Calendar
                   </span>
-                  <span className="text-[11px] text-purple-200/70 block mt-0.5">
-                    Displays an all-day reminder marker in the calendar grid and agenda
+                  <span className="text-xs text-white/55 block mt-0.5">
+                    Show an all-day reminder marker in the calendar and agenda
                   </span>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={pinToCalendar}
-                  onChange={(e) => setPinToCalendar(e.target.checked)}
-                  className="w-5 h-5 rounded text-purple-600 cursor-pointer"
-                />
-              </div>
+                <span
+                  className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                    pinToCalendar ? 'bg-sky-400 justify-end' : 'bg-white/20 justify-start'
+                  }`}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white shadow-sm" />
+                </span>
+              </button>
             </>
           )}
 
           {/* Action Buttons */}
-          <div className="pt-2 flex items-center justify-between gap-3 border-t border-white/10">
+          <div className="pt-4 flex items-center justify-between gap-3 border-t border-white/[0.08]">
             {editingEvent ? (
               <button
                 type="button"
                 onClick={handleDelete}
                 disabled={isSubmitting}
-                className="h-12 px-4 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-semibold flex items-center gap-2 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+                className="min-h-[44px] px-4 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-sm font-medium flex items-center gap-2 active:scale-95 transition-all disabled:opacity-45 cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>Delete</span>
@@ -533,7 +583,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="h-12 px-5 rounded-xl bg-white/10 hover:bg-white/15 text-white/80 text-xs font-semibold active:scale-95 transition-all cursor-pointer"
+                className="min-h-[44px] px-5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/85 text-sm font-medium active:scale-95 transition-all cursor-pointer"
               >
                 Cancel
               </button>
@@ -542,23 +592,19 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`h-12 px-7 rounded-xl font-bold text-sm shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50 ml-auto cursor-pointer ${
-                mode === 'reminder'
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-purple-500/30'
-                  : 'bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-sky-500/30'
-              }`}
+              className="min-h-[44px] px-6 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-45 ml-auto cursor-pointer"
             >
               {isSubmitting ? (
-                <span>Saving...</span>
+                <span>Saving…</span>
               ) : (
                 <>
-                  <Check className="w-4 h-4 stroke-[3]" />
+                  <Check className="w-4 h-4 stroke-[2.5]" />
                   <span>
                     {editingEvent
                       ? 'Save Changes'
                       : mode === 'reminder'
                       ? 'Add Reminder'
-                      : 'Add Calendar Event'}
+                      : 'Add Event'}
                   </span>
                 </>
               )}

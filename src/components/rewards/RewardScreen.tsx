@@ -7,21 +7,13 @@ import {
   Gift,
   ChevronLeft,
   ChevronRight,
-  Calendar,
   Sparkles,
-  Award,
-  Users,
-  CheckCircle2,
   Trash2,
-  Plus,
   BookOpen,
   Bed,
   Utensils,
   Heart,
   Gamepad2,
-  Smile,
-  Rocket,
-  Crown,
   Columns2,
   Music,
   Apple,
@@ -82,42 +74,48 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
     starsDeducted?: number;
   } | null>(null);
 
-  // Sparkle burst celebration feedback
+  // Tactile celebration highlight
   const [celebrationCell, setCelebrationCell] = useState<string | null>(null);
 
-  // Child avatar icon helper - displays vibrant emoji with fallback
+  // Child avatar icon helper
   const getChildAvatarIcon = (iconName?: string) => {
     return <span className="text-base leading-none select-none">{getAvatarEmoji(iconName)}</span>;
   };
 
-  // Child avatar color classes
-  const getChildColorClasses = (color?: string, isSelected?: boolean) => {
+  // Calm Apple HIG child avatar tint classes (restraint: no neon glow shadows)
+  const getChildAccentBadge = (color?: string) => {
     switch (color) {
       case 'sky':
-        return isSelected
-          ? 'bg-sky-500 text-white border-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.5)]'
-          : 'bg-sky-500/15 border-sky-500/30 text-sky-300 hover:bg-sky-500/25';
+        return 'bg-sky-400/15 border-sky-300/30 text-sky-200';
       case 'rose':
-        return isSelected
-          ? 'bg-rose-500 text-white border-rose-400 shadow-[0_0_15px_rgba(244,63,94,0.5)]'
-          : 'bg-rose-500/15 border-rose-500/30 text-rose-300 hover:bg-rose-500/25';
+        return 'bg-rose-400/15 border-rose-300/30 text-rose-200';
       case 'emerald':
-        return isSelected
-          ? 'bg-emerald-500 text-white border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.5)]'
-          : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25';
+        return 'bg-emerald-400/15 border-emerald-300/30 text-emerald-200';
       case 'purple':
-        return isSelected
-          ? 'bg-purple-500 text-white border-purple-400 shadow-[0_0_15px_rgba(168,85,247,0.5)]'
-          : 'bg-purple-500/15 border-purple-500/30 text-purple-300 hover:bg-purple-500/25';
+        return 'bg-purple-400/15 border-purple-300/30 text-purple-200';
       case 'orange':
-        return isSelected
-          ? 'bg-orange-500 text-white border-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.5)]'
-          : 'bg-orange-500/15 border-orange-500/30 text-orange-300 hover:bg-orange-500/25';
+        return 'bg-orange-400/15 border-orange-300/30 text-orange-200';
       case 'amber':
       default:
-        return isSelected
-          ? 'bg-amber-500 text-slate-950 border-amber-300 shadow-[0_0_15px_rgba(251,191,36,0.6)] font-black'
-          : 'bg-amber-500/15 border-amber-500/30 text-amber-300 hover:bg-amber-500/25';
+        return 'bg-amber-400/15 border-amber-300/30 text-amber-200';
+    }
+  };
+
+  const getChildDotColor = (color?: string) => {
+    switch (color) {
+      case 'sky':
+        return 'bg-sky-400';
+      case 'rose':
+        return 'bg-rose-400';
+      case 'emerald':
+        return 'bg-emerald-400';
+      case 'purple':
+        return 'bg-purple-400';
+      case 'orange':
+        return 'bg-orange-400';
+      case 'amber':
+      default:
+        return 'bg-amber-400';
     }
   };
 
@@ -125,38 +123,38 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
   const getTaskIcon = (iconName?: string) => {
     switch (iconName?.toLowerCase()) {
       case 'bed':
-        return <Bed className="w-4 h-4 text-sky-400" />;
+        return <Bed className="w-4 h-4 text-sky-300" />;
       case 'book':
-        return <BookOpen className="w-4 h-4 text-emerald-400" />;
+        return <BookOpen className="w-4 h-4 text-emerald-300" />;
       case 'utensils':
-        return <Utensils className="w-4 h-4 text-orange-400" />;
+        return <Utensils className="w-4 h-4 text-orange-300" />;
       case 'heart':
-        return <Heart className="w-4 h-4 text-rose-400" />;
+        return <Heart className="w-4 h-4 text-rose-300" />;
       case 'gamepad':
-        return <Gamepad2 className="w-4 h-4 text-indigo-400" />;
+        return <Gamepad2 className="w-4 h-4 text-indigo-300" />;
       case 'music':
-        return <Music className="w-4 h-4 text-pink-400" />;
+        return <Music className="w-4 h-4 text-pink-300" />;
       case 'apple':
-        return <Apple className="w-4 h-4 text-red-400" />;
+        return <Apple className="w-4 h-4 text-rose-300" />;
       case 'droplets':
-        return <Droplets className="w-4 h-4 text-cyan-400" />;
+        return <Droplets className="w-4 h-4 text-cyan-300" />;
       case 'shirt':
-        return <Shirt className="w-4 h-4 text-purple-400" />;
+        return <Shirt className="w-4 h-4 text-purple-300" />;
       case 'brain':
-        return <Brain className="w-4 h-4 text-violet-400" />;
+        return <Brain className="w-4 h-4 text-violet-300" />;
       case 'sun':
-        return <Sun className="w-4 h-4 text-yellow-400" />;
+        return <Sun className="w-4 h-4 text-amber-300" />;
       case 'trash':
-        return <Trash2 className="w-4 h-4 text-slate-400" />;
+        return <Trash2 className="w-4 h-4 text-slate-300" />;
       case 'thumbs-up':
       case 'thumbsup':
-        return <ThumbsUp className="w-4 h-4 text-emerald-400" />;
+        return <ThumbsUp className="w-4 h-4 text-emerald-300" />;
       case 'activity':
-        return <Activity className="w-4 h-4 text-lime-400" />;
+        return <Activity className="w-4 h-4 text-lime-300" />;
       case 'clock':
-        return <Clock className="w-4 h-4 text-teal-400" />;
+        return <Clock className="w-4 h-4 text-teal-300" />;
       case 'star':
-        return <Star className="w-4 h-4 text-amber-400" />;
+        return <Star className="w-4 h-4 text-amber-300" />;
       case 'sparkles':
       default:
         return <Sparkles className="w-4 h-4 text-amber-300" />;
@@ -200,6 +198,7 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
     const targetMonthDate = new Date(today.getFullYear(), today.getMonth() + currentMonthOffset, 1);
     const year = targetMonthDate.getFullYear();
     const month = targetMonthDate.getMonth();
+    const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
 
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const firstDayIndex = (new Date(year, month, 1).getDay() + 6) % 7; // Monday = 0
@@ -208,13 +207,12 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
 
     const days: Array<{ dayNum: number; dateStr: string; isToday: boolean } | null> = [];
 
-    // Blank padding before first day
     for (let i = 0; i < firstDayIndex; i++) {
       days.push(null);
     }
 
     for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
-      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+      const dateStr = `${monthPrefix}-${String(dayNum).padStart(2, '0')}`;
       days.push({
         dayNum,
         dateStr,
@@ -224,6 +222,7 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
 
     return {
       year,
+      monthPrefix,
       monthName: targetMonthDate.toLocaleDateString([], { month: 'long', year: 'numeric' }),
       days,
     };
@@ -238,11 +237,21 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
     return map;
   }, [starLogs]);
 
-  // Helper to determine if a task is assigned to a specific child (defaults to all children if empty/undefined)
+  // Helper to determine if a task is assigned to a specific child
   const isTaskAssignedToChild = (task: RewardTask, childId: string) => {
     if (!task.assignedChildIds || task.assignedChildIds.length === 0) return true;
     return task.assignedChildIds.includes(childId);
   };
+
+  // Week range label e.g. "20 Oct – 26 Oct 2026"
+  const weekRangeLabel = useMemo(() => {
+    if (weekDays.length < 7) return '';
+    const first = weekDays[0].dateObj;
+    const last = weekDays[6].dateObj;
+    const firstMonth = first.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    const lastMonth = last.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+    return `${firstMonth} – ${lastMonth}`;
+  }, [weekDays]);
 
   // Handle cell click (award star or prompt removal)
   const handleCellClick = (child: ChildProfile, task: RewardTask, dateStr: string) => {
@@ -250,7 +259,6 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
     const existingLog = starLogMap.get(cellKey);
 
     if (existingLog) {
-      // Cell already has a star -> prompt confirmation to remove
       const pts = existingLog.starsAwarded || task.points || 1;
       setRemovalTarget({
         childId: child.id,
@@ -263,13 +271,12 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
         starsDeducted: pts,
       });
     } else {
-      // Cell is blank -> award star!
       if (rewards.enableSoundEffects) {
         playStarChime();
       }
 
       setCelebrationCell(cellKey);
-      setTimeout(() => setCelebrationCell(null), 1200);
+      setTimeout(() => setCelebrationCell(null), 900);
 
       const approver = rewards.activeParent || 'Mom';
       const pts = task.points || 1;
@@ -437,73 +444,34 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
     }
   };
 
-  // Add new task handler from AddTaskModal
-  const handleAddCreatedTask = (taskData: {
-    title: string;
-    category: 'routine' | 'chore' | 'learning' | 'behaviour' | 'health';
-    icon: string;
-    points: number;
-    frequency?: 'daily' | 'weekly';
-    description?: string;
-  }) => {
-    const newTask: RewardTask = {
-      id: `task-${Date.now()}`,
-      frequency: taskData.frequency || 'daily',
-      ...taskData,
-    };
-    const updatedConfig: AppConfig = {
-      ...config,
-      rewards: {
-        ...rewards,
-        tasks: [...tasksList, newTask],
-      },
-    };
-    if (onUpdateConfig) {
-      onUpdateConfig(updatedConfig);
-    }
-  };
-
   // Target child for individual view or shop
   const activeSingleChild = childrenList.find((c) => c.id === selectedChildId);
 
-  // Week range label e.g. "20 Oct - 26 Oct 2026"
-  const weekRangeLabel = useMemo(() => {
-    if (weekDays.length < 7) return '';
-    const first = weekDays[0].dateObj;
-    const last = weekDays[6].dateObj;
-    const firstMonth = first.toLocaleDateString([], { month: 'short', day: 'numeric' });
-    const lastMonth = last.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
-    return `${firstMonth} – ${lastMonth}`;
-  }, [weekDays]);
-
   return (
-    <div className="relative w-full h-full min-h-screen bg-slate-950 text-white font-sans select-none overflow-y-auto pb-24 pt-4 px-4 md:px-8">
+    <div className="relative w-full h-full min-h-screen bg-[#070a10] text-white font-sans select-none overflow-y-auto pb-28 pt-5 px-4 md:px-8">
       {/* 1. Header Toolbar */}
-      <header className="max-w-[1920px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-white/10">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-slate-950 shadow-lg shadow-amber-500/20 font-black">
-              <Star className="w-6 h-6 fill-slate-950 text-slate-950" />
-            </div>
-            <div>
-              <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight flex items-center gap-2">
-                Family Reward Chart
-              </h1>
-              <p className="text-xs text-slate-400">
-                Track positive daily habits, collect stars, and redeem treats in the Reward Shop!
-              </p>
-            </div>
+      <header className="max-w-[1920px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-5 border-b border-white/[0.08]">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-amber-400/15 border border-amber-300/25 flex items-center justify-center text-amber-300 shrink-0">
+            <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
+          </div>
+          <div>
+            <h1 className="text-2xl md:text-[28px] font-semibold text-white tracking-tight leading-tight">
+              Rewards
+            </h1>
+            <p className="text-sm text-white/55 mt-0.5">
+              Daily habits, weekly goals, and star redemptions
+            </p>
           </div>
         </div>
 
-        {/* Action Buttons: Add Habit & Reward Shop */}
+        {/* Action Buttons */}
         <div className="flex items-center gap-2.5 w-full md:w-auto justify-between md:justify-end flex-wrap">
-          {/* Quick Bank Balance summary */}
           {activeSingleChild && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-amber-500/15 border border-amber-400/40 font-mono text-xs">
+            <div className="flex items-center gap-1.5 px-2 text-sm text-white/75 hig-tabular mr-1">
               <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-              <span className="font-bold text-amber-300">{activeSingleChild.currentStars}</span>
-              <span className="text-slate-300">Stars in Bank</span>
+              <span className="font-semibold text-amber-300">{activeSingleChild.currentStars}</span>
+              <span className="text-white/50">stars in bank</span>
             </div>
           )}
 
@@ -511,10 +479,10 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
             <button
               type="button"
               onClick={onOpenSettings}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs md:text-sm active:scale-95 transition-all cursor-pointer shadow-md"
-              title="Open Reward Chart Settings to configure habits, weekly tasks & children"
+              className="min-h-[44px] flex items-center gap-2 px-4 rounded-full bg-white/[0.07] hover:bg-white/[0.13] border border-white/[0.1] text-white/90 font-medium text-sm active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+              title="Configure habits, weekly tasks, and children"
             >
-              <Sliders className="w-4 h-4 text-indigo-400" />
+              <Sliders className="w-4 h-4 text-sky-300" />
               <span>Chart Settings</span>
             </button>
           )}
@@ -522,7 +490,7 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
           <button
             type="button"
             onClick={() => setIsShopOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs md:text-sm shadow-xl shadow-amber-500/20 active:scale-95 transition-all cursor-pointer"
+            className="min-h-[44px] flex items-center gap-2 px-5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-sm active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
           >
             <Gift className="w-4 h-4" />
             <span>Reward Shop</span>
@@ -531,21 +499,21 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
       </header>
 
       {/* 2. Controls Bar: Child Switcher & Date Range Navigator */}
-      <div className="max-w-[1920px] mx-auto py-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-        {/* Child Selector Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1">
+      <div className="max-w-[1920px] mx-auto py-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5">
+        {/* Child Selector Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-0.5">
           <button
             type="button"
             onClick={() => setSelectedChildId('all')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-2xl border text-xs font-bold transition-all cursor-pointer shrink-0 ${
+            className={`min-h-[44px] flex items-center gap-2 px-4 rounded-full border text-sm font-medium transition-all cursor-pointer shrink-0 whitespace-nowrap ${
               selectedChildId === 'all'
-                ? 'bg-white text-slate-950 border-white shadow-lg'
-                : 'bg-white/5 border-white/10 text-slate-300 hover:text-white hover:bg-white/10'
+                ? 'bg-white text-slate-950 border-white font-semibold'
+                : 'bg-white/[0.05] border-white/[0.09] text-white/75 hover:text-white hover:bg-white/[0.1]'
             }`}
-            title="Display children side-by-side in a 50/50 split"
+            title="Display children side-by-side"
           >
-            <Columns2 className="w-4 h-4 text-amber-500" />
-            <span>50/50 Split (All)</span>
+            <Columns2 className={`w-4 h-4 ${selectedChildId === 'all' ? 'text-slate-900' : 'text-sky-300'}`} />
+            <span>All Children</span>
           </button>
 
           {childrenList.map((c) => {
@@ -555,16 +523,18 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
                 key={c.id}
                 type="button"
                 onClick={() => setSelectedChildId(c.id)}
-                className={`flex items-center gap-2.5 px-4 py-2 rounded-2xl border text-xs font-bold transition-all cursor-pointer shrink-0 ${getChildColorClasses(
-                  c.avatarColor,
+                className={`min-h-[44px] flex items-center gap-2.5 px-4 rounded-full border text-sm font-medium transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                   isSelected
-                )}`}
+                    ? 'bg-sky-400/20 border-sky-300/35 text-white font-semibold'
+                    : 'bg-white/[0.05] border-white/[0.09] text-white/75 hover:text-white hover:bg-white/[0.1]'
+                }`}
               >
+                <span className={`w-2 h-2 rounded-full shrink-0 ${getChildDotColor(c.avatarColor)}`} />
                 {getChildAvatarIcon(c.avatarIcon)}
                 <span>{c.name}</span>
-                <span className="font-mono text-[11px] opacity-90 border-l border-current/20 pl-1.5 flex items-center gap-0.5">
+                <span className="text-xs text-amber-300/90 hig-tabular flex items-center gap-1 pl-1.5 border-l border-white/15">
                   {c.currentStars}
-                  <Star className="w-3 h-3 fill-current" />
+                  <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                 </span>
               </button>
             );
@@ -572,14 +542,16 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
         </div>
 
         {/* View Switcher & Date Stepper */}
-        <div className="flex items-center gap-2.5 justify-between lg:justify-end shrink-0">
-          {/* Week vs Month segmented toggle */}
-          <div className="flex items-center gap-1 p-1 bg-white/5 rounded-xl border border-white/10">
+        <div className="flex items-center gap-2.5 justify-between lg:justify-end shrink-0 flex-wrap">
+          {/* Apple Segmented Control: Weekly / Monthly */}
+          <div className="flex items-center p-1 bg-white/[0.06] rounded-full border border-white/[0.09]">
             <button
               type="button"
               onClick={() => setViewMode('week')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'week' ? 'bg-amber-400 text-slate-950 shadow-md font-black' : 'text-slate-300 hover:text-white'
+              className={`min-h-[36px] px-4 rounded-full text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
+                viewMode === 'week'
+                  ? 'bg-white text-slate-950 font-semibold'
+                  : 'text-white/70 hover:text-white'
               }`}
             >
               Weekly
@@ -587,21 +559,24 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
             <button
               type="button"
               onClick={() => setViewMode('month')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'month' ? 'bg-amber-400 text-slate-950 shadow-md font-black' : 'text-slate-300 hover:text-white'
+              className={`min-h-[36px] px-4 rounded-full text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
+                viewMode === 'month'
+                  ? 'bg-white text-slate-950 font-semibold'
+                  : 'text-white/70 hover:text-white'
               }`}
             >
               Monthly
             </button>
           </div>
 
-          {/* Stepper */}
+          {/* Date Stepper */}
           {viewMode === 'week' ? (
-            <div className="flex items-center gap-1 bg-white/5 rounded-xl p-1 border border-white/10 text-xs">
+            <div className="flex items-center bg-white/[0.06] rounded-full p-1 border border-white/[0.09]">
               <button
                 type="button"
                 onClick={() => setCurrentWeekOffset((prev) => prev - 1)}
-                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                className="min-w-[36px] min-h-[36px] rounded-full hover:bg-white/[0.1] text-white/75 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Previous week"
                 title="Previous Week"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -609,7 +584,7 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
               <button
                 type="button"
                 onClick={() => setCurrentWeekOffset(0)}
-                className="px-2 py-1 text-[11px] font-bold text-slate-200 hover:text-white transition-colors"
+                className="min-h-[36px] px-3 text-sm font-medium text-white/90 hover:text-white transition-colors hig-tabular whitespace-nowrap cursor-pointer"
                 title="Jump to Current Week"
               >
                 {currentWeekOffset === 0 ? 'This Week' : weekRangeLabel}
@@ -617,18 +592,20 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
               <button
                 type="button"
                 onClick={() => setCurrentWeekOffset((prev) => prev + 1)}
-                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                className="min-w-[36px] min-h-[36px] rounded-full hover:bg-white/[0.1] text-white/75 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Next week"
                 title="Next Week"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-1 bg-white/5 rounded-xl p-1 border border-white/10 text-xs">
+            <div className="flex items-center bg-white/[0.06] rounded-full p-1 border border-white/[0.09]">
               <button
                 type="button"
                 onClick={() => setCurrentMonthOffset((prev) => prev - 1)}
-                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                className="min-w-[36px] min-h-[36px] rounded-full hover:bg-white/[0.1] text-white/75 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Previous month"
                 title="Previous Month"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -636,14 +613,16 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
               <button
                 type="button"
                 onClick={() => setCurrentMonthOffset(0)}
-                className="px-2 py-1 text-[11px] font-bold text-slate-200 hover:text-white transition-colors"
+                className="min-h-[36px] px-3 text-sm font-medium text-white/90 hover:text-white transition-colors hig-tabular whitespace-nowrap cursor-pointer"
+                title="Jump to Current Month"
               >
                 {monthDays.monthName}
               </button>
               <button
                 type="button"
                 onClick={() => setCurrentMonthOffset((prev) => prev + 1)}
-                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                className="min-w-[36px] min-h-[36px] rounded-full hover:bg-white/[0.1] text-white/75 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Next month"
                 title="Next Month"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -653,127 +632,124 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
         </div>
       </div>
 
-      {/* 3. Main Chart View Area (50/50 Split on Wide/Desktop Screens) */}
-      <main className="max-w-[1920px] mx-auto mt-2 w-full">
+      {/* 3. Main Chart View Area */}
+      <main className="max-w-[1920px] mx-auto mt-1 w-full">
         {viewMode === 'week' ? (
-          /* WEEKLY GRID VIEW (50/50 Split for Left & Right Children) */
+          /* WEEKLY GRID VIEW */
           <div className={selectedChildId === 'all' ? 'grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-6 items-start' : 'max-w-5xl mx-auto'}>
             {childrenList
               .filter((c) => selectedChildId === 'all' || selectedChildId === c.id)
               .map((child) => {
-                // Total stars earned this week for this child (including weekly tasks completed for this week)
                 const weeklyDateKey = `week_${weekDays[0]?.dateStr}`;
                 const childWeekStars = starLogs
                   .filter((l) => l.childId === child.id && (weekDays.some((w) => w.dateStr === l.date) || l.date === weeklyDateKey))
                   .reduce((sum, l) => sum + (l.starsAwarded || 1), 0);
 
-                // Filter tasks assigned to this specific child (defaults to all children if unassigned)
                 const childDailyTasks = dailyTasks.filter((t) => isTaskAssignedToChild(t, child.id));
                 const childWeeklyTasks = weeklyTasks.filter((t) => isTaskAssignedToChild(t, child.id));
+                const completedWeeklyCount = childWeeklyTasks.filter((t) => starLogMap.has(`${child.id}_${t.id}_${weeklyDateKey}`)).length;
 
                 return (
-                  <div
+                  <section
                     key={child.id}
-                    className="p-3.5 sm:p-4 md:p-5 rounded-3xl bg-slate-900/90 border border-white/15 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col justify-between"
+                    className="hig-content-surface rounded-[20px] p-4 sm:p-5 md:p-6 overflow-hidden flex flex-col justify-between"
                   >
                     <div>
                       {/* Child Card Header */}
-                      <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10 gap-2">
-                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <div className="flex items-center justify-between pb-4 mb-4 border-b border-white/[0.08] gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           <div
-                            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center border font-bold text-sm sm:text-base shadow-md shrink-0 ${getChildColorClasses(
-                              child.avatarColor,
-                              true
+                            className={`w-11 h-11 rounded-2xl flex items-center justify-center border shrink-0 ${getChildAccentBadge(
+                              child.avatarColor
                             )}`}
                           >
                             {getChildAvatarIcon(child.avatarIcon)}
                           </div>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className="text-base sm:text-lg font-black text-white tracking-tight truncate">{child.name}</h3>
-                              <span className="text-[10px] sm:text-[11px] font-mono text-amber-300 bg-amber-400/10 border border-amber-400/30 px-2 py-0.5 rounded-full font-bold flex items-center gap-1 shrink-0">
-                                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                                <span>{child.currentStars} in Bank</span>
+                            <h3 className="text-lg font-semibold text-white tracking-tight truncate">
+                              {child.name}
+                            </h3>
+                            <p className="text-xs sm:text-sm text-white/60 flex items-center gap-1.5 flex-wrap hig-tabular mt-0.5">
+                              <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
+                                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                                {child.currentStars} stars
                               </span>
-                            </div>
-                            <p className="text-[11px] text-slate-400 truncate">
-                              Earned <strong className="text-amber-300 font-mono">+{childWeekStars} stars</strong> this week (Total: {child.lifetimeStars})
+                              <span className="text-white/30">·</span>
+                              <span>+{childWeekStars} this week</span>
+                              <span className="text-white/30">·</span>
+                              <span>{child.lifetimeStars} total</span>
                             </p>
                           </div>
                         </div>
 
-                        {/* Quick Card Actions: Week Progress & Direct Shop Button */}
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedChildId(child.id);
-                              setIsShopOpen(true);
-                            }}
-                            className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 hover:text-amber-200 text-xs font-bold transition-all active:scale-95 cursor-pointer"
-                            title={`Open Reward Shop for ${child.name}`}
-                          >
-                            <Gift className="w-3.5 h-3.5" />
-                            <span>Shop</span>
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedChildId(child.id);
+                            setIsShopOpen(true);
+                          }}
+                          className="min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/25 text-amber-200 text-xs sm:text-sm font-medium transition-all active:scale-[0.98] cursor-pointer shrink-0 whitespace-nowrap"
+                          title={`Open Reward Shop for ${child.name}`}
+                        >
+                          <Gift className="w-4 h-4 text-amber-300" />
+                          <span>Shop</span>
+                        </button>
                       </div>
 
                       {/* Daily Habits Table */}
                       <div className="overflow-x-auto scrollbar-thin">
-                        <table className="w-full text-left border-collapse min-w-[480px]">
+                        <table className="w-full text-left border-collapse min-w-[500px]">
                           <thead>
-                            <tr className="border-b border-white/10 text-xs text-slate-400 font-mono">
-                              <th className="py-2 pl-2 pr-2 font-bold text-slate-300 w-[120px] sm:w-[145px]">
-                                <div className="flex items-center gap-1 text-[11px]">
-                                  <span>Daily Habit</span>
-                                  <span className="text-[9px] text-amber-300/80 font-normal">(Tap for info)</span>
-                                </div>
+                            <tr className="border-b border-white/[0.08]">
+                              <th className="py-2.5 pl-1 pr-3 font-medium text-xs text-white/50 w-[140px] sm:w-[170px]">
+                                Daily Habits
                               </th>
                               {weekDays.map((d) => (
                                 <th
                                   key={d.dateStr}
-                                  className={`py-2 px-1 text-center transition-colors ${
+                                  className={`py-2 px-1 text-center font-medium transition-colors ${
                                     d.isToday
-                                      ? 'text-amber-300 font-bold bg-amber-400/10 rounded-t-xl'
-                                      : 'text-slate-400'
+                                      ? 'bg-sky-400/[0.08] rounded-t-xl text-sky-300'
+                                      : 'text-white/50'
                                   }`}
                                 >
-                                  <div className="text-[10px] sm:text-[11px] uppercase tracking-wider">{d.label}</div>
-                                  <div className="text-xs sm:text-sm font-black text-white">{d.dayNum}</div>
+                                  <div className="text-xs">{d.label}</div>
+                                  <div className={`text-sm font-semibold hig-tabular mt-0.5 ${d.isToday ? 'text-white' : 'text-white/80'}`}>
+                                    {d.dayNum}
+                                  </div>
                                 </th>
                               ))}
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-white/5">
+                          <tbody className="divide-y divide-white/[0.06]">
                             {childDailyTasks.length > 0 ? (
                               childDailyTasks.map((task) => (
                                 <tr key={task.id} className="hover:bg-white/[0.02] transition-colors">
-                                  {/* Task Name & Icon - Clicking opens TaskDetailModal overlay */}
-                                  <td className="py-2 pl-2 pr-2">
+                                  {/* Task Name & Icon */}
+                                  <td className="py-2 pl-1 pr-3">
                                     <button
                                       type="button"
                                       onClick={() => setSelectedDetailTask(task)}
-                                      className="flex items-center gap-2 text-left group w-full cursor-pointer hover:opacity-90 transition-opacity"
-                                      title="Tap to view full details & instructions"
+                                      className="min-h-[44px] flex items-center gap-2.5 text-left group w-full cursor-pointer"
+                                      title="Tap to view details and instructions"
                                     >
-                                      <div className="w-7 h-7 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center shrink-0 group-hover:border-amber-400/60 group-hover:scale-105 transition-all">
+                                      <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/[0.08] flex items-center justify-center shrink-0 group-hover:border-white/25 transition-colors">
                                         {getTaskIcon(task.icon)}
                                       </div>
-                                      <div className="min-w-0 flex items-center gap-1 flex-wrap">
-                                        <span className="text-xs font-semibold text-white tracking-wide truncate max-w-[85px] sm:max-w-[115px] group-hover:text-amber-300 transition-colors" title={task.title}>
+                                      <div className="min-w-0">
+                                        <span className="block text-sm font-medium text-white/95 truncate max-w-[100px] sm:max-w-[130px] group-hover:text-sky-300 transition-colors" title={task.title}>
                                           {task.title}
                                         </span>
                                         {(task.points && task.points > 1) ? (
-                                          <span className="text-[9px] font-mono font-black text-amber-300 bg-amber-400/15 border border-amber-400/40 px-1 py-0.2 rounded shrink-0" title={`Awards +${task.points} stars`}>
-                                            +{task.points}⭐
+                                          <span className="text-[11px] text-amber-300/90 font-medium hig-tabular">
+                                            +{task.points} stars
                                           </span>
                                         ) : null}
                                       </div>
                                     </button>
                                   </td>
 
-                                  {/* Day Interactive Cells */}
+                                  {/* Day Interactive Star Cells (44×44px Apple HIG touch target) */}
                                   {weekDays.map((d) => {
                                     const cellKey = `${child.id}_${task.id}_${d.dateStr}`;
                                     const isEarned = starLogMap.has(cellKey);
@@ -784,44 +760,38 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
                                       <td
                                         key={d.dateStr}
                                         className={`py-1.5 px-0.5 sm:px-1 text-center align-middle ${
-                                          d.isToday ? 'bg-amber-400/5' : ''
+                                          d.isToday ? 'bg-sky-400/[0.05]' : ''
                                         }`}
                                       >
                                         <button
                                           type="button"
                                           onClick={() => handleCellClick(child, task, d.dateStr)}
-                                          className={`relative w-9 h-9 sm:w-10 sm:h-10 mx-auto rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer ${
+                                          className={`relative min-w-[44px] min-h-[44px] w-11 h-11 mx-auto rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 ${
                                             isEarned
-                                              ? 'bg-gradient-to-tr from-amber-500 to-yellow-300 text-slate-950 shadow-md shadow-amber-500/30 scale-100 hover:scale-105 active:scale-95'
-                                              : 'bg-white/5 hover:bg-white/10 active:bg-amber-400/20 border border-dashed border-white/20 hover:border-amber-400/50 text-white/25 hover:text-amber-300'
-                                          } ${isBursting ? 'animate-bounce ring-4 ring-amber-300 scale-110' : ''}`}
-                                          title={isEarned ? `${pts} star${pts > 1 ? 's' : ''} awarded! Tap to remove` : `Tap to award +${pts} star${pts > 1 ? 's' : ''}`}
+                                              ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                                              : 'bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.1] hover:border-amber-300/40 text-white/25 hover:text-amber-300'
+                                          } ${isBursting ? 'scale-110 ring-4 ring-amber-300/50' : ''}`}
+                                          aria-label={isEarned ? `Remove ${pts} star for ${task.title} on ${d.label}` : `Award ${pts} star for ${task.title} on ${d.label}`}
+                                          title={isEarned ? `${pts} star${pts > 1 ? 's' : ''} awarded · Tap to remove` : `Tap to award +${pts} star${pts > 1 ? 's' : ''}`}
                                         >
                                           {isEarned ? (
                                             <div className="relative flex items-center justify-center">
-                                              <Star className="w-5 h-5 sm:w-6 sm:h-6 fill-slate-950 text-slate-950 drop-shadow-sm" />
+                                              <Star className="w-5 h-5 fill-slate-950 text-slate-950" />
                                               {pts > 1 && (
-                                                <span className="absolute -bottom-1 -right-1 font-mono font-black text-[9px] bg-slate-950 text-amber-300 px-0.5 rounded border border-amber-400/60 leading-none">
+                                                <span className="absolute -bottom-1.5 -right-2 text-[10px] font-bold hig-tabular bg-slate-950 text-amber-300 px-1 rounded leading-tight">
                                                   +{pts}
                                                 </span>
                                               )}
                                             </div>
                                           ) : (
                                             <div className="relative flex items-center justify-center">
-                                              <Star className="w-4 h-4 stroke-1 text-white/40" />
+                                              <Star className="w-4 h-4 stroke-[1.5]" />
                                               {pts > 1 && (
-                                                <span className="absolute -bottom-1 -right-1 font-mono font-bold text-[8px] text-amber-400/80">
+                                                <span className="absolute -bottom-2 -right-2 text-[9px] font-medium hig-tabular text-amber-300/70">
                                                   +{pts}
                                                 </span>
                                               )}
                                             </div>
-                                          )}
-
-                                          {/* Particle burst animation indicator */}
-                                          {isBursting && (
-                                            <span className="absolute -top-1.5 -right-1.5 text-xs animate-ping">
-                                              ✨
-                                            </span>
                                           )}
                                         </button>
                                       </td>
@@ -831,13 +801,13 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
                               ))
                             ) : (
                               <tr>
-                                <td colSpan={8} className="py-6 text-center text-xs text-slate-400">
+                                <td colSpan={8} className="py-8 text-center text-sm text-white/50">
                                   <p>No daily habits assigned to {child.name}.</p>
                                   {onOpenSettings && (
                                     <button
                                       type="button"
                                       onClick={onOpenSettings}
-                                      className="mt-1 text-xs text-indigo-400 hover:text-indigo-300 font-bold inline-flex items-center gap-1 cursor-pointer"
+                                      className="mt-2 min-h-[40px] px-4 rounded-full bg-white/[0.07] hover:bg-white/[0.12] text-sm text-sky-300 font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                                     >
                                       <Sliders className="w-3.5 h-3.5" />
                                       Assign habits in Chart Settings
@@ -850,28 +820,27 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
                         </table>
                       </div>
 
-                      {/* Dedicated Weekly Tasks Section (Can be completed anytime during this week) */}
-                      <div className="mt-4 pt-3 border-t border-white/10">
-                        <div className="flex items-center justify-between mb-2.5">
-                          <div className="flex items-center gap-1.5">
-                            <Sparkles className="w-4 h-4 text-purple-400" />
-                            <h4 className="text-xs sm:text-sm font-black text-white tracking-tight">
-                              Weekly Tasks
+                      {/* Dedicated Weekly Tasks Section */}
+                      <div className="mt-5 pt-4 border-t border-white/[0.08]">
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="flex items-baseline gap-2">
+                            <h4 className="text-sm font-semibold text-white">
+                              Weekly Goals
                             </h4>
-                            <span className="text-[10px] font-mono text-purple-300 bg-purple-500/15 border border-purple-400/30 px-2 py-0.5 rounded-full font-bold">
-                              Anytime this week
+                            <span className="text-xs text-white/45">
+                              Complete anytime this week
                             </span>
                           </div>
 
                           {childWeeklyTasks.length > 0 && (
-                            <span className="text-[11px] text-slate-400 font-mono">
-                              {childWeeklyTasks.filter((t) => starLogMap.has(`${child.id}_${t.id}_${weeklyDateKey}`)).length}/{childWeeklyTasks.length} Done
+                            <span className="text-xs text-white/55 font-medium hig-tabular">
+                              {completedWeeklyCount} of {childWeeklyTasks.length} done
                             </span>
                           )}
                         </div>
 
                         {childWeeklyTasks.length > 0 ? (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] divide-y divide-white/[0.07] overflow-hidden">
                             {childWeeklyTasks.map((task) => {
                               const cellKey = `${child.id}_${task.id}_${weeklyDateKey}`;
                               const isCompleted = starLogMap.has(cellKey);
@@ -881,120 +850,118 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
                               return (
                                 <div
                                   key={task.id}
-                                  className={`p-2.5 rounded-2xl border transition-all flex items-center justify-between gap-2.5 ${
-                                    isCompleted
-                                      ? 'bg-gradient-to-r from-amber-500/15 via-purple-500/10 to-amber-500/15 border-amber-400/50 shadow-md shadow-amber-500/10'
-                                      : 'bg-white/[0.03] hover:bg-white/[0.06] border-white/10 hover:border-white/20'
+                                  className={`px-3.5 py-2.5 transition-colors flex items-center justify-between gap-3 ${
+                                    isCompleted ? 'bg-amber-400/[0.06]' : 'hover:bg-white/[0.02]'
                                   }`}
                                 >
-                                  {/* Task Info - Tap opens full TaskDetailModal */}
                                   <button
                                     type="button"
                                     onClick={() => setSelectedDetailTask(task)}
-                                    className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group flex-1"
-                                    title="Tap to view full details & instructions"
+                                    className="flex items-center gap-3 min-w-0 text-left cursor-pointer group flex-1 py-1"
+                                    title="Tap to view details and instructions"
                                   >
-                                    <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0 group-hover:scale-105 group-hover:border-purple-400/50 transition-all">
+                                    <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/[0.08] flex items-center justify-center shrink-0 group-hover:border-white/25 transition-colors">
                                       {getTaskIcon(task.icon)}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors truncate">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="text-sm font-medium text-white group-hover:text-sky-300 transition-colors truncate">
                                           {task.title}
                                         </span>
-                                        <span className="text-[10px] font-mono font-bold text-amber-300 bg-amber-400/15 border border-amber-400/30 px-1 py-0.2 rounded shrink-0">
-                                          +{pts}⭐
+                                        <span className="text-xs font-medium text-amber-300 hig-tabular shrink-0">
+                                          +{pts} {pts === 1 ? 'star' : 'stars'}
                                         </span>
                                       </div>
-                                      {task.description ? (
-                                        <p className="text-[10px] text-slate-400 truncate max-w-[190px]">
+                                      {task.description && (
+                                        <p className="text-xs text-white/50 truncate mt-0.5">
                                           {task.description}
                                         </p>
-                                      ) : (
-                                        <span className="text-[10px] text-purple-300/80">Tap for details</span>
                                       )}
                                     </div>
                                   </button>
 
-                                  {/* Complete / Remove Button */}
                                   <button
                                     type="button"
                                     onClick={() => handleCellClick(child, task, weeklyDateKey)}
-                                    className={`px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+                                    className={`min-h-[40px] px-4 rounded-full font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition-all cursor-pointer shrink-0 active:scale-95 whitespace-nowrap ${
                                       isCompleted
-                                        ? 'bg-amber-400 text-slate-950 font-black shadow-md shadow-amber-400/30 hover:bg-amber-300 active:scale-95'
-                                        : 'bg-white/10 hover:bg-white/20 text-slate-200 border border-white/15 active:scale-95'
-                                    } ${isBursting ? 'animate-bounce ring-2 ring-amber-300' : ''}`}
-                                    title={isCompleted ? `Earned +${pts} stars! Tap to remove` : `Mark completed to earn +${pts} stars`}
+                                        ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                                        : 'bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/[0.1]'
+                                    } ${isBursting ? 'scale-105 ring-2 ring-amber-300/60' : ''}`}
+                                    title={isCompleted ? `Earned +${pts} stars · Tap to remove` : `Mark completed to earn +${pts} stars`}
                                   >
-                                    <Star className={`w-3.5 h-3.5 ${isCompleted ? 'fill-slate-950' : 'text-amber-400'}`} />
-                                    <span>{isCompleted ? 'Done!' : 'Complete'}</span>
+                                    <Star className={`w-3.5 h-3.5 ${isCompleted ? 'fill-slate-950 text-slate-950' : 'text-amber-300'}`} />
+                                    <span>{isCompleted ? 'Done' : 'Complete'}</span>
                                   </button>
                                 </div>
                               );
                             })}
                           </div>
                         ) : (
-                          <div className="p-3 rounded-2xl bg-white/[0.02] border border-dashed border-white/10 text-center">
-                            <p className="text-xs text-slate-400">No weekly tasks assigned to {child.name} this week.</p>
+                          <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.07] text-center">
+                            <p className="text-sm text-white/50">No weekly goals assigned to {child.name}.</p>
                             {onOpenSettings && (
                               <button
                                 type="button"
                                 onClick={onOpenSettings}
-                                className="mt-1 text-xs text-indigo-400 hover:text-indigo-300 font-bold inline-flex items-center gap-1 cursor-pointer"
+                                className="mt-2 min-h-[40px] px-4 rounded-full bg-white/[0.07] hover:bg-white/[0.12] text-sm text-sky-300 font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                               >
                                 <Sliders className="w-3.5 h-3.5" />
-                                Configure tasks in Reward Chart Settings
+                                Configure goals in Chart Settings
                               </button>
                             )}
                           </div>
                         )}
                       </div>
                     </div>
-                  </div>
+                  </section>
                 );
               })}
           </div>
         ) : (
-          /* MONTHLY CALENDAR VIEW (50/50 Split for Left & Right Children) */
+          /* MONTHLY CALENDAR VIEW */
           <div className={selectedChildId === 'all' ? 'grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-6 items-start' : 'max-w-5xl mx-auto'}>
             {childrenList
               .filter((c) => selectedChildId === 'all' || selectedChildId === c.id)
               .map((child) => {
-                // Compute stars earned per day in this month
                 const monthStarsByDate = new Map<string, number>();
+                let totalMonthStars = 0;
+
                 for (const log of starLogs) {
                   if (log.childId === child.id) {
-                    monthStarsByDate.set(log.date, (monthStarsByDate.get(log.date) || 0) + (log.starsAwarded || 1));
+                    const pts = log.starsAwarded || 1;
+                    monthStarsByDate.set(log.date, (monthStarsByDate.get(log.date) || 0) + pts);
+                    if (log.date.startsWith(monthDays.monthPrefix) || log.date.startsWith(`week_${monthDays.monthPrefix}`)) {
+                      totalMonthStars += pts;
+                    }
                   }
                 }
 
-                const totalMonthStars = Array.from(monthStarsByDate.values()).reduce((a, b) => a + b, 0);
-
                 return (
-                  <div
+                  <section
                     key={child.id}
-                    className="p-4 sm:p-5 rounded-3xl bg-slate-900/90 border border-white/15 backdrop-blur-xl shadow-2xl flex flex-col justify-between"
+                    className="hig-content-surface rounded-[20px] p-4 sm:p-5 md:p-6 flex flex-col justify-between"
                   >
-                    <div className="flex items-center justify-between pb-3.5 mb-3.5 border-b border-white/10 gap-2">
+                    <div className="flex items-center justify-between pb-4 mb-4 border-b border-white/[0.08] gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center border font-bold text-sm sm:text-base shadow-md shrink-0 ${getChildColorClasses(
-                            child.avatarColor,
-                            true
+                          className={`w-11 h-11 rounded-2xl flex items-center justify-center border shrink-0 ${getChildAccentBadge(
+                            child.avatarColor
                           )}`}
                         >
                           {getChildAvatarIcon(child.avatarIcon)}
                         </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-base sm:text-lg font-black text-white truncate">{child.name}&apos;s Progress</h3>
-                            <span className="text-[11px] font-mono text-amber-300 bg-amber-400/10 border border-amber-400/30 px-2.5 py-0.5 rounded-full font-bold">
-                              {totalMonthStars} Month Stars
+                          <h3 className="text-lg font-semibold text-white tracking-tight truncate">
+                            {child.name}
+                          </h3>
+                          <p className="text-xs sm:text-sm text-white/60 flex items-center gap-1.5 flex-wrap hig-tabular mt-0.5">
+                            <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
+                              <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                              {totalMonthStars} stars in {monthDays.monthName}
                             </span>
-                          </div>
-                          <p className="text-xs text-slate-400 truncate">
-                            {monthDays.monthName} • Daily stars earned across all tasks
+                            <span className="text-white/30">·</span>
+                            <span>{child.currentStars} in bank</span>
                           </p>
                         </div>
                       </div>
@@ -1005,25 +972,25 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
                           setSelectedChildId(child.id);
                           setIsShopOpen(true);
                         }}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 hover:text-amber-200 text-xs font-bold transition-all active:scale-95 cursor-pointer shrink-0"
+                        className="min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/25 text-amber-200 text-xs sm:text-sm font-medium transition-all active:scale-[0.98] cursor-pointer shrink-0 whitespace-nowrap"
                         title={`Open Reward Shop for ${child.name}`}
                       >
-                        <Gift className="w-3.5 h-3.5" />
+                        <Gift className="w-4 h-4 text-amber-300" />
                         <span>Shop</span>
                       </button>
                     </div>
 
                     {/* Month Grid */}
-                    <div className="grid grid-cols-7 gap-1.5 sm:gap-2 text-center font-mono">
+                    <div className="grid grid-cols-7 gap-1.5 sm:gap-2 text-center">
                       {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
-                        <div key={d} className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider py-1">
+                        <div key={d} className="text-xs font-medium text-white/45 py-1.5">
                           {d}
                         </div>
                       ))}
 
                       {monthDays.days.map((day, idx) => {
                         if (!day) {
-                          return <div key={`empty-${idx}`} className="h-12 sm:h-14 rounded-xl bg-transparent" />;
+                          return <div key={`empty-${idx}`} className="h-14 sm:h-16 rounded-xl bg-transparent" />;
                         }
 
                         const dayStars = monthStarsByDate.get(day.dateStr) || 0;
@@ -1031,36 +998,42 @@ export const RewardScreen: React.FC<RewardScreenProps> = ({ config, onUpdateConf
                         return (
                           <div
                             key={day.dateStr}
-                            className={`h-12 sm:h-14 rounded-xl p-1.5 border flex flex-col justify-between transition-all ${
+                            className={`h-14 sm:h-16 rounded-xl p-2 border flex flex-col justify-between transition-colors hig-tabular ${
                               day.isToday
-                                ? 'bg-amber-400/10 border-amber-400/60 ring-2 ring-amber-400/30'
+                                ? 'bg-sky-400/12 border-sky-300/40'
                                 : dayStars > 0
-                                ? 'bg-slate-800/80 border-amber-400/30'
-                                : 'bg-white/[0.03] border-white/10'
+                                ? 'bg-white/[0.06] border-amber-300/25'
+                                : 'bg-white/[0.02] border-white/[0.06]'
                             }`}
                           >
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className={day.isToday ? 'font-black text-amber-300' : 'text-slate-400'}>
+                            <div className="flex items-center justify-between text-xs">
+                              <span
+                                className={
+                                  day.isToday
+                                    ? 'font-semibold text-sky-300'
+                                    : 'font-medium text-white/55'
+                                }
+                              >
                                 {day.dayNum}
                               </span>
                               {day.isToday && (
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
                               )}
                             </div>
 
                             {dayStars > 0 ? (
-                              <div className="flex items-center justify-center gap-0.5 font-bold text-amber-300 text-[11px]">
+                              <div className="flex items-center justify-center gap-0.5 font-semibold text-amber-300 text-xs">
                                 <span>+{dayStars}</span>
-                                <Star className="w-3 h-3 fill-amber-400" />
+                                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                               </div>
                             ) : (
-                              <div className="text-[10px] text-slate-600">-</div>
+                              <div className="text-[11px] text-white/20">–</div>
                             )}
                           </div>
                         );
                       })}
                     </div>
-                  </div>
+                  </section>
                 );
               })}
           </div>
