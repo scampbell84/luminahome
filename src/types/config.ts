@@ -242,17 +242,61 @@ export interface ICloudPhoto {
   dateCreated?: string;
 }
 
+export type WallpaperCategoryId =
+  | 'mountains'
+  | 'forests'
+  | 'oceans'
+  | 'night'
+  | 'deserts'
+  | 'architecture'
+  | 'abstract'
+  | 'atmosphere';
+
+export type PresetShuffleMode = 'single' | 'shuffle_category' | 'shuffle_all';
+
+export type SolarPhase = 'dawn' | 'day' | 'golden' | 'dusk' | 'night';
+
+export type WeatherMood =
+  | 'clear'
+  | 'partly_cloudy'
+  | 'cloudy'
+  | 'fog'
+  | 'rain'
+  | 'storm'
+  | 'snow';
+
+export interface WallpaperCategory {
+  id: WallpaperCategoryId;
+  name: string;
+  description: string;
+}
+
+export interface WallpaperPreset {
+  id: string;
+  name: string;
+  location?: string;
+  category: string;
+  categoryId: WallpaperCategoryId;
+  url: string;
+  thumbnail: string;
+  fallbackGradient: string;
+  solarPhases?: SolarPhase[];
+  weatherMoods?: WeatherMood[];
+}
+
 export interface AppConfig {
   general: {
     orientation: 'landscape' | 'portrait';
     theme: 'dark' | 'midnight' | 'slate' | 'oled-black' | 'woodland';
-    backgroundType: 'preset' | 'unsplash' | 'custom_url' | 'solid' | 'icloud_album';
+    backgroundType: 'preset' | 'weather_time' | 'unsplash' | 'custom_url' | 'solid' | 'icloud_album';
     presetWallpaper: string;
+    presetMode?: PresetShuffleMode; // 'single' | 'shuffle_category' | 'shuffle_all'
+    presetCategory?: WallpaperCategoryId; // Category shuffled when presetMode === 'shuffle_category'
     unsplashKeyword: string;
     customBackgroundUrl: string;
     backgroundDim: number; // 0.0 to 0.9
     backgroundBlur: number; // 0 to 10
-    rotateBackgroundInterval: number; // minutes, 0 = disabled
+    rotateBackgroundInterval: number; // minutes: 60 (1h), 720 (12h), 1440 (daily)
     icloudAlbumUrl?: string; // Apple Photos iCloud Shared Album URL
     icloudCycleMinutes?: number; // 1, 3, 5, 10, 15, 30, etc.
     icloudBrightness?: number; // 10 to 100 percent

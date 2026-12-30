@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { AppConfig, CountdownItem, ICloudPhoto } from '../../types/config';
-import { WALLPAPER_PRESETS, DEFAULT_ICLOUD_SAMPLE_PHOTOS } from '../../constants/defaultConfig';
+import { AppConfig, CountdownItem, ICloudPhoto, WeatherData } from '../../types/config';
+import { DEFAULT_ICLOUD_SAMPLE_PHOTOS } from '../../constants/defaultConfig';
 import { ClockWidget } from '../widgets/ClockWidget';
 import { WeatherWidget } from '../widgets/WeatherWidget';
 import { CalendarWidget } from '../widgets/CalendarWidget';
@@ -14,6 +14,7 @@ import { NowPlayingBar } from '../widgets/NowPlayingBar';
 import { SmartBriefingModal } from '../modals/SmartBriefingModal';
 import { AlertCircle, Camera, Sparkles } from 'lucide-react';
 import { createShuffledDeck, expandShuffledDeck } from '../../utils/shuffleDeck';
+import { resolveActivePresetWallpaper, resolveWeatherTimeWallpaper } from '../../utils/dynamicWallpaper';
 import { MediaWallpaper } from './MediaWallpaper';
 
 interface DisplayScreenProps {
@@ -38,7 +39,8 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
   const [lastHeartbeat, setLastHeartbeat] = useState<Date | null>(new Date());
   const [mouseActive, setMouseActive] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [activeWallpaperIndex, setActiveWallpaperIndex] = useState<number>(0);
+  const [wallpaperTick, setWallpaperTick] = useState<number>(0);
+  const [liveWeatherForWallpaper, setLiveWeatherForWallpaper] = useState<WeatherData | null>(null);
   const [icloudPhotos, setIcloudPhotos] = useState<ICloudPhoto[]>(DEFAULT_ICLOUD_SAMPLE_PHOTOS);
   const [activeICloudIndex, setActiveICloudIndex] = useState<number>(0);
   const [albumInfo, setAlbumInfo] = useState<{ title?: string; owner?: string }>({});
@@ -249,15 +251,58 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
     return () => clearInterval(interval);
   }, [config.general.backgroundType, config.general.icloudCycleMinutes, icloudPhotos.length, isWallpaperShuffleEnabled]);
 
-  // Standard wallpaper preset rotation
+  // Schedule heartbeat for wide preset shuffle intervals (1h / 12h / daily) and solar phase transitions
   useEffect(() => {
-    if (config.general.backgroundType !== 'preset' || !config.general.rotateBackgroundInterval) return;
-    const intervalMs = Math.max(1, config.general.rotateBackgroundInterval) * 60 * 1000;
+    const needsScheduleTick =
+      config.general.backgroundType === 'weather_time' ||
+      (config.general.backgroundType === 'preset' &&
+        (config.general.presetMode || 'single') !== 'single');
+    if (!needsScheduleTick) return;
     const interval = setInterval(() => {
-      setActiveWallpaperIndex((prev) => (prev + 1) % WALLPAPER_PRESETS.length);
-    }, intervalMs);
+      setWallpaperTick((prev) => prev + 1);
+    }, 60 * 1000);
     return () => clearInterval(interval);
-  }, [config.general.backgroundType, config.general.rotateBackgroundInterval]);
+  }, [config.general.backgroundType, config.general.presetMode, config.general.rotateBackgroundInterval]);
+
+  // Live weather polling for Weather & Time of Day dynamic wallpaper mode
+  useEffect(() => {
+    if (config.general.backgroundType !== 'weather_time') return;
+    let active = true;
+
+    const fetchDynamicWeather = async () => {
+      try {
+        const params = new URLSearchParams({
+          lat: String(config.weather.latitude),
+          lon: String(config.weather.longitude),
+          units: config.weather.units,
+          city: config.weather.cityName,
+          model: config.weather.model || 'auto',
+        });
+        const res = await fetch(`/api/weather?${params.toString()}`);
+        if (!res.ok) return;
+        const data: WeatherData = await res.json();
+        if (active) setLiveWeatherForWallpaper(data);
+      } catch {
+        // Retain previous weather or use clock-based solar fallback
+      }
+    };
+
+    fetchDynamicWeather();
+    const refreshMins = Math.max(10, config.weather.refreshIntervalMinutes || 15);
+    const interval = setInterval(fetchDynamicWeather, refreshMins * 60 * 1000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [
+    config.general.backgroundType,
+    config.weather.latitude,
+    config.weather.longitude,
+    config.weather.units,
+    config.weather.cityName,
+    config.weather.model,
+    config.weather.refreshIntervalMinutes,
+  ]);
 
   // Auto-hide mouse cursor in kiosk mode
   useEffect(() => {
@@ -309,12 +354,42 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
     }
   };
 
-  // Determine current wallpaper URL
+  // Determine current wallpaper URL & fallback gradient
+  const resolvedPresetBackground = useMemo(() => {
+    if (config.general.backgroundType === 'preset') {
+      return resolveActivePresetWallpaper({
+        presetWallpaper: config.general.presetWallpaper,
+        presetMode: config.general.presetMode || 'single',
+        presetCategory: config.general.presetCategory || 'mountains',
+        rotateIntervalMinutes: config.general.rotateBackgroundInterval,
+      }).preset;
+    }
+    if (config.general.backgroundType === 'weather_time') {
+      return resolveWeatherTimeWallpaper(liveWeatherForWallpaper, {
+        variationIntervalMinutes: config.general.rotateBackgroundInterval,
+      }).preset;
+    }
+    return null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    config.general.backgroundType,
+    config.general.presetWallpaper,
+    config.general.presetMode,
+    config.general.presetCategory,
+    config.general.rotateBackgroundInterval,
+    liveWeatherForWallpaper,
+    wallpaperTick,
+  ]);
+
   let backgroundImageUrl = '';
+  let backgroundFallbackGradient: string | undefined;
   let activeICloudPhoto: ICloudPhoto | null = null;
-  if (config.general.backgroundType === 'preset') {
-    const preset = WALLPAPER_PRESETS.find(p => p.id === config.general.presetWallpaper) || WALLPAPER_PRESETS[activeWallpaperIndex % WALLPAPER_PRESETS.length];
-    backgroundImageUrl = preset.url;
+  if (
+    (config.general.backgroundType === 'preset' || config.general.backgroundType === 'weather_time') &&
+    resolvedPresetBackground
+  ) {
+    backgroundImageUrl = resolvedPresetBackground.url;
+    backgroundFallbackGradient = resolvedPresetBackground.fallbackGradient;
   } else if (config.general.backgroundType === 'unsplash') {
     const keyword = encodeURIComponent(config.general.unsplashKeyword || 'landscape,nature,mountains');
     backgroundImageUrl = `https://images.unsplash.com/featured/?${keyword}&auto=format&fit=crop&w=2560&q=80`;
@@ -574,6 +649,14 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
         config.general.kioskHideCursor && !mouseActive ? 'cursor-none' : ''
       }`}
     >
+      {/* Fallback Gradient Layer so transitions and offline states never flash blank */}
+      {backgroundFallbackGradient && (
+        <div
+          className="absolute inset-0 transition-all duration-1000 ease-in-out"
+          style={{ background: backgroundFallbackGradient }}
+        />
+      )}
+
       {/* Background Wallpaper Layer with smart face-framing, video playback & smooth transition */}
       {config.general.backgroundType === 'icloud_album' && activeICloudPhoto ? (
         <MediaWallpaper
@@ -587,7 +670,7 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
           className="absolute inset-0 bg-cover transition-all duration-1000 ease-in-out"
           style={{
             backgroundImage: `url('${backgroundImageUrl}')`,
-            backgroundPosition: `center ${wallpaperFocalY}%`,
+            backgroundPosition: 'center center',
             filter: config.general.backgroundBlur ? `blur(${config.general.backgroundBlur}px)` : undefined,
             transform: (config.general.backgroundBlur || 0) > 0 ? 'scale(1.05)' : undefined,
           }}

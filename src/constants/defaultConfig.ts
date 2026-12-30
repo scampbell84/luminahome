@@ -295,11 +295,13 @@ export const DEFAULT_CONFIG: AppConfig = {
     theme: 'dark',
     backgroundType: 'preset',
     presetWallpaper: 'mountain-lake',
+    presetMode: 'single',
+    presetCategory: 'mountains',
     unsplashKeyword: 'nature,mountain,minimal,dark',
     customBackgroundUrl: '',
     backgroundDim: 0.45,
     backgroundBlur: 0,
-    rotateBackgroundInterval: 30,
+    rotateBackgroundInterval: 720,
     icloudAlbumUrl: '',
     icloudCycleMinutes: 3,
     icloudBrightness: 50,
@@ -1053,64 +1055,13 @@ export const SCREENSAVER_ARTWORK_PRESETS: ScreenSaverArtItem[] = [
 ];
 
 
-export const WALLPAPER_PRESETS = [
-  {
-    id: 'mountain-lake',
-    name: 'Alpine Lake & Misty Peaks',
-    category: 'Nature',
-    url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=75',
-    thumbnail: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    id: 'deep-forest',
-    name: 'Pacific Northwest Foggy Forest',
-    category: 'Nature',
-    url: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1920&q=75',
-    thumbnail: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    id: 'aurora-night',
-    name: 'Nordic Aurora Borealis',
-    category: 'Night Sky',
-    url: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=1920&q=75',
-    thumbnail: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    id: 'ocean-sunset',
-    name: 'Quiet Ocean Horizon',
-    category: 'Nature',
-    url: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1920&q=75',
-    thumbnail: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    id: 'minimal-dark',
-    name: 'Minimal Deep Obsidian',
-    category: 'Abstract',
-    url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1920&q=75',
-    thumbnail: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    id: 'japanese-zen',
-    name: 'Kyoto Bamboo Forest',
-    category: 'Nature',
-    url: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=1920&q=75',
-    thumbnail: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    id: 'desert-stars',
-    name: 'Joshua Tree Milky Way',
-    category: 'Night Sky',
-    url: 'https://images.unsplash.com/photo-1509773896068-7fd415d91e2e?auto=format&fit=crop&w=1920&q=75',
-    thumbnail: 'https://images.unsplash.com/photo-1509773896068-7fd415d91e2e?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    id: 'autumn-haze',
-    name: 'Golden Autumn Mountains',
-    category: 'Nature',
-    url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=75',
-    thumbnail: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80',
-  },
-];
+export {
+  WALLPAPER_CATEGORIES,
+  WALLPAPER_PRESETS,
+  WALLPAPER_SHUFFLE_INTERVALS,
+  getPresetById,
+  getPresetsByCategory,
+} from './wallpapers';
 
 export const RANDOM_FEED_COLORS = [
   '#38bdf8', // Sky Blue

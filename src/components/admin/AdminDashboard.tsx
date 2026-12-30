@@ -11,6 +11,7 @@ import { AdventSettingsTab } from './AdventSettingsTab';
 import { HomeAssistantSettingsTab } from './HomeAssistantSettingsTab';
 import { NavigationSettingsTab } from './NavigationSettingsTab';
 import { NetworkSettingsTab } from './NetworkSettingsTab';
+import { WallpaperPresetsSettingsPanel, WeatherTimeWallpaperPanel } from './WallpaperSettingsPanel';
 import { generateQrDataUrl, formatWifiQrString } from '../../utils/qrCode';
 import { DEFAULT_AMBIENT_DIMMING, resolveAmbientDimming } from '../../utils/ambientDimming';
 import {
@@ -1118,38 +1119,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </h3>
 
               {/* Wallpaper Type Picker */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-4">
                 <button
                   type="button"
                   onClick={() => setConfig(prev => ({ ...prev, general: { ...prev.general, backgroundType: 'preset' } }))}
-                  className={`p-2.5 rounded-lg border text-xs font-medium transition-all ${
+                  className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                     config.general.backgroundType === 'preset'
-                      ? 'border-sky-500 bg-sky-500/10 text-sky-300'
+                      ? 'border-sky-500 bg-sky-500/12 text-sky-300'
                       : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
                   }`}
                 >
-                  Curated 4K Presets
+                  <ImageIcon className="w-3.5 h-3.5 text-sky-400" />
+                  <span>4K Presets</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setConfig(prev => ({ ...prev, general: { ...prev.general, backgroundType: 'weather_time' } }))}
+                  className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    config.general.backgroundType === 'weather_time'
+                      ? 'border-sky-500 bg-sky-500/12 text-sky-300'
+                      : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <CloudSun className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Weather &amp; Time</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setConfig(prev => ({ ...prev, general: { ...prev.general, backgroundType: 'icloud_album' } }))}
-                  className={`p-2.5 rounded-lg border text-xs font-medium transition-all flex items-center justify-center gap-1.5 ${
+                  className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                     config.general.backgroundType === 'icloud_album'
-                      ? 'border-sky-500 bg-sky-500/10 text-sky-300 shadow-sm'
+                      ? 'border-sky-500 bg-sky-500/12 text-sky-300 shadow-sm'
                       : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
                   }`}
                 >
                   <Camera className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Apple Photos (iCloud)</span>
+                  <span>Apple Photos</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setConfig(prev => ({ ...prev, general: { ...prev.general, backgroundType: 'unsplash' } }))}
-                  className={`p-2.5 rounded-lg border text-xs font-medium transition-all ${
+                  className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
                     config.general.backgroundType === 'unsplash'
-                      ? 'border-sky-500 bg-sky-500/10 text-sky-300'
+                      ? 'border-sky-500 bg-sky-500/12 text-sky-300'
                       : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
                   }`}
                 >
@@ -1159,9 +1174,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfig(prev => ({ ...prev, general: { ...prev.general, backgroundType: 'custom_url' } }))}
-                  className={`p-2.5 rounded-lg border text-xs font-medium transition-all ${
+                  className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
                     config.general.backgroundType === 'custom_url'
-                      ? 'border-sky-500 bg-sky-500/10 text-sky-300'
+                      ? 'border-sky-500 bg-sky-500/12 text-sky-300'
                       : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
                   }`}
                 >
@@ -1697,42 +1712,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               )}
 
-              {/* Curated Presets Grid */}
+              {/* Curated 4K Presets — Categorized Gallery & Shuffle Controls */}
               {config.general.backgroundType === 'preset' && (
-                <div>
-                  <label className="text-xs text-slate-400 block mb-2 font-medium">
-                    Select a Preset Wallpaper:
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {WALLPAPER_PRESETS.map((preset) => {
-                      const isSelected = config.general.presetWallpaper === preset.id;
-                      return (
-                        <div
-                          key={preset.id}
-                          onClick={() => setConfig(prev => ({ ...prev, general: { ...prev.general, presetWallpaper: preset.id } }))}
-                          className={`group cursor-pointer rounded-lg overflow-hidden border-2 transition-all relative ${
-                            isSelected ? 'border-sky-400 ring-2 ring-sky-400/30' : 'border-slate-800 hover:border-slate-600'
-                          }`}
-                        >
-                          <img
-                            src={preset.thumbnail}
-                            alt={preset.name}
-                            className="w-full h-24 object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
-                          <div className="p-2 bg-slate-950/90 text-left">
-                            <span className="text-xs font-medium text-white block truncate">{preset.name}</span>
-                            <span className="text-[10px] text-slate-400">{preset.category}</span>
-                          </div>
-                          {isSelected && (
-                            <div className="absolute top-1.5 right-1.5 bg-sky-500 text-white rounded-full p-0.5">
-                              <Check className="w-3.5 h-3.5" />
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                <WallpaperPresetsSettingsPanel config={config} setConfig={setConfig} />
+              )}
+
+              {/* Weather & Time of Day Dynamic Wallpaper */}
+              {config.general.backgroundType === 'weather_time' && (
+                <WeatherTimeWallpaperPanel config={config} setConfig={setConfig} />
               )}
 
               {/* Unsplash keyword input */}
