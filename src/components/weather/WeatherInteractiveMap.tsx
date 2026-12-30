@@ -178,11 +178,25 @@ export const WeatherInteractiveMap: React.FC<WeatherInteractiveMapProps> = ({
       preferCanvas: true,
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      subdomains: 'abcd',
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-    }).addTo(map);
+    // Keyless native dark-mode basemap (Esri World Dark Gray Canvas)
+    L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 16,
+        zIndex: 1,
+        attribution: 'Tiles &copy; Esri',
+      }
+    ).addTo(map);
+
+    // Transparent city & border labels rendered above precipitation radar for crisp legibility
+    L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 16,
+        zIndex: 40,
+        opacity: 0.85,
+      }
+    ).addTo(map);
 
     const marker = L.circleMarker([latitude, longitude], {
       radius: 7,
