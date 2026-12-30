@@ -53,6 +53,15 @@ export interface HourlyPoint {
   condition: string;
   icon: string;
   isDay: boolean;
+  windSpeed?: number;
+  windGusts?: number;
+  windDirection?: number; // degrees 0-360
+  humidity?: number; // 0-100%
+  dewPoint?: number;
+  uvIndex?: number;
+  pressure?: number; // hPa
+  visibility?: number; // km or mi
+  cloudCover?: number; // 0-100%
 }
 
 export interface DetailedDailyForecast {
@@ -72,23 +81,96 @@ export interface DetailedDailyForecast {
   yesterdayMaxTemp?: number;
   summaryText?: string;
   hourly?: HourlyPoint[];
+  sunrise?: string;
+  sunset?: string;
+  daylightDurationSeconds?: number;
+  uvIndexMax?: number;
+  windSpeedMax?: number;
+  windGustsMax?: number;
+  windDirectionDominant?: number;
+  humidityMean?: number;
+  pressureMean?: number;
+  visibilityMean?: number;
+}
+
+export interface AirQualityData {
+  europeanAqi: number;
+  usAqi: number;
+  pm2_5: number;
+  pm10: number;
+  ozone?: number;
+  nitrogenDioxide?: number;
+  category: 'Good' | 'Fair' | 'Moderate' | 'Poor' | 'Very Poor' | 'Hazardous';
+  advice: string;
+}
+
+export interface WeatherRadarFrame {
+  time: number; // Unix seconds
+  path: string;
+  isNowcast: boolean;
+}
+
+export interface WeatherRadarData {
+  host: string;
+  generated: number;
+  frames: WeatherRadarFrame[];
+}
+
+export interface WindFieldPoint {
+  lat: number;
+  lon: number;
+  speed: number;
+  direction: number; // Meteorological degrees (coming from)
+  u: number; // Eastward vector component
+  v: number; // Northward vector component
+}
+
+export interface WeatherWindFieldData {
+  centerLat: number;
+  centerLon: number;
+  minLat: number;
+  maxLat: number;
+  minLon: number;
+  maxLon: number;
+  rows: number;
+  cols: number;
+  unit: string;
+  points: WindFieldPoint[];
+  lastUpdated: string;
 }
 
 export interface WeatherData {
   city: string;
+  latitude?: number;
+  longitude?: number;
+  isDay?: boolean;
   temp: number;
   apparentTemp: number;
   condition: string;
   weatherCode: number;
   icon: string;
   humidity: number;
+  dewPoint?: number;
   windSpeed: number;
+  windGusts?: number;
+  windDirection?: number;
   windUnit: string;
   tempUnit: string;
+  precipUnit?: 'mm' | 'in';
+  visibility?: number;
+  visibilityUnit?: 'km' | 'mi';
+  pressure?: number;
+  pressureTrend?: 'rising' | 'steady' | 'falling';
+  cloudCover?: number;
   uvIndex?: number;
+  sunrise?: string;
+  sunset?: string;
+  daylightDurationSeconds?: number;
   precipitationProb?: number;
   past24hPrecipitation?: number;
   next24hPrecipitation?: number;
+  airQuality?: AirQualityData | null;
+  hourlyUpcoming?: HourlyPoint[];
   alerts?: WeatherAlert[];
   activeAlert?: WeatherAlert | null;
   daily: DetailedDailyForecast[];
@@ -321,6 +403,7 @@ export interface AppConfig {
 
 export interface NavigationConfig {
   showCalendar: boolean;       // Default: true (only extra screen enabled on new install)
+  showWeather?: boolean;       // Default: false
   showRewards: boolean;        // Default: false
   showAdvent: boolean;         // Default: false
   showHomeAssistant: boolean;  // Default: false

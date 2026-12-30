@@ -2,6 +2,7 @@ import { AppConfig, CalendarTheme, NavigationConfig, RewardConfig } from '../typ
 
 export const DEFAULT_NAVIGATION_CONFIG: NavigationConfig = {
   showCalendar: true,
+  showWeather: false,
   showRewards: false,
   showAdvent: false,
   showHomeAssistant: false,

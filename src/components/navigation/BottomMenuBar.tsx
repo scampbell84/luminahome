@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Home,
   Calendar,
+  CloudSun,
   Settings,
   Maximize2,
   Minimize2,
@@ -18,6 +19,7 @@ import {
 export type NavigationTab =
   | 'home'
   | 'calendar'
+  | 'weather'
   | 'rewards'
   | 'advent'
   | 'home-assistant'
@@ -29,6 +31,7 @@ interface BottomMenuBarProps {
   onSelectTab: (tab: NavigationTab) => void;
   format24?: boolean;
   showCalendarTab?: boolean;
+  showWeatherTab?: boolean;
   showRewardsTab?: boolean;
   showAdventTab?: boolean;
   showHomeAssistantTab?: boolean;
@@ -47,6 +50,7 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
   onSelectTab,
   format24 = false,
   showCalendarTab = true,
+  showWeatherTab = false,
   showRewardsTab = false,
   showAdventTab = false,
   showHomeAssistantTab = false,
@@ -126,6 +130,9 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
     { id: 'home', label: 'Home', icon: Home },
     ...(showCalendarTab
       ? [{ id: 'calendar' as NavigationTab, label: 'Calendar', icon: Calendar }]
+      : []),
+    ...(showWeatherTab
+      ? [{ id: 'weather' as NavigationTab, label: 'Weather', icon: CloudSun }]
       : []),
     ...(showRewardsTab
       ? [{ id: 'rewards' as NavigationTab, label: 'Rewards', icon: Star }]

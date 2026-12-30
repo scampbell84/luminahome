@@ -4,6 +4,7 @@ import { DEFAULT_CONFIG } from './constants/defaultConfig';
 import { DisplayScreen } from './components/display/DisplayScreen';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { BigCalendarView } from './components/calendar/BigCalendarView';
+import { WeatherScreen } from './components/weather/WeatherScreen';
 import { BottomMenuBar, NavigationTab } from './components/navigation/BottomMenuBar';
 import { ScreenSaver } from './components/screensaver/ScreenSaver';
 import { PartyScreen } from './components/party/PartyScreen';
@@ -41,6 +42,7 @@ export default function App() {
   );
 
   const showCalendarTab = config.navigation?.showCalendar ?? true;
+  const showWeatherTab = config.navigation?.showWeather ?? false;
   const showRewardsTab = config.navigation?.showRewards ?? false;
   const showAdventTab = config.navigation?.showAdvent ?? config.advent?.enabled ?? false;
   const showHomeAssistantTab = config.navigation?.showHomeAssistant ?? config.homeAssistant?.enabled ?? false;
@@ -82,6 +84,9 @@ export default function App() {
     } else if (path.includes('calendar') || viewParam === 'calendar') {
       setIsRemoteKeyboardView(false);
       setCurrentTab('calendar');
+    } else if (path.includes('weather') || viewParam === 'weather') {
+      setIsRemoteKeyboardView(false);
+      setCurrentTab('weather');
     } else if (path.includes('reward') || viewParam === 'rewards' || viewParam === 'reward') {
       setIsRemoteKeyboardView(false);
       setCurrentTab('rewards');
@@ -115,6 +120,10 @@ export default function App() {
         setIsRemoteKeyboardView(false);
         setIsPartyActive(false);
         setCurrentTab('calendar');
+      } else if (p.includes('weather')) {
+        setIsRemoteKeyboardView(false);
+        setIsPartyActive(false);
+        setCurrentTab('weather');
       } else if (p.includes('reward')) {
         setIsRemoteKeyboardView(false);
         setIsPartyActive(false);
@@ -151,6 +160,7 @@ export default function App() {
       }
       if (e.key === '1') navigateTo('home');
       if (e.key === '2' && showCalendarTab) navigateTo('calendar');
+      if ((e.key === 'w' || e.key === 'W') && showWeatherTab) navigateTo('weather');
       if ((e.key === '3' || e.key === 'r' || e.key === 'R') && showRewardsTab) navigateTo('rewards');
       if ((e.key === '5' || e.key === 'a' || e.key === 'A') && showAdventTab) {
         navigateTo('advent');
@@ -167,7 +177,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showCalendarTab, showRewardsTab, showAdventTab, showHomeAssistantTab, showMusicAssistantTab, isRemoteKeyboardView]);
+  }, [showCalendarTab, showWeatherTab, showRewardsTab, showAdventTab, showHomeAssistantTab, showMusicAssistantTab, isRemoteKeyboardView]);
 
   // Idle detection for Screen Saver
   useEffect(() => {
@@ -361,6 +371,7 @@ export default function App() {
     let path = '/display';
     if (tab === 'settings') path = '/admin';
     if (tab === 'calendar') path = '/calendar';
+    if (tab === 'weather') path = '/weather';
     if (tab === 'rewards') path = '/rewards';
     if (tab === 'advent') path = '/advent';
     if (tab === 'home-assistant') path = '/home-assistant';
@@ -496,6 +507,19 @@ export default function App() {
           </div>
         )}
 
+        {visitedTabs.has('weather') && (
+          <div className={currentTab === 'weather' ? 'w-full h-full overflow-hidden pb-[74px] md:pb-[82px]' : 'hidden'}>
+            <WeatherScreen
+              config={config}
+              isActive={currentTab === 'weather' && !isScreensaverActive && !isPartyActive}
+              onOpenSettings={() => {
+                setAdminActiveTab('weather');
+                navigateTo('settings');
+              }}
+            />
+          </div>
+        )}
+
         {visitedTabs.has('rewards') && (
           <div className={currentTab === 'rewards' ? 'w-full h-full overflow-hidden pb-[74px] md:pb-[82px]' : 'hidden'}>
             <RewardScreen
@@ -574,6 +598,7 @@ export default function App() {
         onSelectTab={navigateTo}
         format24={config.clock.format24}
         showCalendarTab={showCalendarTab}
+        showWeatherTab={showWeatherTab}
         showRewardsTab={showRewardsTab}
         showAdventTab={showAdventTab}
         showHomeAssistantTab={showHomeAssistantTab}

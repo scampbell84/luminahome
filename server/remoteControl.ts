@@ -3,6 +3,7 @@ import type { Response } from 'express';
 export type RemoteNavigationTab =
   | 'home'
   | 'calendar'
+  | 'weather'
   | 'rewards'
   | 'advent'
   | 'home-assistant'
@@ -12,6 +13,7 @@ export type RemoteNavigationTab =
 export const ALLOWED_REMOTE_TABS: ReadonlySet<RemoteNavigationTab> = new Set([
   'home',
   'calendar',
+  'weather',
   'rewards',
   'advent',
   'home-assistant',

@@ -4,6 +4,7 @@ import { DEFAULT_NAVIGATION_CONFIG } from '../../constants/defaultConfig';
 import {
   Home,
   Calendar,
+  CloudSun,
   Star,
   Gift,
   Zap,
@@ -35,6 +36,13 @@ const PRIMARY_SCREEN_ROWS: ScreenToggleRow[] = [
     dockLabel: 'Calendar',
     description: 'Full-screen monthly calendar and family agenda view.',
     icon: Calendar,
+  },
+  {
+    key: 'showWeather',
+    label: 'Weather',
+    dockLabel: 'Weather',
+    description: 'Full-screen hourly & 10-day forecast, live radar/wind maps, and atmospheric metrics.',
+    icon: CloudSun,
   },
   {
     key: 'showRewards',
@@ -89,6 +97,7 @@ export const NavigationSettingsTab: React.FC<NavigationSettingsTabProps> = ({
 }) => {
   const isDefault =
     navigationConfig.showCalendar === DEFAULT_NAVIGATION_CONFIG.showCalendar &&
+    Boolean(navigationConfig.showWeather) === Boolean(DEFAULT_NAVIGATION_CONFIG.showWeather) &&
     navigationConfig.showRewards === DEFAULT_NAVIGATION_CONFIG.showRewards &&
     navigationConfig.showAdvent === DEFAULT_NAVIGATION_CONFIG.showAdvent &&
     navigationConfig.showHomeAssistant === DEFAULT_NAVIGATION_CONFIG.showHomeAssistant &&

@@ -10,7 +10,7 @@ import ical from 'node-ical';
 import Parser from 'rss-parser';
 import { DEFAULT_CONFIG, DEFAULT_ICLOUD_SAMPLE_PHOTOS, DEFAULT_NAVIGATION_CONFIG, DEFAULT_REWARD_CONFIG } from './src/constants/defaultConfig.js';
 import { APP_VERSION, RELEASE_NOTES } from './src/constants/version.js';
-import { AppConfig, CalendarFeed, CalendarEvent, WeatherData, WeatherAlert, NewsItem, SystemInfo, ICloudPhoto, HourlyPoint, DetailedDailyForecast, RewardConfig, ChildProfile, RewardTask, RewardShopItem } from './src/types/config.js';
+import { AppConfig, CalendarFeed, CalendarEvent, WeatherData, WeatherAlert, AirQualityData, WeatherRadarData, WeatherWindFieldData, WindFieldPoint, NewsItem, SystemInfo, ICloudPhoto, HourlyPoint, DetailedDailyForecast, RewardConfig, ChildProfile, RewardTask, RewardShopItem } from './src/types/config.js';
 import { GoogleGenAI } from '@google/genai';
 import {
   ALLOWED_SPECIAL_KEYS,
@@ -128,6 +128,10 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
       parsed.navigation?.showCalendar !== undefined
         ? Boolean(parsed.navigation.showCalendar)
         : defaultNav.showCalendar,
+    showWeather:
+      parsed.navigation?.showWeather !== undefined
+        ? Boolean(parsed.navigation.showWeather)
+        : (defaultNav.showWeather ?? false),
     showRewards:
       parsed.navigation?.showRewards !== undefined
         ? Boolean(parsed.navigation.showRewards)
@@ -2313,6 +2317,31 @@ interface CachedWeather {
 const weatherCache = new Map<string, CachedWeather>();
 const WEATHER_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes fresh
 
+let radarCache: { data: WeatherRadarData; timestamp: number } | null = null;
+const RADAR_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+const windFieldCache = new Map<string, { data: WeatherWindFieldData; timestamp: number }>();
+const WIND_FIELD_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+
+function classifyAirQuality(euAqi: number): { category: AirQualityData['category']; advice: string } {
+  if (euAqi <= 20) {
+    return { category: 'Good', advice: 'Air quality is clean and ideal for outdoor activities.' };
+  }
+  if (euAqi <= 40) {
+    return { category: 'Fair', advice: 'Air quality is acceptable for most people outdoors.' };
+  }
+  if (euAqi <= 60) {
+    return { category: 'Moderate', advice: 'Sensitive groups should consider limiting prolonged exertion.' };
+  }
+  if (euAqi <= 80) {
+    return { category: 'Poor', advice: 'Reduce intense outdoor activity if you notice irritation.' };
+  }
+  if (euAqi <= 100) {
+    return { category: 'Very Poor', advice: 'Avoid strenuous outdoor exercise; keep windows closed.' };
+  }
+  return { category: 'Hazardous', advice: 'Stay indoors and use filtered air where possible.' };
+}
+
 // Helper to fetch Open-Meteo with retry and custom User-Agent to avoid Cloudflare/bot 503s
 async function fetchOpenMeteoWithRetry(url: string, maxRetries = 2): Promise<any> {
   let lastError: any = null;
@@ -2401,29 +2430,132 @@ app.get('/api/weather', async (req: Request, res: Response) => {
 
   const tempUnitParam = units === 'imperial' ? 'fahrenheit' : 'celsius';
   const windUnitParam = units === 'imperial' ? 'mph' : 'kmh';
+  const precipUnitParam = units === 'imperial' ? 'inch' : 'mm';
+  const visibilityUnit: 'km' | 'mi' = units === 'imperial' ? 'mi' : 'km';
+  const precipUnit: 'mm' | 'in' = units === 'imperial' ? 'in' : 'mm';
+
+  const currentFields = [
+    'temperature_2m',
+    'relative_humidity_2m',
+    'apparent_temperature',
+    'is_day',
+    'precipitation',
+    'weather_code',
+    'cloud_cover',
+    'pressure_msl',
+    'wind_speed_10m',
+    'wind_direction_10m',
+    'wind_gusts_10m',
+    'dew_point_2m',
+  ].join(',');
+
+  const hourlyFields = [
+    'temperature_2m',
+    'relative_humidity_2m',
+    'dew_point_2m',
+    'apparent_temperature',
+    'precipitation_probability',
+    'precipitation',
+    'weather_code',
+    'pressure_msl',
+    'cloud_cover',
+    'visibility',
+    'wind_speed_10m',
+    'wind_direction_10m',
+    'wind_gusts_10m',
+    'uv_index',
+    'is_day',
+  ].join(',');
+
+  const dailyFields = [
+    'weather_code',
+    'temperature_2m_max',
+    'temperature_2m_min',
+    'sunrise',
+    'sunset',
+    'daylight_duration',
+    'uv_index_max',
+    'precipitation_sum',
+    'precipitation_probability_max',
+    'wind_speed_10m_max',
+    'wind_gusts_10m_max',
+    'wind_direction_10m_dominant',
+  ].join(',');
 
   try {
     const modelParam = effectiveModel && effectiveModel !== 'best_match' ? `&models=${encodeURIComponent(effectiveModel)}` : '';
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max&past_days=1&timezone=auto&temperature_unit=${tempUnitParam}&wind_speed_unit=${windUnitParam}${modelParam}`;
+    const baseQuery = `latitude=${lat}&longitude=${lon}&current=${currentFields}&hourly=${hourlyFields}&daily=${dailyFields}&past_days=1&forecast_days=10&timezone=auto&temperature_unit=${tempUnitParam}&wind_speed_unit=${windUnitParam}&precipitation_unit=${precipUnitParam}`;
+    const url = `https://api.open-meteo.com/v1/forecast?${baseQuery}${modelParam}`;
+    const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=european_aqi,us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide&timezone=auto`;
 
-    let data;
-    try {
-      data = await fetchOpenMeteoWithRetry(url, 2);
-    } catch (modelErr: any) {
-      if (modelParam) {
-        console.warn(`[Weather] Primary model ${effectiveModel} failed (${modelErr.message}), falling back to default best_match`);
-        const fallbackUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max&past_days=1&timezone=auto&temperature_unit=${tempUnitParam}&wind_speed_unit=${windUnitParam}`;
-        data = await fetchOpenMeteoWithRetry(fallbackUrl, 2);
-        modelSource = 'Open-Meteo Best Match (Fallback)';
-      } else {
+    const fetchForecast = async () => {
+      try {
+        const resData = await fetchOpenMeteoWithRetry(url, 2);
+        // Some regional models have shorter range or missing atmospheric fields; ensure at least 7 forecast days
+        if (modelParam && (!resData?.daily?.time || resData.daily.time.length < 8)) {
+          const fallbackUrl = `https://api.open-meteo.com/v1/forecast?${baseQuery}`;
+          const extendedData = await fetchOpenMeteoWithRetry(fallbackUrl, 1);
+          modelSource = `${modelSource} + Global Extended`;
+          return extendedData;
+        }
+        return resData;
+      } catch (modelErr: any) {
+        if (modelParam) {
+          console.warn(`[Weather] Primary model ${effectiveModel} failed (${modelErr.message}), falling back to default best_match`);
+          const fallbackUrl = `https://api.open-meteo.com/v1/forecast?${baseQuery}`;
+          const fallbackData = await fetchOpenMeteoWithRetry(fallbackUrl, 2);
+          modelSource = 'Open-Meteo Best Match (Fallback)';
+          return fallbackData;
+        }
         throw modelErr;
       }
+    };
+
+    const [forecastResult, aqResult] = await Promise.allSettled([
+      fetchForecast(),
+      fetchOpenMeteoWithRetry(aqUrl, 1),
+    ]);
+
+    if (forecastResult.status === 'rejected') {
+      throw forecastResult.reason;
     }
-    const current = data.current;
+
+    const data = forecastResult.value;
+    const current = data.current || {};
     const daily = data.daily || {};
     const hourly = data.hourly || {};
 
-    const weatherInfo = interpretWmoCode(current.weather_code);
+    let airQuality: AirQualityData | null = null;
+    if (aqResult.status === 'fulfilled' && aqResult.value?.current) {
+      const aqCur = aqResult.value.current;
+      const euAqi = Math.round(typeof aqCur.european_aqi === 'number' ? aqCur.european_aqi : 22);
+      const usAqi = Math.round(typeof aqCur.us_aqi === 'number' ? aqCur.us_aqi : euAqi * 1.15);
+      const classified = classifyAirQuality(euAqi);
+      airQuality = {
+        europeanAqi: euAqi,
+        usAqi,
+        pm2_5: Number((typeof aqCur.pm2_5 === 'number' ? aqCur.pm2_5 : 6.2).toFixed(1)),
+        pm10: Number((typeof aqCur.pm10 === 'number' ? aqCur.pm10 : 12.4).toFixed(1)),
+        ozone: typeof aqCur.ozone === 'number' ? Math.round(aqCur.ozone) : undefined,
+        nitrogenDioxide: typeof aqCur.nitrogen_dioxide === 'number' ? Number(aqCur.nitrogen_dioxide.toFixed(1)) : undefined,
+        category: classified.category,
+        advice: classified.advice,
+      };
+    }
+
+    const weatherInfo = interpretWmoCode(current.weather_code ?? 0);
+    const currentIsDay = current.is_day !== undefined ? Boolean(current.is_day) : true;
+    let currentIcon = weatherInfo.icon;
+    if (!currentIsDay) {
+      if (currentIcon === 'sun' || currentIcon === 'sun-dim') currentIcon = 'moon';
+      else if (currentIcon === 'cloud-sun') currentIcon = 'cloud-moon';
+    }
+
+    const convertVisibility = (meters: number | null | undefined): number | undefined => {
+      if (typeof meters !== 'number' || !Number.isFinite(meters)) return undefined;
+      if (units === 'imperial') return Number((meters / 1609.344).toFixed(1));
+      return Number((meters / 1000).toFixed(1));
+    };
 
     // Map all raw hourly points from Open-Meteo
     const hourlyTimes: string[] = hourly.time || [];
@@ -2438,24 +2570,38 @@ app.get('/api/weather', async (req: Request, res: Response) => {
         else if (icon === 'cloud-sun') icon = 'cloud-moon';
       }
 
+      const rawPrecip = hourly.precipitation ? hourly.precipitation[idx] : 0;
+      const rawUv = hourly.uv_index ? hourly.uv_index[idx] : undefined;
+      const rawPressure = hourly.pressure_msl ? hourly.pressure_msl[idx] : undefined;
+      const rawVis = hourly.visibility ? hourly.visibility[idx] : undefined;
+
       return {
         time: timeStr,
         hour: hourNum,
         hourLabel: `${String(hourNum).padStart(2, '0')}:00`,
         temp: Math.round(hourly.temperature_2m ? hourly.temperature_2m[idx] : 0),
         apparentTemp: Math.round(hourly.apparent_temperature ? hourly.apparent_temperature[idx] : 0),
-        precipitationProb: Math.round(hourly.precipitation_probability ? hourly.precipitation_probability[idx] : 0),
-        precipitationAmount: Number(((hourly.precipitation ? hourly.precipitation[idx] : 0) || 0).toFixed(1)),
+        precipitationProb: Math.round(hourly.precipitation_probability ? (hourly.precipitation_probability[idx] ?? 0) : 0),
+        precipitationAmount: Number((rawPrecip || 0).toFixed(units === 'imperial' ? 2 : 1)),
         weatherCode: code,
         condition: info.condition,
         icon,
         isDay,
+        windSpeed: hourly.wind_speed_10m && hourly.wind_speed_10m[idx] != null ? Math.round(hourly.wind_speed_10m[idx]) : undefined,
+        windGusts: hourly.wind_gusts_10m && hourly.wind_gusts_10m[idx] != null ? Math.round(hourly.wind_gusts_10m[idx]) : undefined,
+        windDirection: hourly.wind_direction_10m && hourly.wind_direction_10m[idx] != null ? Math.round(hourly.wind_direction_10m[idx]) : undefined,
+        humidity: hourly.relative_humidity_2m && hourly.relative_humidity_2m[idx] != null ? Math.round(hourly.relative_humidity_2m[idx]) : undefined,
+        dewPoint: hourly.dew_point_2m && hourly.dew_point_2m[idx] != null ? Math.round(hourly.dew_point_2m[idx]) : undefined,
+        uvIndex: typeof rawUv === 'number' && Number.isFinite(rawUv) ? Number(rawUv.toFixed(1)) : undefined,
+        pressure: typeof rawPressure === 'number' && Number.isFinite(rawPressure) ? Math.round(rawPressure) : undefined,
+        visibility: convertVisibility(rawVis),
+        cloudCover: hourly.cloud_cover && hourly.cloud_cover[idx] != null ? Math.round(hourly.cloud_cover[idx]) : undefined,
       };
     });
 
-    // Compute past 24h and next 24h precipitation sums
-    const nowIsoHour = new Date().toISOString().slice(0, 13);
-    let currentHourIdx = hourlyTimes.findIndex(t => t.startsWith(nowIsoHour));
+    // Locate current local hour in the timezone-aligned hourly series
+    const currentTimeStr: string = typeof current.time === 'string' ? current.time.slice(0, 13) : new Date().toISOString().slice(0, 13);
+    let currentHourIdx = hourlyTimes.findIndex((t) => t.startsWith(currentTimeStr));
     if (currentHourIdx === -1) currentHourIdx = Math.min(24, Math.floor(hourlyTimes.length / 2));
 
     let past24hPrecip = 0;
@@ -2468,15 +2614,30 @@ app.get('/api/weather', async (req: Request, res: Response) => {
       next24hPrecip += (hourly.precipitation ? hourly.precipitation[i] : 0) || 0;
     }
 
+    const hourlyUpcoming = allHourlyPoints.slice(currentHourIdx, currentHourIdx + 36);
+    const currentHourlyPoint = allHourlyPoints[currentHourIdx];
+
+    // Compute barometric pressure trend over the past 3 hours
+    const currentPressure = typeof current.pressure_msl === 'number'
+      ? Math.round(current.pressure_msl)
+      : currentHourlyPoint?.pressure;
+    const past3hPressure = currentHourIdx >= 3 ? allHourlyPoints[currentHourIdx - 3]?.pressure : undefined;
+    let pressureTrend: 'rising' | 'steady' | 'falling' = 'steady';
+    if (typeof currentPressure === 'number' && typeof past3hPressure === 'number') {
+      const pDelta = currentPressure - past3hPressure;
+      if (pDelta >= 1.5) pressureTrend = 'rising';
+      else if (pDelta <= -1.5) pressureTrend = 'falling';
+    }
+
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
     // Identify yesterday's temperature extremes (index 0 when past_days=1)
     const yesterdayMin = daily.temperature_2m_min && daily.temperature_2m_min.length > 0 ? Math.round(daily.temperature_2m_min[0]) : undefined;
     const yesterdayMax = daily.temperature_2m_max && daily.temperature_2m_max.length > 0 ? Math.round(daily.temperature_2m_max[0]) : undefined;
 
-    // Daily entries starting from today (index 1 if past_days=1, else index 0)
+    // Daily entries starting from today (index 1 if past_days=1, else index 0), up to 10 days
     const startIndex = daily.time && daily.time.length > 1 ? 1 : 0;
-    const daysSlice = (daily.time || []).slice(startIndex, startIndex + 7);
+    const daysSlice = (daily.time || []).slice(startIndex, startIndex + 10);
 
     const formattedDaily: DetailedDailyForecast[] = daysSlice.map((timeStr: string, sliceIdx: number) => {
       const origIdx = startIndex + sliceIdx;
@@ -2490,21 +2651,33 @@ app.get('/api/weather', async (req: Request, res: Response) => {
       const minTemp = Math.round(daily.temperature_2m_min ? daily.temperature_2m_min[origIdx] : 0);
       const maxTemp = Math.round(daily.temperature_2m_max ? daily.temperature_2m_max[origIdx] : 0);
       const pop = daily.precipitation_probability_max ? daily.precipitation_probability_max[origIdx] || 0 : 0;
-      const precipAmount = daily.precipitation_sum ? Number((daily.precipitation_sum[origIdx] || 0).toFixed(1)) : 0;
+      const precipAmount = daily.precipitation_sum
+        ? Number((daily.precipitation_sum[origIdx] || 0).toFixed(units === 'imperial' ? 2 : 1))
+        : 0;
 
       // Extract 24 hourly points for this specific day
-      const dayHourly = allHourlyPoints.filter(p => p.time.startsWith(timeStr));
+      const dayHourly = allHourlyPoints.filter((p) => p.time.startsWith(timeStr));
+
+      const avg = (vals: Array<number | undefined>) => {
+        const nums = vals.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+        if (nums.length === 0) return undefined;
+        return nums.reduce((a, b) => a + b, 0) / nums.length;
+      };
+
+      const humidityMeanRaw = avg(dayHourly.map((h) => h.humidity));
+      const pressureMeanRaw = avg(dayHourly.map((h) => h.pressure));
+      const visibilityMeanRaw = avg(dayHourly.map((h) => h.visibility));
 
       // Build Apple Weather style narrative
-      const currentTemp = Math.round(current.temperature_2m);
-      const apparentTemp = Math.round(current.apparent_temperature);
+      const currentTemp = Math.round(current.temperature_2m ?? 0);
+      const apparentTemp = Math.round(current.apparent_temperature ?? currentTemp);
       const diff = apparentTemp - currentTemp;
       let windNote = '';
       if (diff <= -2) windNote = `Wind is making it feel cooler, about ${apparentTemp}°. `;
       else if (diff >= 2) windNote = `Humidity makes it feel warmer, about ${apparentTemp}°. `;
 
       let rainNote = '';
-      const rainPeak = dayHourly.find(h => h.precipitationProb >= 50);
+      const rainPeak = dayHourly.find((h) => h.precipitationProb >= 50);
       if (rainPeak) {
         rainNote = `${rainPeak.condition} expected around ${rainPeak.hourLabel}. `;
       }
@@ -2533,28 +2706,58 @@ app.get('/api/weather', async (req: Request, res: Response) => {
         yesterdayMaxTemp: prevMax,
         summaryText,
         hourly: dayHourly,
+        sunrise: daily.sunrise ? daily.sunrise[origIdx] : undefined,
+        sunset: daily.sunset ? daily.sunset[origIdx] : undefined,
+        daylightDurationSeconds: daily.daylight_duration ? Math.round(daily.daylight_duration[origIdx] || 0) : undefined,
+        uvIndexMax: daily.uv_index_max && daily.uv_index_max[origIdx] != null ? Number(Number(daily.uv_index_max[origIdx]).toFixed(1)) : undefined,
+        windSpeedMax: daily.wind_speed_10m_max && daily.wind_speed_10m_max[origIdx] != null ? Math.round(daily.wind_speed_10m_max[origIdx]) : undefined,
+        windGustsMax: daily.wind_gusts_10m_max && daily.wind_gusts_10m_max[origIdx] != null ? Math.round(daily.wind_gusts_10m_max[origIdx]) : undefined,
+        windDirectionDominant: daily.wind_direction_10m_dominant && daily.wind_direction_10m_dominant[origIdx] != null ? Math.round(daily.wind_direction_10m_dominant[origIdx]) : undefined,
+        humidityMean: humidityMeanRaw !== undefined ? Math.round(humidityMeanRaw) : undefined,
+        pressureMean: pressureMeanRaw !== undefined ? Math.round(pressureMeanRaw) : undefined,
+        visibilityMean: visibilityMeanRaw !== undefined ? Number(visibilityMeanRaw.toFixed(1)) : undefined,
       };
     });
 
+    const todayDaily = formattedDaily[0];
     const alerts = detectWeatherAlerts(cityName, current, daily, units, forceTestAlert);
 
     const weatherData: WeatherData = {
       city: cityName,
-      temp: Math.round(current.temperature_2m),
-      apparentTemp: Math.round(current.apparent_temperature),
+      latitude: lat,
+      longitude: lon,
+      isDay: currentIsDay,
+      temp: Math.round(current.temperature_2m ?? 0),
+      apparentTemp: Math.round(current.apparent_temperature ?? 0),
       condition: weatherInfo.condition,
-      weatherCode: current.weather_code,
-      icon: weatherInfo.icon,
-      humidity: Math.round(current.relative_humidity_2m),
-      windSpeed: Math.round(current.wind_speed_10m),
+      weatherCode: current.weather_code ?? 0,
+      icon: currentIcon,
+      humidity: Math.round(current.relative_humidity_2m ?? 0),
+      dewPoint: typeof current.dew_point_2m === 'number' ? Math.round(current.dew_point_2m) : currentHourlyPoint?.dewPoint,
+      windSpeed: Math.round(current.wind_speed_10m ?? 0),
+      windGusts: typeof current.wind_gusts_10m === 'number' ? Math.round(current.wind_gusts_10m) : currentHourlyPoint?.windGusts,
+      windDirection: typeof current.wind_direction_10m === 'number' ? Math.round(current.wind_direction_10m) : currentHourlyPoint?.windDirection,
       windUnit: units === 'imperial' ? 'mph' : 'km/h',
       tempUnit: units === 'imperial' ? '°F' : '°C',
+      precipUnit,
+      visibility: currentHourlyPoint?.visibility ?? todayDaily?.visibilityMean,
+      visibilityUnit,
+      pressure: currentPressure,
+      pressureTrend,
+      cloudCover: typeof current.cloud_cover === 'number' ? Math.round(current.cloud_cover) : currentHourlyPoint?.cloudCover,
+      uvIndex: currentHourlyPoint?.uvIndex ?? todayDaily?.uvIndexMax,
+      sunrise: todayDaily?.sunrise,
+      sunset: todayDaily?.sunset,
+      daylightDurationSeconds: todayDaily?.daylightDurationSeconds,
+      precipitationProb: currentHourlyPoint?.precipitationProb ?? todayDaily?.precipitationProb,
+      airQuality,
+      hourlyUpcoming,
       alerts,
       activeAlert: alerts[0] || null,
       daily: formattedDaily,
       modelSource,
-      past24hPrecipitation: Number(past24hPrecip.toFixed(1)),
-      next24hPrecipitation: Number(next24hPrecip.toFixed(1)),
+      past24hPrecipitation: Number(past24hPrecip.toFixed(units === 'imperial' ? 2 : 1)),
+      next24hPrecipitation: Number(next24hPrecip.toFixed(units === 'imperial' ? 2 : 1)),
       lastUpdated: new Date().toISOString(),
     };
 
@@ -2575,18 +2778,18 @@ app.get('/api/weather', async (req: Request, res: Response) => {
     const fallbackAlerts = detectWeatherAlerts(
       cityName,
       {
-        temperature_2m: units === 'imperial' ? 68 : 13,
-        relative_humidity_2m: 78,
-        apparent_temperature: units === 'imperial' ? 67 : 12,
+        temperature_2m: units === 'imperial' ? 56 : 13,
+        relative_humidity_2m: 74,
+        apparent_temperature: units === 'imperial' ? 54 : 12,
         precipitation: 0.2,
         weather_code: 2,
-        wind_speed_10m: units === 'imperial' ? 7 : 14,
+        wind_speed_10m: units === 'imperial' ? 9 : 14,
       },
       {
         weather_code: [2, 61, 3, 1, 2],
-        temperature_2m_max: units === 'imperial' ? [60, 57, 55, 59, 58] : [14, 13, 12, 14, 13],
-        temperature_2m_min: units === 'imperial' ? [48, 46, 45, 48, 46] : [8, 7, 6, 8, 7],
-        precipitation_probability_max: [15, 60, 25, 10, 20],
+        temperature_2m_max: units === 'imperial' ? [57, 55, 54, 58, 56] : [14, 13, 12, 14, 13],
+        temperature_2m_min: units === 'imperial' ? [46, 45, 43, 46, 45] : [8, 7, 6, 8, 7],
+        precipitation_probability_max: [20, 65, 25, 10, 20],
       },
       units,
       forceTestAlert
@@ -2595,13 +2798,16 @@ app.get('/api/weather', async (req: Request, res: Response) => {
     const today = new Date();
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const mockDailyTemps = [
-      { min: 8, max: 14, code: 2, icon: 'cloud-sun', condition: 'Partly Cloudy', pop: 15, precip: 0.0 },
-      { min: 7, max: 13, code: 61, icon: 'cloud-rain', condition: 'Showers', pop: 60, precip: 8.5 },
-      { min: 6, max: 12, code: 3, icon: 'cloud', condition: 'Overcast', pop: 25, precip: 0.2 },
-      { min: 8, max: 14, code: 1, icon: 'sun-dim', condition: 'Mainly Clear', pop: 10, precip: 0.0 },
-      { min: 7, max: 13, code: 2, icon: 'cloud-sun', condition: 'Partly Cloudy', pop: 20, precip: 0.0 },
-      { min: 9, max: 15, code: 0, icon: 'sun', condition: 'Clear Sky', pop: 5, precip: 0.0 },
-      { min: 8, max: 13, code: 61, icon: 'cloud-rain', condition: 'Showers', pop: 45, precip: 3.2 },
+      { min: 8, max: 14, code: 2, icon: 'cloud-sun', condition: 'Partly Cloudy', pop: 20, precip: 0.2, uv: 3.2, wind: 14, gusts: 24, dir: 235, hum: 74, pres: 1016 },
+      { min: 7, max: 13, code: 61, icon: 'cloud-rain', condition: 'Showers', pop: 65, precip: 8.5, uv: 2.1, wind: 21, gusts: 34, dir: 250, hum: 84, pres: 1009 },
+      { min: 6, max: 12, code: 3, icon: 'cloud', condition: 'Overcast', pop: 25, precip: 0.4, uv: 2.4, wind: 16, gusts: 26, dir: 265, hum: 78, pres: 1013 },
+      { min: 8, max: 15, code: 1, icon: 'sun-dim', condition: 'Mainly Clear', pop: 10, precip: 0.0, uv: 4.5, wind: 11, gusts: 18, dir: 210, hum: 66, pres: 1021 },
+      { min: 7, max: 14, code: 2, icon: 'cloud-sun', condition: 'Partly Cloudy', pop: 20, precip: 0.0, uv: 3.8, wind: 13, gusts: 22, dir: 195, hum: 70, pres: 1020 },
+      { min: 9, max: 16, code: 0, icon: 'sun', condition: 'Clear Sky', pop: 5, precip: 0.0, uv: 5.1, wind: 10, gusts: 16, dir: 180, hum: 62, pres: 1024 },
+      { min: 8, max: 13, code: 61, icon: 'cloud-rain', condition: 'Showers', pop: 50, precip: 4.1, uv: 2.3, wind: 19, gusts: 30, dir: 240, hum: 82, pres: 1011 },
+      { min: 7, max: 13, code: 2, icon: 'cloud-sun', condition: 'Partly Cloudy', pop: 25, precip: 0.3, uv: 3.4, wind: 15, gusts: 23, dir: 255, hum: 75, pres: 1015 },
+      { min: 8, max: 15, code: 1, icon: 'sun-dim', condition: 'Mainly Clear', pop: 10, precip: 0.0, uv: 4.2, wind: 12, gusts: 19, dir: 220, hum: 68, pres: 1019 },
+      { min: 9, max: 16, code: 0, icon: 'sun', condition: 'Clear Sky', pop: 10, precip: 0.0, uv: 4.8, wind: 11, gusts: 17, dir: 205, hum: 64, pres: 1022 },
     ];
 
     const dynamicDaily: DetailedDailyForecast[] = mockDailyTemps.map((item, idx) => {
@@ -2615,22 +2821,30 @@ app.get('/api/weather', async (req: Request, res: Response) => {
 
       const minTemp = units === 'imperial' ? Math.round(item.min * 1.8 + 32) : item.min;
       const maxTemp = units === 'imperial' ? Math.round(item.max * 1.8 + 32) : item.max;
+      const windMax = units === 'imperial' ? Math.round(item.wind * 0.621) : item.wind;
+      const gustMax = units === 'imperial' ? Math.round(item.gusts * 0.621) : item.gusts;
 
-      // Generate 24 hourly points with natural diurnal curve
       const hourly: HourlyPoint[] = Array.from({ length: 24 }).map((_, h) => {
-        const isDay = h >= 6 && h < 21;
-        // Natural temperature curve peaking at 15:00 and coolest at 06:00
+        const isDay = h >= 7 && h < 18;
         const sinFactor = Math.sin(((h - 9) / 24) * 2 * Math.PI);
         const curTemp = Math.round(minTemp + (maxTemp - minTemp) * (0.5 + 0.5 * sinFactor));
         const appTemp = curTemp - 1;
+        const hrWind = Math.max(3, Math.round(windMax * (0.65 + 0.35 * Math.sin(((h - 8) / 24) * 2 * Math.PI))));
+        const hrGusts = Math.round(hrWind * 1.45);
+        const hrDir = (item.dir + Math.round(Math.sin(h / 4) * 18) + 360) % 360;
+        const hrHum = Math.min(98, Math.max(35, Math.round(item.hum - 12 * sinFactor)));
+        const hrDew = curTemp - Math.round((100 - hrHum) / 5);
+        const solarBell = h >= 7 && h <= 18 ? Math.sin(((h - 7) / 11) * Math.PI) : 0;
+        const hrUv = Number((item.uv * solarBell).toFixed(1));
+        const hrPressure = Math.round(item.pres + Math.sin((h / 24) * Math.PI * 2) * 2);
+        const hrVis = units === 'imperial' ? (item.pop > 40 ? 5.8 : 9.8) : (item.pop > 40 ? 9.5 : 16.0);
 
-        // Precipitation curve concentrated around afternoon if rainy
         let pop = 0;
         let precipAmt = 0;
         if (item.pop > 30) {
           if (h >= 8 && h <= 18) {
             pop = Math.min(100, Math.round(item.pop * (0.6 + 0.4 * Math.sin(((h - 8) / 10) * Math.PI))));
-            precipAmt = Number((item.precip * 0.15).toFixed(1));
+            precipAmt = Number((item.precip * 0.14).toFixed(units === 'imperial' ? 2 : 1));
           }
         } else {
           pop = Math.round(item.pop * 0.5);
@@ -2654,6 +2868,15 @@ app.get('/api/weather', async (req: Request, res: Response) => {
           condition: item.condition,
           icon,
           isDay,
+          windSpeed: hrWind,
+          windGusts: hrGusts,
+          windDirection: hrDir,
+          humidity: hrHum,
+          dewPoint: hrDew,
+          uvIndex: hrUv,
+          pressure: hrPressure,
+          visibility: hrVis,
+          cloudCover: item.code === 0 ? 10 : item.code === 1 ? 25 : item.code === 2 ? 55 : 88,
         };
       });
 
@@ -2676,36 +2899,258 @@ app.get('/api/weather', async (req: Request, res: Response) => {
         icon: item.icon,
         condition: item.condition,
         precipitationProb: item.pop,
-        precipitationAmount: item.precip,
+        precipitationAmount: units === 'imperial' ? Number((item.precip / 25.4).toFixed(2)) : item.precip,
         yesterdayMinTemp: prevMin,
         yesterdayMaxTemp: prevMax,
         summaryText,
         hourly,
+        sunrise: `${dateStr}T07:42`,
+        sunset: `${dateStr}T16:58`,
+        daylightDurationSeconds: 9 * 3600 + 16 * 60,
+        uvIndexMax: item.uv,
+        windSpeedMax: windMax,
+        windGustsMax: gustMax,
+        windDirectionDominant: item.dir,
+        humidityMean: item.hum,
+        pressureMean: item.pres,
+        visibilityMean: units === 'imperial' ? 9.5 : 15.2,
       };
     });
 
-    // Fallback data
+    const curHour = today.getHours();
+    const fallbackHourlyUpcoming = [
+      ...(dynamicDaily[0]?.hourly?.slice(curHour) || []),
+      ...(dynamicDaily[1]?.hourly || []),
+      ...(dynamicDaily[2]?.hourly?.slice(0, 12) || []),
+    ].slice(0, 36);
+    const isNowDay = curHour >= 7 && curHour < 18;
+
     const fallback: WeatherData = {
       city: cityName,
-      temp: units === 'imperial' ? 68 : 13,
-      apparentTemp: units === 'imperial' ? 67 : 12,
+      latitude: lat,
+      longitude: lon,
+      isDay: isNowDay,
+      temp: units === 'imperial' ? 56 : 13,
+      apparentTemp: units === 'imperial' ? 54 : 12,
       condition: 'Partly Cloudy',
       weatherCode: 2,
-      icon: 'cloud-sun',
-      humidity: 78,
-      windSpeed: units === 'imperial' ? 7 : 14,
+      icon: isNowDay ? 'cloud-sun' : 'cloud-moon',
+      humidity: 74,
+      dewPoint: units === 'imperial' ? 47 : 8,
+      windSpeed: units === 'imperial' ? 9 : 14,
+      windGusts: units === 'imperial' ? 15 : 24,
+      windDirection: 235,
       windUnit: units === 'imperial' ? 'mph' : 'km/h',
       tempUnit: units === 'imperial' ? '°F' : '°C',
+      precipUnit,
+      visibility: units === 'imperial' ? 9.8 : 16.0,
+      visibilityUnit,
+      pressure: 1016,
+      pressureTrend: 'steady',
+      cloudCover: 52,
+      uvIndex: isNowDay ? 2.8 : 0,
+      sunrise: dynamicDaily[0]?.sunrise,
+      sunset: dynamicDaily[0]?.sunset,
+      daylightDurationSeconds: dynamicDaily[0]?.daylightDurationSeconds,
+      precipitationProb: 20,
+      airQuality: {
+        europeanAqi: 18,
+        usAqi: 24,
+        pm2_5: 5.4,
+        pm10: 11.2,
+        ozone: 48,
+        nitrogenDioxide: 8.6,
+        category: 'Good',
+        advice: 'Air quality is clean and ideal for outdoor activities.',
+      },
+      hourlyUpcoming: fallbackHourlyUpcoming,
       alerts: fallbackAlerts,
       activeAlert: fallbackAlerts[0] || null,
       daily: dynamicDaily,
-      past24hPrecipitation: 5.0,
-      next24hPrecipitation: 23.0,
+      modelSource: 'Offline Forecast Fallback',
+      past24hPrecipitation: units === 'imperial' ? 0.12 : 3.0,
+      next24hPrecipitation: units === 'imperial' ? 0.34 : 8.7,
       lastUpdated: new Date().toISOString(),
     };
 
     // Cache fallback briefly (3 min) to avoid tight request loops
     weatherCache.set(cacheKey, { data: fallback, timestamp: now - (WEATHER_CACHE_TTL_MS - 3 * 60 * 1000) });
+    res.json(fallback);
+  }
+});
+
+// 5b. RainViewer Live Precipitation Radar Frames Proxy (Zero API Key)
+app.get('/api/weather/radar', async (_req: Request, res: Response) => {
+  const now = Date.now();
+  if (radarCache && now - radarCache.timestamp < RADAR_CACHE_TTL_MS) {
+    res.json(radarCache.data);
+    return;
+  }
+
+  try {
+    const response = await fetch('https://api.rainviewer.com/public/weather-maps.json', {
+      headers: {
+        'User-Agent': 'LuminaHome/1.0 (Smart Wall Display)',
+        'Accept': 'application/json',
+      },
+      signal: AbortSignal.timeout(7000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`RainViewer returned ${response.status}`);
+    }
+
+    const raw: any = await response.json();
+    const host = typeof raw?.host === 'string' && raw.host.startsWith('https://')
+      ? raw.host.replace(/\/+$/, '')
+      : 'https://tilecache.rainviewer.com';
+
+    const pastFrames = Array.isArray(raw?.radar?.past)
+      ? raw.radar.past
+          .filter((f: any) => f && typeof f.time === 'number' && typeof f.path === 'string')
+          .map((f: any) => ({ time: f.time, path: f.path, isNowcast: false }))
+      : [];
+
+    const nowcastFrames = Array.isArray(raw?.radar?.nowcast)
+      ? raw.radar.nowcast
+          .filter((f: any) => f && typeof f.time === 'number' && typeof f.path === 'string')
+          .map((f: any) => ({ time: f.time, path: f.path, isNowcast: true }))
+      : [];
+
+    const payload: WeatherRadarData = {
+      host,
+      generated: typeof raw?.generated === 'number' ? raw.generated : Math.floor(now / 1000),
+      frames: [...pastFrames, ...nowcastFrames],
+    };
+
+    radarCache = { data: payload, timestamp: now };
+    res.json(payload);
+  } catch (err: any) {
+    if (radarCache) {
+      res.json(radarCache.data);
+      return;
+    }
+    console.warn(`[Weather Radar] RainViewer unavailable (${err.message})`);
+    res.json({
+      host: 'https://tilecache.rainviewer.com',
+      generated: Math.floor(now / 1000),
+      frames: [],
+    } satisfies WeatherRadarData);
+  }
+});
+
+// 5c. Regional Open-Meteo Wind Field Grid Proxy for Animated Wind Streamlines (Zero API Key)
+app.get('/api/weather/wind-field', async (req: Request, res: Response) => {
+  const config = loadConfig();
+  const rawLat = parseFloat((req.query.lat as string) || String(config.weather.latitude));
+  const rawLon = parseFloat((req.query.lon as string) || String(config.weather.longitude));
+  const lat = Number.isFinite(rawLat) ? Math.max(-80, Math.min(80, rawLat)) : 51.5074;
+  const lon = Number.isFinite(rawLon) ? Math.max(-180, Math.min(180, rawLon)) : -0.1278;
+  const units = (req.query.units as string) || config.weather.units || 'metric';
+  const windUnitParam = units === 'imperial' ? 'mph' : 'kmh';
+  const windUnitLabel = units === 'imperial' ? 'mph' : 'km/h';
+
+  const cacheKey = `${lat.toFixed(1)},${lon.toFixed(1)},${units}`;
+  const now = Date.now();
+  const cached = windFieldCache.get(cacheKey);
+  if (cached && now - cached.timestamp < WIND_FIELD_CACHE_TTL_MS) {
+    res.json(cached.data);
+    return;
+  }
+
+  const rows = 5;
+  const cols = 5;
+  const latSpan = 4.0; // +/- 4 degrees around home (~440km radius)
+  const lonSpan = 6.0; // +/- 6 degrees around home
+  const minLat = Math.max(-82, lat - latSpan);
+  const maxLat = Math.min(82, lat + latSpan);
+  const minLon = lon - lonSpan;
+  const maxLon = lon + lonSpan;
+
+  const gridCoords: Array<{ lat: number; lon: number }> = [];
+  for (let r = 0; r < rows; r++) {
+    const gLat = minLat + (r / (rows - 1)) * (maxLat - minLat);
+    for (let c = 0; c < cols; c++) {
+      const gLon = minLon + (c / (cols - 1)) * (maxLon - minLon);
+      gridCoords.push({ lat: Number(gLat.toFixed(3)), lon: Number(gLon.toFixed(3)) });
+    }
+  }
+
+  const toVectorPoint = (pLat: number, pLon: number, speed: number, direction: number): WindFieldPoint => {
+    // Meteorological direction: degrees FROM which wind blows (0° = North -> blows South)
+    const rad = (direction * Math.PI) / 180;
+    const u = Number((-speed * Math.sin(rad)).toFixed(2));
+    const v = Number((-speed * Math.cos(rad)).toFixed(2));
+    return {
+      lat: pLat,
+      lon: pLon,
+      speed: Number(speed.toFixed(1)),
+      direction: Math.round(((direction % 360) + 360) % 360),
+      u,
+      v,
+    };
+  };
+
+  try {
+    const latList = gridCoords.map((p) => p.lat).join(',');
+    const lonList = gridCoords.map((p) => p.lon).join(',');
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${latList}&longitude=${lonList}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=${windUnitParam}`;
+    const raw = await fetchOpenMeteoWithRetry(url, 1);
+    const items = Array.isArray(raw) ? raw : [raw];
+
+    const points: WindFieldPoint[] = gridCoords.map((coord, idx) => {
+      const entry = items[idx]?.current;
+      const spd = typeof entry?.wind_speed_10m === 'number' ? entry.wind_speed_10m : 12;
+      const dir = typeof entry?.wind_direction_10m === 'number' ? entry.wind_direction_10m : 240;
+      return toVectorPoint(coord.lat, coord.lon, spd, dir);
+    });
+
+    const payload: WeatherWindFieldData = {
+      centerLat: lat,
+      centerLon: lon,
+      minLat,
+      maxLat,
+      minLon,
+      maxLon,
+      rows,
+      cols,
+      unit: windUnitLabel,
+      points,
+      lastUpdated: new Date().toISOString(),
+    };
+
+    windFieldCache.set(cacheKey, { data: payload, timestamp: now });
+    res.json(payload);
+  } catch (err: any) {
+    if (cached) {
+      res.json(cached.data);
+      return;
+    }
+    console.info(`[Weather Wind Field] Upstream unavailable (${err.message}), using regional wind fallback`);
+    const baseSpeed = units === 'imperial' ? 11 : 18;
+    const points: WindFieldPoint[] = gridCoords.map((coord, idx) => {
+      const r = Math.floor(idx / cols);
+      const c = idx % cols;
+      const speed = baseSpeed + Math.sin((r + c) * 0.6) * (units === 'imperial' ? 4 : 7);
+      const dir = 235 + Math.cos(r * 0.7 - c * 0.4) * 22;
+      return toVectorPoint(coord.lat, coord.lon, Math.max(3, speed), dir);
+    });
+
+    const fallback: WeatherWindFieldData = {
+      centerLat: lat,
+      centerLon: lon,
+      minLat,
+      maxLat,
+      minLon,
+      maxLon,
+      rows,
+      cols,
+      unit: windUnitLabel,
+      points,
+      lastUpdated: new Date().toISOString(),
+    };
+
+    windFieldCache.set(cacheKey, { data: fallback, timestamp: now - (WIND_FIELD_CACHE_TTL_MS - 3 * 60 * 1000) });
     res.json(fallback);
   }
 });
