@@ -16,6 +16,7 @@ import {
   Lock,
   RotateCcw,
 } from 'lucide-react';
+import { JEWEL_TONES, JewelTone } from '../../utils/iconTones';
 
 interface NavigationSettingsTabProps {
   navigationConfig: NavigationConfig;
@@ -28,6 +29,7 @@ interface ScreenToggleRow {
   dockLabel: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
+  tone: JewelTone;
 }
 
 const PRIMARY_SCREEN_ROWS: ScreenToggleRow[] = [
@@ -37,6 +39,7 @@ const PRIMARY_SCREEN_ROWS: ScreenToggleRow[] = [
     dockLabel: 'Calendar',
     description: 'Full-screen monthly calendar and family agenda view.',
     icon: Calendar,
+    tone: 'rose',
   },
   {
     key: 'showWeather',
@@ -44,6 +47,7 @@ const PRIMARY_SCREEN_ROWS: ScreenToggleRow[] = [
     dockLabel: 'Weather',
     description: 'Full-screen hourly & 10-day forecast, live radar/wind maps, and atmospheric metrics.',
     icon: CloudSun,
+    tone: 'amber',
   },
   {
     key: 'showKitchen',
@@ -51,6 +55,7 @@ const PRIMARY_SCREEN_ROWS: ScreenToggleRow[] = [
     dockLabel: 'Kitchen',
     description: 'Weekly meal planner, shared grocery list, and synchronized kitchen timers.',
     icon: UtensilsCrossed,
+    tone: 'emerald',
   },
   {
     key: 'showRewards',
@@ -58,6 +63,7 @@ const PRIMARY_SCREEN_ROWS: ScreenToggleRow[] = [
     dockLabel: 'Rewards',
     description: 'Children star chart, daily habits, and reward shop.',
     icon: Star,
+    tone: 'yellow',
   },
   {
     key: 'showAdvent',
@@ -65,6 +71,7 @@ const PRIMARY_SCREEN_ROWS: ScreenToggleRow[] = [
     dockLabel: 'Advent',
     description: 'Seasonal 24-door interactive winter countdown.',
     icon: Gift,
+    tone: 'rose',
   },
   {
     key: 'showHomeAssistant',
@@ -72,6 +79,7 @@ const PRIMARY_SCREEN_ROWS: ScreenToggleRow[] = [
     dockLabel: 'Home Assistant',
     description: 'Embedded smart home dashboard for lights, climate, and devices.',
     icon: Zap,
+    tone: 'cyan',
   },
   {
     key: 'showMusicAssistant',
@@ -79,6 +87,7 @@ const PRIMARY_SCREEN_ROWS: ScreenToggleRow[] = [
     dockLabel: 'Music',
     description: 'Full-screen Music Assistant library and speaker controls.',
     icon: Music,
+    tone: 'fuchsia',
   },
 ];
 
@@ -89,6 +98,7 @@ const MODE_SCREEN_ROWS: ScreenToggleRow[] = [
     dockLabel: 'Party',
     description: 'Quick-launch button for Party & Events celebration display.',
     icon: PartyPopper,
+    tone: 'fuchsia',
   },
   {
     key: 'showScreensaver',
@@ -96,6 +106,7 @@ const MODE_SCREEN_ROWS: ScreenToggleRow[] = [
     dockLabel: 'Screen Saver',
     description: 'Quick-launch button for StandBy mode. Idle auto-start is still configured in Screen Saver settings.',
     icon: MoonStar,
+    tone: 'indigo',
   },
 ];
 
@@ -156,24 +167,25 @@ export const NavigationSettingsTab: React.FC<NavigationSettingsTabProps> = ({
         <div className="rounded-[16px] bg-black/35 border border-white/[0.07] px-4 py-5 flex flex-wrap items-center justify-between gap-3">
           {/* Primary dock capsule preview */}
           <div className="hig-liquid-glass rounded-full p-1.5 flex items-center gap-1 overflow-x-auto scrollbar-none max-w-full">
-            <div className="min-h-[38px] px-3.5 rounded-full bg-sky-400/20 border border-sky-300/30 text-white flex items-center gap-2 whitespace-nowrap">
-              <Home className="w-4 h-4 text-sky-300 shrink-0" />
+            <div className={`min-h-[38px] px-3.5 rounded-full border flex items-center gap-2 whitespace-nowrap ${JEWEL_TONES.sky.activeSurface}`}>
+              <Home className={`w-4 h-4 shrink-0 ${JEWEL_TONES.sky.icon}`} />
               <span className="text-[12.5px] font-medium">Home</span>
             </div>
             {enabledPrimary.map((item) => {
               const Icon = item.icon;
+              const tone = JEWEL_TONES[item.tone];
               return (
                 <div
                   key={item.key}
-                  className="min-h-[38px] px-3.5 rounded-full text-white/75 flex items-center gap-2 whitespace-nowrap"
+                  className="min-h-[38px] px-3.5 rounded-full text-white/80 flex items-center gap-2 whitespace-nowrap"
                 >
-                  <Icon className="w-4 h-4 text-white/65 shrink-0" />
+                  <Icon className={`w-4 h-4 shrink-0 ${tone.iconRest}`} />
                   <span className="text-[12.5px] font-medium">{item.dockLabel}</span>
                 </div>
               );
             })}
-            <div className="min-h-[38px] px-3.5 rounded-full text-white/75 flex items-center gap-2 whitespace-nowrap">
-              <Settings className="w-4 h-4 text-white/65 shrink-0" />
+            <div className="min-h-[38px] px-3.5 rounded-full text-white/80 flex items-center gap-2 whitespace-nowrap">
+              <Settings className={`w-4 h-4 shrink-0 ${JEWEL_TONES.indigo.iconRest}`} />
               <span className="text-[12.5px] font-medium">Settings</span>
             </div>
           </div>
@@ -183,12 +195,13 @@ export const NavigationSettingsTab: React.FC<NavigationSettingsTabProps> = ({
             <div className="hig-liquid-glass rounded-full p-1.5 flex items-center gap-1">
               {enabledModes.map((item) => {
                 const Icon = item.icon;
+                const tone = JEWEL_TONES[item.tone];
                 return (
                   <div
                     key={item.key}
-                    className="min-h-[38px] px-3 rounded-full text-white/75 flex items-center gap-1.5 whitespace-nowrap"
+                    className="min-h-[38px] px-3 rounded-full text-white/80 flex items-center gap-1.5 whitespace-nowrap"
                   >
-                    <Icon className="w-4 h-4 text-white/75 shrink-0" />
+                    <Icon className={`w-4 h-4 shrink-0 ${tone.icon}`} />
                     <span className="text-[12.5px] font-medium">{item.dockLabel}</span>
                   </div>
                 );
@@ -214,10 +227,8 @@ export const NavigationSettingsTab: React.FC<NavigationSettingsTabProps> = ({
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                      checked
-                        ? 'bg-sky-400/18 text-sky-300 border border-sky-300/25'
-                        : 'bg-white/[0.05] text-white/50 border border-white/[0.07]'
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-opacity ${JEWEL_TONES[row.tone].badge} ${
+                      checked ? 'opacity-100' : 'opacity-55'
                     }`}
                   >
                     <Icon className="w-[18px] h-[18px]" />
@@ -264,10 +275,8 @@ export const NavigationSettingsTab: React.FC<NavigationSettingsTabProps> = ({
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                      checked
-                        ? 'bg-sky-400/18 text-sky-300 border border-sky-300/25'
-                        : 'bg-white/[0.05] text-white/50 border border-white/[0.07]'
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-opacity ${JEWEL_TONES[row.tone].badge} ${
+                      checked ? 'opacity-100' : 'opacity-55'
                     }`}
                   >
                     <Icon className="w-[18px] h-[18px]" />
@@ -305,8 +314,8 @@ export const NavigationSettingsTab: React.FC<NavigationSettingsTabProps> = ({
         </h4>
         <div className="hig-content-surface rounded-[20px] overflow-hidden divide-y divide-white/[0.08]">
           {[
-            { label: 'Home', description: 'Main ambient smart display dashboard.', icon: Home },
-            { label: 'Settings', description: 'Configure display, feeds, and device preferences.', icon: Settings },
+            { label: 'Home', description: 'Main ambient smart display dashboard.', icon: Home, tone: 'sky' as JewelTone },
+            { label: 'Settings', description: 'Configure display, feeds, and device preferences.', icon: Settings, tone: 'indigo' as JewelTone },
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -315,7 +324,7 @@ export const NavigationSettingsTab: React.FC<NavigationSettingsTabProps> = ({
                 className="min-h-[60px] px-5 py-3 flex items-center justify-between gap-4"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-white/[0.05] text-white/60 border border-white/[0.07] flex items-center justify-center shrink-0">
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${JEWEL_TONES[item.tone].badge}`}>
                     <Icon className="w-[18px] h-[18px]" />
                   </div>
                   <div className="min-w-0">

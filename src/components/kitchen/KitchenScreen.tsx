@@ -36,6 +36,7 @@ import {
   Sun,
   Moon,
 } from 'lucide-react';
+import { JEWEL_TONES, JewelTone } from '../../utils/iconTones';
 
 interface KitchenScreenProps {
   config: AppConfig;
@@ -412,7 +413,7 @@ export const KitchenScreen: React.FC<KitchenScreenProps> = ({
       {/* Top Header Bar */}
       <header className="relative z-10 px-5 md:px-7 pt-5 pb-3.5 flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] shrink-0">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-11 h-11 rounded-[14px] bg-sky-400/15 border border-sky-300/25 flex items-center justify-center text-sky-300 shrink-0">
+          <div className={`w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 ${JEWEL_TONES.emerald.badge}`}>
             <UtensilsCrossed className="w-5 h-5" />
           </div>
           <div className="min-w-0">
@@ -520,9 +521,9 @@ export const KitchenScreen: React.FC<KitchenScreenProps> = ({
                   {/* Selected Day Meals */}
                   <div className="divide-y divide-white/[0.08] border-t border-white/[0.08]">
                     {[
-                      { label: 'Breakfast', value: selectedMealPlan.breakfast, icon: Coffee },
-                      { label: 'Lunch', value: selectedMealPlan.lunch, icon: Sun },
-                      { label: 'Dinner', value: selectedMealPlan.dinner, icon: Moon },
+                      { label: 'Breakfast', value: selectedMealPlan.breakfast, icon: Coffee, tone: 'amber' as JewelTone },
+                      { label: 'Lunch', value: selectedMealPlan.lunch, icon: Sun, tone: 'sky' as JewelTone },
+                      { label: 'Dinner', value: selectedMealPlan.dinner, icon: Moon, tone: 'indigo' as JewelTone },
                     ].map((slot) => {
                       const SlotIcon = slot.icon;
                       return (
@@ -533,7 +534,7 @@ export const KitchenScreen: React.FC<KitchenScreenProps> = ({
                           className="w-full py-3.5 flex items-center justify-between gap-4 text-left hover:bg-white/[0.02] transition-colors cursor-pointer"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-xl bg-white/[0.05] border border-white/[0.07] flex items-center justify-center text-white/65 shrink-0">
+                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${JEWEL_TONES[slot.tone].badge}`}>
                               <SlotIcon className="w-4 h-4" />
                             </div>
                             <div className="min-w-0">
@@ -562,13 +563,18 @@ export const KitchenScreen: React.FC<KitchenScreenProps> = ({
                 {/* Kitchen Timers Card */}
                 <section className="hig-content-surface p-5 space-y-4">
                   <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-[16px] font-semibold text-white tracking-[-0.015em]">
-                        Kitchen Timers
-                      </h2>
-                      <p className="text-[12.5px] text-white/50 mt-0.5">
-                        Synced across wall display and Phone Companion
-                      </p>
+                    <div className="flex items-center gap-2.5">
+                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${JEWEL_TONES.orange.badge}`}>
+                        <Timer className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h2 className="text-[16px] font-semibold text-white tracking-[-0.015em]">
+                          Kitchen Timers
+                        </h2>
+                        <p className="text-[12.5px] text-white/50 mt-0.5">
+                          Synced across wall display and Phone Companion
+                        </p>
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -612,13 +618,18 @@ export const KitchenScreen: React.FC<KitchenScreenProps> = ({
               {/* Right 5 columns: Shared Grocery List */}
               <section className="lg:col-span-5 hig-content-surface p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-[16px] font-semibold text-white tracking-[-0.015em]">
-                      Grocery List
-                    </h2>
-                    <p className="text-[12.5px] text-white/50 mt-0.5 hig-tabular">
-                      {remainingCount} remaining · {checkedCount} in basket
-                    </p>
+                  <div className="flex items-center gap-2.5">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${JEWEL_TONES.emerald.badge}`}>
+                      <ShoppingBasket className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h2 className="text-[16px] font-semibold text-white tracking-[-0.015em]">
+                        Grocery List
+                      </h2>
+                      <p className="text-[12.5px] text-white/50 mt-0.5 hig-tabular">
+                        {remainingCount} remaining · {checkedCount} in basket
+                      </p>
+                    </div>
                   </div>
                   {checkedCount > 0 && (
                     <button

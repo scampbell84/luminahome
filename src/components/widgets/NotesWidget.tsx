@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppConfig, ChecklistItem } from '../../types/config';
 import { Quote, StickyNote, CheckSquare, Sparkles, Plus, Check, X } from 'lucide-react';
+import { JEWEL_TONES } from '../../utils/iconTones';
 
 interface NotesWidgetProps {
   config: AppConfig['notes'];
@@ -87,10 +88,22 @@ export const NotesWidget: React.FC<NotesWidgetProps> = ({ config, onChecklistCha
   return (
     <div className="hig-content-surface p-4 md:p-5 h-full min-h-0 flex flex-col text-white select-none text-kiosk-shadow">
       <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10 shrink-0">
-        <div className="flex items-center gap-2">
-          {config.mode === 'quote' && <Quote className="w-4 h-4 text-sky-300" />}
-          {config.mode === 'custom_note' && <StickyNote className="w-4 h-4 text-sky-300" />}
-          {config.mode === 'checklist' && <CheckSquare className="w-4 h-4 text-sky-300" />}
+        <div className="flex items-center gap-2.5">
+          {config.mode === 'quote' && (
+            <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.violet.badge}`}>
+              <Quote className="w-3.5 h-3.5" />
+            </div>
+          )}
+          {config.mode === 'custom_note' && (
+            <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.amber.badge}`}>
+              <StickyNote className="w-3.5 h-3.5" />
+            </div>
+          )}
+          {config.mode === 'checklist' && (
+            <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.emerald.badge}`}>
+              <CheckSquare className="w-3.5 h-3.5" />
+            </div>
+          )}
           <span className="text-[15px] font-semibold tracking-[-0.015em] text-white">
             {config.mode === 'quote' && 'Daily Inspiration'}
             {config.mode === 'custom_note' && 'Family Notes'}

@@ -21,6 +21,8 @@ import {
   isTimerComplete,
 } from '../../utils/kitchenHelpers';
 import { NowPlayingState } from '../widgets/NowPlayingBar';
+import { NavigationTab } from '../navigation/BottomMenuBar';
+import { getNavTabTone, JEWEL_TONES, JewelTone } from '../../utils/iconTones';
 import {
   Keyboard,
   Send,
@@ -675,7 +677,7 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
   const needsPiKeyTools = status && !status.hasTyper && !status.hasOsk;
 
   const wallNavButtons: Array<{
-    id: string;
+    id: NavigationTab;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
@@ -818,6 +820,7 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {wallNavButtons.map((btn) => {
                     const Icon = btn.icon;
+                    const tone = getNavTabTone(btn.id);
                     const isCurrent =
                       wallState?.activeTab === btn.id &&
                       !wallState.isScreensaverActive &&
@@ -834,13 +837,17 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
                           )
                         }
                         disabled={busyAction !== null}
-                        className={`min-h-[54px] px-3.5 rounded-2xl border text-left flex items-center gap-3 transition-colors active:scale-[0.98] cursor-pointer ${
+                        className={`min-h-[54px] px-3 rounded-2xl border text-left flex items-center gap-2.5 transition-colors active:scale-[0.98] cursor-pointer ${
                           isCurrent
-                            ? 'bg-sky-400/20 border-sky-300/40 text-white'
-                            : 'bg-white/[0.03] hover:bg-white/[0.08] border-white/[0.08] text-white/80'
+                            ? tone.activeSurface
+                            : 'bg-white/[0.03] hover:bg-white/[0.08] border-white/[0.08] text-white/85'
                         }`}
                       >
-                        <Icon className={`w-[18px] h-[18px] shrink-0 ${isCurrent ? 'text-sky-300' : 'text-white/60'}`} />
+                        <span
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${tone.badge}`}
+                        >
+                          <Icon className="w-4 h-4" />
+                        </span>
                         <span className="text-[13.5px] font-medium truncate">{btn.label}</span>
                       </button>
                     );
@@ -870,7 +877,7 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
                         : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-white'
                     }`}
                   >
-                    <MoonStar className="w-4 h-4 shrink-0" />
+                    <MoonStar className={`w-4 h-4 shrink-0 ${wallState?.isScreensaverActive ? '' : JEWEL_TONES.indigo.icon}`} />
                     <span>{wallState?.isScreensaverActive ? 'Wake Screen' : 'Screen Saver'}</span>
                   </button>
 
@@ -890,7 +897,7 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
                         : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-white'
                     }`}
                   >
-                    <PartyPopper className="w-4 h-4 shrink-0" />
+                    <PartyPopper className={`w-4 h-4 shrink-0 ${wallState?.isPartyActive ? '' : JEWEL_TONES.fuchsia.icon}`} />
                     <span>{wallState?.isPartyActive ? 'Exit Party' : 'Party Mode'}</span>
                   </button>
 
@@ -900,7 +907,7 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
                     disabled={busyAction !== null}
                     className="min-h-[52px] px-4 rounded-2xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-white text-[13.5px] font-medium flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer"
                   >
-                    <Sun className="w-4 h-4 text-sky-300 shrink-0" />
+                    <Sun className={`w-4 h-4 shrink-0 ${JEWEL_TONES.amber.icon}`} />
                     <span>Daily Briefing</span>
                   </button>
 
@@ -924,7 +931,7 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
                           : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-white'
                       }`}
                     >
-                      <Moon className="w-4 h-4 shrink-0" />
+                      <Moon className={`w-4 h-4 shrink-0 ${config.screensaver?.nightMode ? 'text-rose-300' : JEWEL_TONES.violet.icon}`} />
                       <span>{config.screensaver?.nightMode ? 'Night Mode On' : 'Night Mode'}</span>
                     </button>
                   )}
@@ -1420,7 +1427,9 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
               {/* Quick Calendar Event Creator */}
               <section className="hig-content-surface p-5 space-y-4">
                 <div className="flex items-center gap-2.5">
-                  <CalendarPlus className="w-4 h-4 text-sky-300" />
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.rose.badge}`}>
+                    <CalendarPlus className="w-3.5 h-3.5" />
+                  </span>
                   <h2 className="text-[16px] font-semibold text-white">Add Calendar Event</h2>
                 </div>
 
@@ -1493,7 +1502,9 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
               {config && (
                 <section className="hig-content-surface p-5 space-y-3.5">
                   <div className="flex items-center gap-2.5">
-                    <ListChecks className="w-4 h-4 text-sky-300" />
+                    <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.emerald.badge}`}>
+                      <ListChecks className="w-3.5 h-3.5" />
+                    </span>
                     <h2 className="text-[16px] font-semibold text-white">Home Reminders</h2>
                   </div>
 
@@ -2045,31 +2056,33 @@ export const RemoteKeyboardScreen: React.FC<RemoteKeyboardScreenProps> = ({
         <div className="hig-liquid-glass rounded-full p-1.5 grid grid-cols-4 gap-1">
           {(
             [
-              { id: 'remote', label: 'Remote', icon: Monitor },
-              { id: 'household', label: 'Household', icon: UtensilsCrossed },
-              { id: 'controls', label: 'Controls', icon: Sliders },
-              { id: 'keyboard', label: 'Keyboard', icon: Keyboard },
+              { id: 'remote', label: 'Remote', icon: Monitor, tone: 'sky' as JewelTone },
+              { id: 'household', label: 'Household', icon: UtensilsCrossed, tone: 'emerald' as JewelTone },
+              { id: 'controls', label: 'Controls', icon: Sliders, tone: 'indigo' as JewelTone },
+              { id: 'keyboard', label: 'Keyboard', icon: Keyboard, tone: 'amber' as JewelTone },
             ] as Array<{
               id: CompanionTab;
               label: string;
               icon: React.ComponentType<{ className?: string }>;
+              tone: JewelTone;
             }>
           ).map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
+            const toneStyles = JEWEL_TONES[item.tone];
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`min-h-[48px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                className={`min-h-[48px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer border ${
                   active
-                    ? 'bg-sky-400/22 text-white border border-sky-300/30'
-                    : 'text-white/60 hover:text-white border border-transparent'
+                    ? toneStyles.activeSurface
+                    : 'text-white/65 hover:text-white border-transparent'
                 }`}
               >
-                <Icon className={`w-[18px] h-[18px] ${active ? 'text-sky-300' : ''}`} />
+                <Icon className={`w-[18px] h-[18px] ${active ? toneStyles.icon : toneStyles.iconRest}`} />
                 <span className="text-[10.5px] font-medium leading-none">{item.label}</span>
               </button>
             );

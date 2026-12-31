@@ -16,6 +16,7 @@ import {
   Music,
   Keyboard,
 } from 'lucide-react';
+import { getNavTabTone, JEWEL_TONES } from '../../utils/iconTones';
 
 export type NavigationTab =
   | 'home'
@@ -172,21 +173,22 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
           const IconComponent = item.icon;
+          const tone = getNavTabTone(item.id);
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`min-h-[44px] px-3.5 md:px-4 rounded-full flex items-center gap-2 transition-[background-color,color,transform] duration-150 whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.97] ${
+              className={`min-h-[44px] px-3.5 md:px-4 rounded-full flex items-center gap-2 transition-[background-color,color,transform] duration-150 whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.97] border ${
                 isActive
-                  ? 'bg-sky-400/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] border border-sky-300/30'
-                  : 'text-white/68 hover:text-white hover:bg-white/[0.08] border border-transparent'
+                  ? tone.activeSurface
+                  : 'text-white/75 hover:text-white hover:bg-white/[0.08] border-transparent'
               }`}
             >
               <IconComponent
                 className={`w-[18px] h-[18px] shrink-0 transition-colors ${
-                  isActive ? 'text-sky-300' : 'text-white/65'
+                  isActive ? tone.icon : tone.iconRest
                 }`}
               />
               <span className="text-[13px] font-medium tracking-[-0.01em] hidden sm:inline">
@@ -203,11 +205,11 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
           <button
             type="button"
             onClick={onTriggerPartyMode}
-            className="min-h-[44px] px-3 rounded-full text-white/75 hover:text-white hover:bg-white/[0.09] transition-[background-color,color,transform] duration-150 flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap active:scale-[0.97] cursor-pointer"
+            className="min-h-[44px] px-3 rounded-full text-white/80 hover:text-white hover:bg-white/[0.09] transition-[background-color,color,transform] duration-150 flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap active:scale-[0.97] cursor-pointer"
             title="Party Mode"
             aria-label="Launch Party Mode"
           >
-            <PartyPopper className="w-[18px] h-[18px] text-white/80 shrink-0" />
+            <PartyPopper className={`w-[18px] h-[18px] shrink-0 ${JEWEL_TONES.fuchsia.icon}`} />
             <span className="hidden xl:inline">Party</span>
           </button>
         )}
@@ -216,11 +218,11 @@ export const BottomMenuBar: React.FC<BottomMenuBarProps> = ({
           <button
             type="button"
             onClick={onTriggerScreensaver}
-            className="min-h-[44px] px-3 rounded-full text-white/75 hover:text-white hover:bg-white/[0.09] transition-[background-color,color,transform] duration-150 flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap active:scale-[0.97] cursor-pointer"
+            className="min-h-[44px] px-3 rounded-full text-white/80 hover:text-white hover:bg-white/[0.09] transition-[background-color,color,transform] duration-150 flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap active:scale-[0.97] cursor-pointer"
             title="Screen Saver"
             aria-label="Start Screen Saver"
           >
-            <MoonStar className="w-[18px] h-[18px] text-white/80 shrink-0" />
+            <MoonStar className={`w-[18px] h-[18px] shrink-0 ${JEWEL_TONES.indigo.icon}`} />
             <span className="hidden xl:inline">Screen Saver</span>
           </button>
         )}

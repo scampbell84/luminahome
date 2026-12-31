@@ -37,6 +37,7 @@ import {
   Minus,
   ChevronRight,
 } from 'lucide-react';
+import { JEWEL_TONES } from '../../utils/iconTones';
 
 interface WeatherScreenProps {
   config: AppConfig;
@@ -588,8 +589,10 @@ export const WeatherScreen: React.FC<WeatherScreenProps> = ({
               <section aria-label="Atmospheric Metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                 {/* 1. Air Quality (AQI) */}
                 <div className="weather-bento-card p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-[184px]">
-                  <div className="flex items-center gap-1.5 text-[13px] font-medium text-white/60">
-                    <Sparkles className="w-4 h-4 text-emerald-300" />
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-white/70">
+                    <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${JEWEL_TONES.emerald.badge}`}>
+                      <Sparkles className="w-3.5 h-3.5" />
+                    </span>
                     <span>Air Quality</span>
                   </div>
                   {weather.airQuality ? (
@@ -631,8 +634,10 @@ export const WeatherScreen: React.FC<WeatherScreenProps> = ({
                   onClick={() => openDayDetail(0, 'uv')}
                   className="weather-bento-card p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-[184px] text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-1.5 text-[13px] font-medium text-white/60">
-                    <Sun className="w-4 h-4 text-amber-300" />
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-white/70">
+                    <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${JEWEL_TONES.amber.badge}`}>
+                      <Sun className="w-3.5 h-3.5" />
+                    </span>
                     <span>UV Index</span>
                   </div>
                   <div>
@@ -666,12 +671,14 @@ export const WeatherScreen: React.FC<WeatherScreenProps> = ({
                   onClick={() => openDayDetail(0, 'temperature')}
                   className="weather-bento-card p-4 sm:p-5 flex flex-col justify-between gap-2 min-h-[184px] text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-1.5 text-[13px] font-medium text-white/60">
-                    {sunProgress.isDaytime ? (
-                      <Sunset className="w-4 h-4 text-amber-300" />
-                    ) : (
-                      <Sunrise className="w-4 h-4 text-amber-300" />
-                    )}
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-white/70">
+                    <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${JEWEL_TONES.orange.badge}`}>
+                      {sunProgress.isDaytime ? (
+                        <Sunset className="w-3.5 h-3.5" />
+                      ) : (
+                        <Sunrise className="w-3.5 h-3.5" />
+                      )}
+                    </span>
                     <span>{sunProgress.isDaytime ? 'Sunset' : 'Sunrise'}</span>
                   </div>
 
@@ -729,8 +736,10 @@ export const WeatherScreen: React.FC<WeatherScreenProps> = ({
                   onClick={() => openDayDetail(0, 'wind')}
                   className="weather-bento-card p-4 sm:p-5 flex flex-col justify-between gap-2 min-h-[184px] text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-1.5 text-[13px] font-medium text-white/60">
-                    <Wind className="w-4 h-4 text-emerald-300" />
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-white/70">
+                    <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${JEWEL_TONES.teal.badge}`}>
+                      <Wind className="w-3.5 h-3.5" />
+                    </span>
                     <span>Wind</span>
                   </div>
 
@@ -774,8 +783,10 @@ export const WeatherScreen: React.FC<WeatherScreenProps> = ({
                   onClick={() => openDayDetail(0, 'precipitation')}
                   className="weather-bento-card p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-[184px] text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-1.5 text-[13px] font-medium text-white/60">
-                    <CloudRain className="w-4 h-4 text-sky-300" />
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-white/70">
+                    <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${JEWEL_TONES.sky.badge}`}>
+                      <CloudRain className="w-3.5 h-3.5" />
+                    </span>
                     <span>Precipitation</span>
                   </div>
                   <div>
@@ -798,8 +809,10 @@ export const WeatherScreen: React.FC<WeatherScreenProps> = ({
                   onClick={() => openDayDetail(0, 'temperature')}
                   className="weather-bento-card p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-[184px] text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-1.5 text-[13px] font-medium text-white/60">
-                    <Thermometer className="w-4 h-4 text-amber-300" />
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-white/70">
+                    <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${JEWEL_TONES.rose.badge}`}>
+                      <Thermometer className="w-3.5 h-3.5" />
+                    </span>
                     <span>Feels Like</span>
                   </div>
                   <div>
@@ -821,8 +834,10 @@ export const WeatherScreen: React.FC<WeatherScreenProps> = ({
                   onClick={() => openDayDetail(0, 'humidity')}
                   className="weather-bento-card p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-[184px] text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-1.5 text-[13px] font-medium text-white/60">
-                    <Droplets className="w-4 h-4 text-sky-300" />
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-white/70">
+                    <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${JEWEL_TONES.cyan.badge}`}>
+                      <Droplets className="w-3.5 h-3.5" />
+                    </span>
                     <span>Humidity</span>
                   </div>
                   <div>
@@ -846,8 +861,10 @@ export const WeatherScreen: React.FC<WeatherScreenProps> = ({
                   onClick={() => openDayDetail(0, 'pressure')}
                   className="weather-bento-card p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-[184px] text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-1.5 text-[13px] font-medium text-white/60">
-                    <Eye className="w-4 h-4 text-sky-200" />
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-white/70">
+                    <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${JEWEL_TONES.sky.badge}`}>
+                      <Eye className="w-3.5 h-3.5" />
+                    </span>
                     <span>Visibility</span>
                   </div>
                   <div>
@@ -872,8 +889,10 @@ export const WeatherScreen: React.FC<WeatherScreenProps> = ({
                   onClick={() => openDayDetail(0, 'pressure')}
                   className="weather-bento-card p-4 sm:p-5 flex flex-col justify-between gap-2 min-h-[184px] text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-1.5 text-[13px] font-medium text-white/60">
-                    <Gauge className="w-4 h-4 text-violet-300" />
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-white/70">
+                    <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${JEWEL_TONES.violet.badge}`}>
+                      <Gauge className="w-3.5 h-3.5" />
+                    </span>
                     <span>Pressure</span>
                   </div>
 
@@ -923,8 +942,10 @@ export const WeatherScreen: React.FC<WeatherScreenProps> = ({
 
                 {/* 10. Moon Phase */}
                 <div className="weather-bento-card p-4 sm:p-5 flex flex-col justify-between gap-2 min-h-[184px]">
-                  <div className="flex items-center gap-1.5 text-[13px] font-medium text-white/60">
-                    <Moon className="w-4 h-4 text-slate-200" />
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-white/70">
+                    <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${JEWEL_TONES.indigo.badge}`}>
+                      <Moon className="w-3.5 h-3.5" />
+                    </span>
                     <span>Moon Phase</span>
                   </div>
 

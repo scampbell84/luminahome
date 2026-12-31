@@ -449,7 +449,7 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
       className="min-h-[38px] inline-flex items-center gap-2 px-3.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/85 hover:text-white border border-white/12 backdrop-blur-md transition-[background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer text-[12.5px] font-medium whitespace-nowrap"
       title="Open Daily Summary Briefing"
     >
-      <Sparkles className="w-3.5 h-3.5 text-sky-300" />
+      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
       <span>Daily Briefing</span>
     </button>
   ) : null;

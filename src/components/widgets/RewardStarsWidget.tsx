@@ -13,6 +13,7 @@ import {
   Gift,
   Award,
 } from 'lucide-react';
+import { JEWEL_TONES } from '../../utils/iconTones';
 
 interface RewardStarsWidgetProps {
   config?: RewardConfig;
@@ -81,8 +82,10 @@ export const RewardStarsWidget: React.FC<RewardStarsWidgetProps> = ({
     <div className="hig-content-surface p-4 md:p-5 text-white select-none text-kiosk-shadow h-full min-h-0 flex flex-col">
       {/* Widget Header */}
       <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10 shrink-0">
-        <div className="flex items-center gap-2">
-          <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+        <div className="flex items-center gap-2.5">
+          <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.amber.badge}`}>
+            <Star className="w-3.5 h-3.5 fill-amber-300/35" />
+          </div>
           <span className="text-[15px] font-semibold tracking-[-0.015em] text-white">
             Star Bank
           </span>

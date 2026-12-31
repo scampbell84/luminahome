@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { CalendarEvent, AppConfig } from '../../types/config';
 import { Calendar as CalendarIcon, MapPin, Edit3 } from 'lucide-react';
 import { CreateEventModal } from '../modals/CreateEventModal';
+import { JEWEL_TONES } from '../../utils/iconTones';
 
 interface CalendarWidgetProps {
   config: AppConfig['calendar'];
@@ -413,8 +414,10 @@ function parseLocalDate(dateStr: string, isEnd = false): Date {
     <div className="hig-content-surface p-4 md:p-5 h-full min-h-0 flex flex-col text-white select-none text-kiosk-shadow">
       {/* Unified Widget Header — aligned cleanly with Countdowns & other dashboard cards */}
       <div className="flex items-center justify-between gap-3 pb-3 mb-3.5 border-b border-white/10 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <CalendarIcon className="w-4 h-4 text-sky-300 shrink-0" />
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.rose.badge}`}>
+            <CalendarIcon className="w-3.5 h-3.5" />
+          </div>
           <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-white truncate">
             Schedule &amp; Events
           </h2>

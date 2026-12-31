@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { NewsItem, AppConfig } from '../../types/config';
 import { Newspaper, ChevronRight } from 'lucide-react';
+import { JEWEL_TONES } from '../../utils/iconTones';
 
 interface NewsWidgetProps {
   config: AppConfig['news'];
@@ -52,7 +53,9 @@ export const NewsWidget: React.FC<NewsWidgetProps> = ({ config }) => {
     return (
       <div className="hig-content-surface w-full rounded-full px-4 py-2 flex items-center overflow-hidden text-kiosk-shadow select-none">
         <div className="flex items-center gap-2 shrink-0 pr-3.5 border-r border-white/15 z-10">
-          <Newspaper className="w-4 h-4 text-sky-300 shrink-0" />
+          <div className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${JEWEL_TONES.cyan.badge}`}>
+            <Newspaper className="w-3.5 h-3.5" />
+          </div>
           <span className="text-[12px] font-semibold text-white/90 whitespace-nowrap">
             {feedTitle}
           </span>
@@ -83,8 +86,10 @@ export const NewsWidget: React.FC<NewsWidgetProps> = ({ config }) => {
   return (
     <div className="hig-content-surface p-4 text-white select-none text-kiosk-shadow">
       <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2">
-          <Newspaper className="w-4 h-4 text-sky-300" />
+        <div className="flex items-center gap-2.5">
+          <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.cyan.badge}`}>
+            <Newspaper className="w-3.5 h-3.5" />
+          </div>
           <span className="text-[14px] font-semibold tracking-[-0.01em] text-white">
             {feedTitle}
           </span>

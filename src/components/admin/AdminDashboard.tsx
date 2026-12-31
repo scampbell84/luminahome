@@ -14,6 +14,7 @@ import { NetworkSettingsTab } from './NetworkSettingsTab';
 import { WallpaperPresetsSettingsPanel, WeatherTimeWallpaperPanel } from './WallpaperSettingsPanel';
 import { generateQrDataUrl, formatWifiQrString } from '../../utils/qrCode';
 import { DEFAULT_AMBIENT_DIMMING, resolveAmbientDimming } from '../../utils/ambientDimming';
+import { getCountdownIconTone, getSettingsTabTone } from '../../utils/iconTones';
 import {
   Save,
   RotateCcw,
@@ -72,6 +73,13 @@ import {
   Gift,
   Zap,
   PanelBottom,
+  Plane,
+  Cake,
+  Heart,
+  Trophy,
+  GraduationCap,
+  Rocket,
+  Flame,
 } from 'lucide-react';
 
 import { SmartBriefingModal } from '../modals/SmartBriefingModal';
@@ -677,8 +685,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <header className="sticky top-0 z-30 bg-[#070a10]/85 backdrop-blur-xl border-b border-white/[0.08] px-4 md:px-8 py-3.5">
         <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-sky-400/15 border border-sky-300/25 flex items-center justify-center text-sky-300 shrink-0">
-              <Sliders className="w-5 h-5" />
+            <div
+              className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${getSettingsTabTone(activeSectionMeta.id).badge}`}
+            >
+              {activeSectionMeta.icon}
             </div>
             <div className="min-w-0">
               <h1 className="text-lg md:text-xl font-semibold tracking-tight text-white truncate">
@@ -751,6 +761,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="lg:hidden mb-5 -mx-1 px-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
           {SETTINGS_SECTIONS.flatMap((g) => g.items).map((item) => {
             const isSelected = activeTab === item.id;
+            const tone = getSettingsTabTone(item.id);
             return (
               <button
                 key={item.id}
@@ -758,11 +769,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 onClick={() => setActiveTab(item.id)}
                 className={`min-h-[40px] px-3.5 rounded-full text-sm font-medium transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer border ${
                   isSelected
-                    ? 'bg-sky-400/20 border-sky-300/35 text-white font-semibold'
-                    : 'bg-white/[0.05] border-white/[0.08] text-white/70 hover:text-white hover:bg-white/[0.1]'
+                    ? `${tone.activeSurface} font-semibold`
+                    : 'bg-white/[0.05] border-white/[0.08] text-white/75 hover:text-white hover:bg-white/[0.1]'
                 }`}
               >
-                <span className={isSelected ? 'text-sky-300' : 'text-white/55'}>{item.icon}</span>
+                <span className={isSelected ? tone.icon : tone.iconRest}>{item.icon}</span>
                 <span>{item.label}</span>
               </button>
             );
@@ -780,25 +791,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <nav className="space-y-0.5" aria-label={section.group}>
                   {section.items.map((item) => {
                     const isSelected = activeTab === item.id;
+                    const tone = getSettingsTabTone(item.id);
                     return (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => setActiveTab(item.id)}
-                        className={`min-h-[44px] w-full px-3 rounded-xl text-sm transition-colors flex items-center justify-between gap-2.5 cursor-pointer border ${
+                        className={`min-h-[44px] w-full px-2.5 rounded-xl text-sm transition-colors flex items-center justify-between gap-2.5 cursor-pointer border ${
                           isSelected
-                            ? 'bg-sky-400/20 border-sky-300/25 text-white font-semibold'
+                            ? 'bg-white/[0.10] border-white/[0.14] text-white font-semibold'
                             : 'bg-transparent border-transparent text-white/75 hover:text-white hover:bg-white/[0.06] font-medium'
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
-                          <span className={isSelected ? 'text-sky-300 shrink-0' : 'text-white/50 shrink-0'}>
+                          <span
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-opacity ${tone.badge} ${
+                              isSelected ? 'opacity-100' : 'opacity-80'
+                            }`}
+                          >
                             {item.icon}
                           </span>
                           <span className="truncate">{item.label}</span>
                         </span>
                         {item.meta && (
-                          <span className={`text-xs hig-tabular shrink-0 ${isSelected ? 'text-sky-200' : 'text-white/40'}`}>
+                          <span className={`text-xs hig-tabular shrink-0 ${isSelected ? tone.text : 'text-white/40'}`}>
                             {item.meta}
                           </span>
                         )}
@@ -3011,30 +3027,59 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               />
                             </div>
 
-                            {/* Event Icon */}
+                            {/* Event Icon with live jewel-tone tinted glass badge preview */}
                             <div className="sm:col-span-3">
                               <label className="text-[11px] text-slate-400 font-medium block mb-1">
                                 Event Icon
                               </label>
-                              <select
-                                value={item.icon}
-                                onChange={(e) =>
-                                  updateCountdownItem(item.id, { icon: e.target.value })
-                                }
-                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500"
-                              >
-                                <option value="plane">✈️ Vacation / Plane</option>
-                                <option value="gift">🎁 Birthday / Gift</option>
-                                <option value="cake">🎂 Birthday Cake</option>
-                                <option value="party">🎉 Party / Celebration</option>
-                                <option value="heart">❤️ Anniversary / Heart</option>
-                                <option value="sun">☀️ Holiday / Summer</option>
-                                <option value="trophy">🏆 Milestone / Trophy</option>
-                                <option value="graduation">🎓 Graduation</option>
-                                <option value="rocket">🚀 Project / Launch</option>
-                                <option value="flame">🔥 Fitness / Goal</option>
-                                <option value="sparkles">✨ Special Event</option>
-                              </select>
+                              <div className="flex items-center gap-2">
+                                <div
+                                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${getCountdownIconTone(item.icon).badge}`}
+                                >
+                                  {item.icon === 'plane' ? (
+                                    <Plane className="w-4 h-4" />
+                                  ) : item.icon === 'gift' ? (
+                                    <Gift className="w-4 h-4" />
+                                  ) : item.icon === 'cake' ? (
+                                    <Cake className="w-4 h-4" />
+                                  ) : item.icon === 'party' ? (
+                                    <PartyPopper className="w-4 h-4" />
+                                  ) : item.icon === 'heart' ? (
+                                    <Heart className="w-4 h-4" />
+                                  ) : item.icon === 'sun' ? (
+                                    <Sun className="w-4 h-4" />
+                                  ) : item.icon === 'trophy' ? (
+                                    <Trophy className="w-4 h-4" />
+                                  ) : item.icon === 'graduation' ? (
+                                    <GraduationCap className="w-4 h-4" />
+                                  ) : item.icon === 'rocket' ? (
+                                    <Rocket className="w-4 h-4" />
+                                  ) : item.icon === 'flame' ? (
+                                    <Flame className="w-4 h-4" />
+                                  ) : (
+                                    <Sparkles className="w-4 h-4" />
+                                  )}
+                                </div>
+                                <select
+                                  value={item.icon}
+                                  onChange={(e) =>
+                                    updateCountdownItem(item.id, { icon: e.target.value })
+                                  }
+                                  className="w-full min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500"
+                                >
+                                  <option value="plane">Vacation / Plane</option>
+                                  <option value="gift">Birthday / Gift</option>
+                                  <option value="cake">Birthday Cake</option>
+                                  <option value="party">Party / Celebration</option>
+                                  <option value="heart">Anniversary / Heart</option>
+                                  <option value="sun">Holiday / Summer</option>
+                                  <option value="trophy">Milestone / Trophy</option>
+                                  <option value="graduation">Graduation</option>
+                                  <option value="rocket">Project / Launch</option>
+                                  <option value="flame">Fitness / Goal</option>
+                                  <option value="sparkles">Special Event</option>
+                                </select>
+                              </div>
                             </div>
                           </div>
 

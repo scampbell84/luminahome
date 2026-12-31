@@ -17,6 +17,7 @@ import {
   Flame,
   CheckCircle2
 } from 'lucide-react';
+import { getCountdownIconTone, JEWEL_TONES } from '../../utils/iconTones';
 
 interface CountdownWidgetProps {
   config: AppConfig['countdown'];
@@ -321,8 +322,10 @@ export const CountdownWidget: React.FC<CountdownWidgetProps> = ({ config, onUpda
   if (sortedCalculations.length === 0) {
     return (
       <div className="hig-content-surface p-4 md:p-5 h-full min-h-0 flex flex-col text-white select-none text-kiosk-shadow">
-        <div className="flex items-center gap-2 pb-3 mb-3 border-b border-white/10 shrink-0">
-          <Clock className="w-4 h-4 text-sky-300" />
+        <div className="flex items-center gap-2.5 pb-3 mb-3 border-b border-white/10 shrink-0">
+          <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.violet.badge}`}>
+            <Clock className="w-3.5 h-3.5" />
+          </div>
           <span className="text-[15px] font-semibold tracking-[-0.015em]">
             Countdowns
           </span>
@@ -337,12 +340,13 @@ export const CountdownWidget: React.FC<CountdownWidgetProps> = ({ config, onUpda
   // Single featured countdown card
   if (sortedCalculations.length === 1) {
     const single = sortedCalculations[0];
+    const singleTone = single.isToday ? JEWEL_TONES.amber : getCountdownIconTone(single.item.icon);
     return (
       <div className="hig-content-surface p-4 md:p-5 h-full min-h-0 flex flex-col justify-between text-white select-none text-kiosk-shadow">
         <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-white/10 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-white/[0.08] border border-white/10 flex items-center justify-center shrink-0 text-sky-300">
-              {renderIcon(single.item.icon, 'w-4 h-4')}
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${singleTone.badge}`}>
+              {renderIcon(single.item.icon, 'w-[18px] h-[18px]')}
             </div>
             <div className="min-w-0">
               <span className="text-[15px] font-semibold tracking-[-0.015em] truncate block text-white">
@@ -417,8 +421,10 @@ export const CountdownWidget: React.FC<CountdownWidgetProps> = ({ config, onUpda
     <div className="hig-content-surface p-4 md:p-5 h-full min-h-0 text-white select-none text-kiosk-shadow flex flex-col">
       {/* Widget Header — matches Schedule & Events baseline */}
       <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-white/10 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <Clock className="w-4 h-4 text-sky-300 shrink-0" />
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.violet.badge}`}>
+            <Clock className="w-3.5 h-3.5" />
+          </div>
           <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-white truncate">
             Countdowns
           </h3>
@@ -435,16 +441,17 @@ export const CountdownWidget: React.FC<CountdownWidgetProps> = ({ config, onUpda
       <div className="flex-1 min-h-0 overflow-y-auto agenda-scroll pr-1 divide-y divide-white/[0.07]">
         {sortedCalculations.map((calc) => {
           const { item, days, daysRemaining, hours, minutes, seconds, isToday } = calc;
+          const itemTone = getCountdownIconTone(item.icon);
 
           if (isToday) {
             return (
               <div
                 key={item.id}
-                className="py-2.5 px-2 rounded-xl bg-amber-400/12 flex items-center justify-between gap-3 my-1"
+                className="py-2.5 px-2 rounded-xl bg-amber-400/12 border border-amber-400/20 flex items-center justify-between gap-3 my-1"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-amber-400/20 flex items-center justify-center shrink-0 text-amber-300">
-                    {renderIcon(item.icon, 'w-4 h-4')}
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${JEWEL_TONES.amber.badge}`}>
+                    {renderIcon(item.icon, 'w-[18px] h-[18px]')}
                   </div>
                   <div className="min-w-0">
                     <h4 className="text-[14px] font-semibold text-white truncate">
@@ -471,8 +478,8 @@ export const CountdownWidget: React.FC<CountdownWidgetProps> = ({ config, onUpda
             >
               {/* Event Icon & Title */}
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <div className="w-8 h-8 rounded-xl bg-white/[0.07] flex items-center justify-center shrink-0 text-sky-300">
-                  {renderIcon(item.icon, 'w-4 h-4')}
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${itemTone.badge}`}>
+                  {renderIcon(item.icon, 'w-[18px] h-[18px]')}
                 </div>
                 <div className="min-w-0 flex-1">
                   <h4 className="text-[14px] font-medium text-white truncate">
