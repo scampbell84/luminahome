@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { AppConfig, CalendarEvent, CalendarFeed } from '../../types/config';
 import {
   Calendar as CalendarIcon,
@@ -15,8 +15,13 @@ import {
   Plus,
   CheckSquare,
   Edit3,
+  Search,
+  Filter,
+  Sparkles,
+  FileText,
 } from 'lucide-react';
 import { CreateEventModal } from '../modals/CreateEventModal';
+import { JEWEL_TONES } from '../../utils/iconTones';
 
 interface BigCalendarViewProps {
   events: CalendarEvent[];
@@ -37,6 +42,16 @@ interface MonthCalendarDay {
   dateKey: string;
 }
 
+interface WeekEventSegment {
+  event: CalendarEvent;
+  startCol: number; // 0..6
+  endCol: number;   // 0..6
+  span: number;     // 1..7
+  isStart: boolean;
+  isEnd: boolean;
+  track: number;
+}
+
 interface MonthCalendarWeek {
   weekIndex: number;
   startDate: Date;
@@ -47,14 +62,15 @@ interface MonthCalendarWeek {
   timedEventsByDay: Record<number, CalendarEvent[]>;
 }
 
-interface WeekEventSegment {
-  event: CalendarEvent;
-  startCol: number; // 0..6
-  endCol: number;   // 0..6
-  span: number;     // 1..7
-  isStart: boolean;
-  isEnd: boolean;
-  track: number;
+interface MonthBlockData {
+  key: string; // YYYY-MM
+  year: number;
+  month: number;
+  monthName: string;
+  monthTitle: string;
+  isCurrentCalendarMonth: boolean;
+  eventCount: number;
+  weeks: MonthCalendarWeek[];
 }
 
 function getContrastColor(hexColor?: string): { text: string; isLight: boolean } {
@@ -121,13 +137,206 @@ function normalizeEventDates(ev: CalendarEvent) {
   };
 }
 
+function formatMonthKey(year: number, month: number): string {
+  return `${year}-${String(month + 1).padStart(2, '0')}`;
+}
+
+function toLocalISODate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function buildMonthBlock(
+  year: number,
+  month: number,
+  activeEvents: CalendarEvent[],
+  today: Date,
+  startOfToday: Date,
+  startOfWeekPreference: 'monday' | 'sunday'
+): MonthBlockData {
+  const firstDay = new Date(year, month, 1);
+  const monthName = firstDay.toLocaleDateString(undefined, { month: 'long' });
+  const monthTitle = `${monthName} ${year}`;
+  const isCurrentCalendarMonth =
+    year === today.getFullYear() && month === today.getMonth();
+
+  const dayOfWeek = firstDay.getDay();
+  const firstDayOfWeekIndex =
+    startOfWeekPreference === 'monday' ? (dayOfWeek + 6) % 7 : dayOfWeek;
+  const daysInCurrentMonth = new Date(year, month + 1, 0).getDate();
+
+  const calendarStartDate = new Date(year, month, 1 - firstDayOfWeekIndex);
+  calendarStartDate.setHours(0, 0, 0, 0);
+
+  const totalDaysNeeded = firstDayOfWeekIndex + daysInCurrentMonth;
+  const numWeeks = Math.ceil(totalDaysNeeded / 7);
+
+  const monthStartTime = new Date(year, month, 1, 0, 0, 0).getTime();
+  const monthEndTime = new Date(year, month, daysInCurrentMonth, 23, 59, 59, 999).getTime();
+  const uniqueMonthEventIds = new Set<string>();
+
+  const weeks: MonthCalendarWeek[] = [];
+
+  for (let w = 0; w < numWeeks; w++) {
+    const days: MonthCalendarDay[] = [];
+    for (let d = 0; d < 7; d++) {
+      const dayDate = new Date(calendarStartDate);
+      dayDate.setDate(calendarStartDate.getDate() + (w * 7 + d));
+      dayDate.setHours(0, 0, 0, 0);
+
+      const isCurrentMonth = dayDate.getMonth() === month;
+      const isToday = dayDate.toDateString() === today.toDateString();
+      const isPassed = dayDate.getTime() < startOfToday.getTime();
+      const dateKey = toLocalISODate(dayDate);
+
+      days.push({
+        date: dayDate,
+        dayNumber: dayDate.getDate(),
+        month: dayDate.getMonth(),
+        year: dayDate.getFullYear(),
+        isCurrentMonth,
+        isToday,
+        isPassed,
+        dayIndexInWeek: d,
+        dateKey,
+      });
+    }
+
+    const weekStartDate = days[0].date;
+    const weekEndDate = days[6].date;
+
+    const rawSegments: WeekEventSegment[] = [];
+    const timedEventsByDay: Record<number, CalendarEvent[]> = {
+      0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [],
+    };
+
+    for (const ev of activeEvents) {
+      const { startDate, endDate, isAllDayOrMultiDay } = normalizeEventDates(ev);
+
+      if (endDate.getTime() >= monthStartTime && startDate.getTime() <= monthEndTime) {
+        uniqueMonthEventIds.add(ev.id);
+      }
+
+      if (endDate.getTime() >= weekStartDate.getTime() && startDate.getTime() <= weekEndDate.getTime()) {
+        if (isAllDayOrMultiDay) {
+          let startCol = 0;
+          let endCol = 6;
+
+          for (let i = 0; i < 7; i++) {
+            if (startDate.getTime() <= days[i].date.getTime()) {
+              startCol = i;
+              break;
+            }
+          }
+          if (startDate.getTime() < days[0].date.getTime()) {
+            startCol = 0;
+          }
+
+          for (let i = 6; i >= 0; i--) {
+            if (endDate.getTime() >= days[i].date.getTime()) {
+              endCol = i;
+              break;
+            }
+          }
+          if (endDate.getTime() > days[6].date.getTime()) {
+            endCol = 6;
+          }
+
+          const isStart = startDate.getTime() === days[startCol].date.getTime();
+          const isEnd = endDate.getTime() === days[endCol].date.getTime();
+
+          rawSegments.push({
+            event: ev,
+            startCol,
+            endCol,
+            span: endCol - startCol + 1,
+            isStart,
+            isEnd,
+            track: 0,
+          });
+        } else {
+          for (let i = 0; i < 7; i++) {
+            if (startDate.getTime() === days[i].date.getTime()) {
+              timedEventsByDay[i].push(ev);
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < 7; i++) {
+      timedEventsByDay[i].sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+    }
+
+    rawSegments.sort((a, b) => {
+      if (a.startCol !== b.startCol) return a.startCol - b.startCol;
+      return b.span - a.span;
+    });
+
+    const trackAssignments: boolean[][] = [];
+    const packedSegments: WeekEventSegment[] = [];
+
+    for (const seg of rawSegments) {
+      let assignedTrack = -1;
+      for (let t = 0; t < trackAssignments.length; t++) {
+        let conflict = false;
+        for (let col = seg.startCol; col <= seg.endCol; col++) {
+          if (trackAssignments[t][col]) {
+            conflict = true;
+            break;
+          }
+        }
+        if (!conflict) {
+          assignedTrack = t;
+          break;
+        }
+      }
+
+      if (assignedTrack === -1) {
+        assignedTrack = trackAssignments.length;
+        trackAssignments.push(new Array(7).fill(false));
+      }
+
+      for (let col = seg.startCol; col <= seg.endCol; col++) {
+        trackAssignments[assignedTrack][col] = true;
+      }
+
+      packedSegments.push({
+        ...seg,
+        track: assignedTrack,
+      });
+    }
+
+    weeks.push({
+      weekIndex: w,
+      startDate: weekStartDate,
+      endDate: weekEndDate,
+      days,
+      allDaySegments: packedSegments,
+      maxTracks: Math.max(trackAssignments.length, 1),
+      timedEventsByDay,
+    });
+  }
+
+  return {
+    key: formatMonthKey(year, month),
+    year,
+    month,
+    monthName,
+    monthTitle,
+    isCurrentCalendarMonth,
+    eventCount: uniqueMonthEventIds.size,
+    weeks,
+  };
+}
+
 export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
   events,
   feeds,
   config,
   onRefresh,
 }) => {
-  const [currentDate, setCurrentDate] = useState<Date>(new Date());
+  const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'year'>('month');
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [selectedDayEvents, setSelectedDayEvents] = useState<{ dayDate: Date; events: CalendarEvent[] } | null>(null);
@@ -135,15 +344,41 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
   const [createModalDate, setCreateModalDate] = useState<string>('');
   const [createModalInitialMode, setCreateModalInitialMode] = useState<'event' | 'reminder'>('event');
   const [editingCalendarEvent, setEditingCalendarEvent] = useState<CalendarEvent | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeFeedIds, setActiveFeedIds] = useState<Set<string>>(
-    new Set(feeds.map((f) => f.id))
+    () => new Set(feeds.map((f) => f.id))
   );
+  const [isCalendarsOpen, setIsCalendarsOpen] = useState<boolean>(true);
 
-  // Collapsible feeds list in sidebar: default is FALSE (hidden/collapsed)
-  const [isCalendarsOpen, setIsCalendarsOpen] = useState<boolean>(false);
+  // Continuous scrollable month window relative to today (default: -3 months to +12 months)
+  const [monthRangeOffsets, setMonthRangeOffsets] = useState<{ start: number; end: number }>({
+    start: -3,
+    end: 12,
+  });
 
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const monthSectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const hasScrolledInitialMonthRef = useRef<boolean>(false);
+  const isProgrammaticScrollRef = useRef<boolean>(false);
+  const scrollResetTimerRef = useRef<number | null>(null);
+
+  // Sync active feeds when feed list updates
   useEffect(() => {
-    setActiveFeedIds(new Set(feeds.map((f) => f.id)));
+    setActiveFeedIds((prev) => {
+      if (prev.size === 0) return new Set(feeds.map((f) => f.id));
+      const feedIdSet = new Set(feeds.map((f) => f.id));
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (feedIdSet.has(id)) next.add(id);
+      }
+      // Include any newly added feeds automatically
+      for (const f of feeds) {
+        if (!prev.has(f.id) && next.size === prev.size) {
+          next.add(f.id);
+        }
+      }
+      return next.size > 0 ? next : new Set(feeds.map((f) => f.id));
+    });
   }, [feeds]);
 
   useEffect(() => {
@@ -158,8 +393,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedEvent, selectedDayEvents, showCreateModal]);
 
-
-  // Today reference with 1-second midnight listener for instant refresh when the day changes
+  // Today reference with 1-second midnight listener
   const [nowDate, setNowDate] = useState<Date>(() => new Date());
 
   useEffect(() => {
@@ -167,9 +401,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
       const now = new Date();
       setNowDate((prev) => {
         if (prev.toDateString() !== now.toDateString()) {
-          if (onRefresh) {
-            onRefresh();
-          }
+          if (onRefresh) onRefresh();
           return now;
         }
         return prev;
@@ -187,7 +419,6 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
     return d;
   }, [nowDate]);
 
-  // If the view was showing yesterday before midnight, automatically advance currentDate to the new today
   useEffect(() => {
     setCurrentDate((prev) => {
       const prevMidnight = new Date(prev.getFullYear(), prev.getMonth(), prev.getDate(), 0, 0, 0);
@@ -201,7 +432,6 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
 
   const startOfWeekPreference = config?.startOfWeek || 'monday';
 
-  // Day headers according to startOfWeek preference (Monday default)
   const daysOfWeek = useMemo(() => {
     if (startOfWeekPreference === 'sunday') {
       return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -209,15 +439,28 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
     return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   }, [startOfWeekPreference]);
 
-  // Filter events by active feeds
+  // Filter events by active feeds AND search query
   const activeEvents = useMemo(() => {
-    return events.filter((ev) => activeFeedIds.has(ev.calendarId));
-  }, [events, activeFeedIds]);
+    const q = searchQuery.trim().toLowerCase();
+    return events.filter((ev) => {
+      if (!activeFeedIds.has(ev.calendarId)) return false;
+      if (!q) return true;
+      const haystack = `${ev.title} ${ev.location || ''} ${ev.description || ''} ${ev.calendarName || ''}`.toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [events, activeFeedIds, searchQuery]);
 
-  // Keep selectedDayEvents in sync when activeEvents change (after create/edit/delete)
+  // Keep selectedDayEvents in sync when activeEvents change
   useEffect(() => {
     if (selectedDayEvents) {
-      const dayMidnight = new Date(selectedDayEvents.dayDate.getFullYear(), selectedDayEvents.dayDate.getMonth(), selectedDayEvents.dayDate.getDate(), 0, 0, 0);
+      const dayMidnight = new Date(
+        selectedDayEvents.dayDate.getFullYear(),
+        selectedDayEvents.dayDate.getMonth(),
+        selectedDayEvents.dayDate.getDate(),
+        0,
+        0,
+        0
+      );
       const dayEvents = activeEvents.filter((ev) => {
         const { startDate, endDate } = normalizeEventDates(ev);
         return dayMidnight.getTime() >= startDate.getTime() && dayMidnight.getTime() <= endDate.getTime();
@@ -229,260 +472,203 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
     }
   }, [activeEvents]);
 
-  // Theme styling based on config.theme (refined with Apple HIG surface restraint)
+  // Theme styling harmonized with Apple Liquid Glass + Jewel-Tone Craft
   const themeClasses = useMemo(() => {
     const t = config?.theme || 'default';
     switch (t) {
-      case 'glass':
-        return {
-          aside: 'hig-content-surface',
-          main: 'hig-content-surface',
-          header: 'bg-white/[0.03] border-white/[0.08] text-white/60',
-          activeButton: 'bg-sky-400/20 text-white border border-sky-300/30 font-semibold',
-          todayBadge: 'bg-sky-400 text-slate-950 font-semibold',
-        };
       case 'minimal':
         return {
-          aside: 'bg-[#0b0e14] border border-white/[0.08]',
-          main: 'bg-[#090c11] border border-white/[0.08]',
-          header: 'bg-white/[0.02] border-white/[0.08] text-white/55',
-          activeButton: 'bg-white/[0.12] text-white border border-white/[0.14] font-semibold',
-          todayBadge: 'bg-sky-400 text-slate-950 font-semibold',
+          backdrop: 'bg-[#070a10]',
+          aside: 'bg-[#0b0e15]/95 backdrop-blur-2xl border border-white/[0.08]',
+          main: 'bg-[#090c12]/95 backdrop-blur-2xl border border-white/[0.08]',
+          header: 'bg-[#0d1119]/95 border-white/[0.08] text-white/60',
+          todayBadge: 'bg-sky-400 text-slate-950 font-semibold shadow-[0_0_16px_rgba(56,189,248,0.45)]',
         };
       case 'vibrant':
         return {
-          aside: 'bg-slate-900/90 backdrop-blur-xl border border-sky-400/20',
-          main: 'bg-slate-900/80 backdrop-blur-xl border border-sky-400/20',
-          header: 'bg-sky-950/40 border-white/[0.08] text-sky-200/80',
-          activeButton: 'bg-sky-400/20 text-white border border-sky-300/35 font-semibold',
-          todayBadge: 'bg-sky-400 text-slate-950 font-semibold',
+          backdrop: 'bg-[#060916]',
+          aside: 'hig-content-surface border-sky-300/15',
+          main: 'hig-content-surface border-sky-300/15',
+          header: 'bg-[#0e1629]/90 backdrop-blur-xl border-white/[0.1] text-sky-200/80',
+          todayBadge: 'bg-sky-400 text-slate-950 font-semibold shadow-[0_0_16px_rgba(56,189,248,0.5)]',
         };
       case 'monochrome':
         return {
-          aside: 'bg-neutral-950 border border-white/[0.1] text-neutral-200',
-          main: 'bg-black border border-white/[0.1] text-neutral-200',
-          header: 'bg-neutral-950 border-white/[0.08] text-neutral-400',
-          activeButton: 'bg-white text-black font-semibold',
+          backdrop: 'bg-black',
+          aside: 'bg-neutral-950/95 border border-white/[0.1] text-neutral-100',
+          main: 'bg-[#050505] border border-white/[0.1] text-neutral-100',
+          header: 'bg-neutral-950/95 border-white/[0.08] text-neutral-400',
           todayBadge: 'bg-white text-black font-semibold',
         };
       case 'warm':
         return {
-          aside: 'bg-[#15110f]/95 border border-amber-200/10 text-amber-50',
-          main: 'bg-[#120f0d]/95 border border-amber-200/10 text-amber-50',
-          header: 'bg-amber-950/20 border-amber-200/10 text-amber-200/70',
-          activeButton: 'bg-amber-400/20 text-amber-100 border border-amber-300/30 font-semibold',
-          todayBadge: 'bg-amber-400 text-slate-950 font-semibold',
+          backdrop: 'bg-[#0d0a08]',
+          aside: 'bg-[#17120f]/90 backdrop-blur-2xl border border-amber-200/12 text-amber-50',
+          main: 'bg-[#130f0d]/90 backdrop-blur-2xl border border-amber-200/12 text-amber-50',
+          header: 'bg-[#1c1511]/95 border-amber-200/10 text-amber-200/75',
+          todayBadge: 'bg-amber-400 text-slate-950 font-semibold shadow-[0_0_14px_rgba(251,191,36,0.4)]',
         };
       case 'nordic':
         return {
-          aside: 'bg-[#080e1a]/95 border border-sky-200/10 text-sky-50',
-          main: 'bg-[#060b14]/95 border border-sky-200/10 text-sky-50',
-          header: 'bg-sky-950/25 border-sky-200/10 text-sky-200/70',
-          activeButton: 'bg-sky-400/20 text-white border border-sky-300/30 font-semibold',
-          todayBadge: 'bg-sky-400 text-slate-950 font-semibold',
+          backdrop: 'bg-[#050a14]',
+          aside: 'bg-[#0b1324]/88 backdrop-blur-2xl border border-sky-200/12 text-sky-50',
+          main: 'bg-[#080f1d]/88 backdrop-blur-2xl border border-sky-200/12 text-sky-50',
+          header: 'bg-[#0d172b]/95 border-sky-200/10 text-sky-200/75',
+          todayBadge: 'bg-sky-400 text-slate-950 font-semibold shadow-[0_0_16px_rgba(56,189,248,0.45)]',
         };
       case 'forest':
         return {
-          aside: 'bg-[#06140e]/95 border border-emerald-200/10 text-emerald-50',
-          main: 'bg-[#040f0a]/95 border border-emerald-200/10 text-emerald-50',
-          header: 'bg-emerald-950/25 border-emerald-200/10 text-emerald-200/70',
-          activeButton: 'bg-emerald-400/20 text-emerald-100 border border-emerald-300/30 font-semibold',
-          todayBadge: 'bg-emerald-400 text-slate-950 font-semibold',
+          backdrop: 'bg-[#040d09]',
+          aside: 'bg-[#081711]/90 backdrop-blur-2xl border border-emerald-200/12 text-emerald-50',
+          main: 'bg-[#06120d]/90 backdrop-blur-2xl border border-emerald-200/12 text-emerald-50',
+          header: 'bg-[#0a1c15]/95 border-emerald-200/10 text-emerald-200/75',
+          todayBadge: 'bg-emerald-400 text-slate-950 font-semibold shadow-[0_0_14px_rgba(52,211,153,0.4)]',
         };
+      case 'glass':
       case 'default':
       default:
         return {
+          backdrop: 'bg-[radial-gradient(ellipse_at_top_left,_rgba(56,189,248,0.12),_transparent_45%),radial-gradient(ellipse_at_bottom_right,_rgba(244,63,94,0.09),_transparent_45%),#060911]',
           aside: 'hig-content-surface',
           main: 'hig-content-surface',
-          header: 'bg-white/[0.03] border-white/[0.08] text-white/60',
-          activeButton: 'bg-sky-400/20 text-white border border-sky-300/30 font-semibold',
-          todayBadge: 'bg-sky-400 text-slate-950 font-semibold',
+          header: 'bg-[#0d1322]/90 backdrop-blur-xl border-white/[0.09] text-white/65',
+          todayBadge: 'bg-sky-400 text-slate-950 font-semibold shadow-[0_0_18px_rgba(56,189,248,0.48)]',
         };
     }
   }, [config?.theme]);
 
-  // Compute Month Structure with Weeks and Spanning All-Day / Multi-Day Bars
-  const monthData = useMemo(() => {
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
-    const monthName = currentDate.toLocaleDateString(undefined, { month: 'long' });
-    const monthTitle = `${monthName} ${year}`;
+  // Build scrollable list of month blocks centered around today's month
+  const scrollableMonths = useMemo<MonthBlockData[]>(() => {
+    const baseYear = today.getFullYear();
+    const baseMonth = today.getMonth();
+    const list: MonthBlockData[] = [];
+    for (let offset = monthRangeOffsets.start; offset <= monthRangeOffsets.end; offset++) {
+      const target = new Date(baseYear, baseMonth + offset, 1);
+      list.push(
+        buildMonthBlock(
+          target.getFullYear(),
+          target.getMonth(),
+          activeEvents,
+          today,
+          startOfToday,
+          startOfWeekPreference
+        )
+      );
+    }
+    return list;
+  }, [today, startOfToday, monthRangeOffsets.start, monthRangeOffsets.end, activeEvents, startOfWeekPreference]);
 
-    // First day of this month
-    const firstDay = new Date(year, month, 1);
-    const dayOfWeek = firstDay.getDay(); // 0 is Sunday
-    const firstDayOfWeekIndex =
-      startOfWeekPreference === 'monday' ? (dayOfWeek + 6) % 7 : dayOfWeek;
-    const daysInCurrentMonth = new Date(year, month + 1, 0).getDate();
+  const scrollToMonthKey = useCallback((targetKey: string, behavior: ScrollBehavior = 'smooth') => {
+    const container = scrollContainerRef.current;
+    const el = monthSectionRefs.current[targetKey];
+    if (!container || !el) return;
 
-    // Start date of the first week
-    const calendarStartDate = new Date(year, month, 1 - firstDayOfWeekIndex);
-    calendarStartDate.setHours(0, 0, 0, 0);
-
-    // Calculate total weeks
-    const totalDaysNeeded = firstDayOfWeekIndex + daysInCurrentMonth;
-    const numWeeks = Math.ceil(totalDaysNeeded / 7);
-
-    const weeks: MonthCalendarWeek[] = [];
-
-    for (let w = 0; w < numWeeks; w++) {
-      const days: MonthCalendarDay[] = [];
-      for (let d = 0; d < 7; d++) {
-        const dayDate = new Date(calendarStartDate);
-        dayDate.setDate(calendarStartDate.getDate() + (w * 7 + d));
-        dayDate.setHours(0, 0, 0, 0);
-
-        const isCurrentMonth = dayDate.getMonth() === month;
-        const isToday = dayDate.toDateString() === today.toDateString();
-        const isPassed = dayDate.getTime() < startOfToday.getTime();
-        const dateKey = `${dayDate.getFullYear()}-${String(dayDate.getMonth() + 1).padStart(2, '0')}-${String(dayDate.getDate()).padStart(2, '0')}`;
-
-        days.push({
-          date: dayDate,
-          dayNumber: dayDate.getDate(),
-          month: dayDate.getMonth(),
-          year: dayDate.getFullYear(),
-          isCurrentMonth,
-          isToday,
-          isPassed,
-          dayIndexInWeek: d,
-          dateKey,
-        });
-      }
-
-      const weekStartDate = days[0].date;
-      const weekEndDate = days[6].date;
-
-      // Extract all-day & multi-day segments intersecting this week
-      const rawSegments: WeekEventSegment[] = [];
-      const timedEventsByDay: Record<number, CalendarEvent[]> = {
-        0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: []
-      };
-
-      for (const ev of activeEvents) {
-        const { startDate, endDate, isAllDayOrMultiDay } = normalizeEventDates(ev);
-
-        // Check if event intersects this week
-        if (endDate.getTime() >= weekStartDate.getTime() && startDate.getTime() <= weekEndDate.getTime()) {
-          if (isAllDayOrMultiDay) {
-            let startCol = 0;
-            let endCol = 6;
-
-            for (let i = 0; i < 7; i++) {
-              if (startDate.getTime() <= days[i].date.getTime()) {
-                startCol = i;
-                break;
-              }
-            }
-            if (startDate.getTime() < days[0].date.getTime()) {
-              startCol = 0;
-            }
-
-            for (let i = 6; i >= 0; i--) {
-              if (endDate.getTime() >= days[i].date.getTime()) {
-                endCol = i;
-                break;
-              }
-            }
-            if (endDate.getTime() > days[6].date.getTime()) {
-              endCol = 6;
-            }
-
-            const isStart = startDate.getTime() === days[startCol].date.getTime();
-            const isEnd = endDate.getTime() === days[endCol].date.getTime();
-
-            rawSegments.push({
-              event: ev,
-              startCol,
-              endCol,
-              span: endCol - startCol + 1,
-              isStart,
-              isEnd,
-              track: 0,
-            });
-          } else {
-            // Single-day timed event: assign to corresponding day column
-            for (let i = 0; i < 7; i++) {
-              if (startDate.getTime() === days[i].date.getTime()) {
-                timedEventsByDay[i].push(ev);
-                break;
-              }
-            }
-          }
-        }
-      }
-
-      // Sort timed events chronologically
-      for (let i = 0; i < 7; i++) {
-        timedEventsByDay[i].sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
-      }
-
-      // Track-packing algorithm for multi-day segments
-      rawSegments.sort((a, b) => {
-        if (a.startCol !== b.startCol) return a.startCol - b.startCol;
-        return b.span - a.span;
-      });
-
-      const trackAssignments: boolean[][] = [];
-      const packedSegments: WeekEventSegment[] = [];
-
-      for (const seg of rawSegments) {
-        let assignedTrack = -1;
-        for (let t = 0; t < trackAssignments.length; t++) {
-          let conflict = false;
-          for (let col = seg.startCol; col <= seg.endCol; col++) {
-            if (trackAssignments[t][col]) {
-              conflict = true;
-              break;
-            }
-          }
-          if (!conflict) {
-            assignedTrack = t;
-            break;
-          }
-        }
-
-        if (assignedTrack === -1) {
-          assignedTrack = trackAssignments.length;
-          trackAssignments.push(new Array(7).fill(false));
-        }
-
-        for (let col = seg.startCol; col <= seg.endCol; col++) {
-          trackAssignments[assignedTrack][col] = true;
-        }
-
-        packedSegments.push({
-          ...seg,
-          track: assignedTrack,
-        });
-      }
-
-      weeks.push({
-        weekIndex: w,
-        startDate: weekStartDate,
-        endDate: weekEndDate,
-        days,
-        allDaySegments: packedSegments,
-        maxTracks: Math.max(trackAssignments.length, 1),
-        timedEventsByDay,
-      });
+    isProgrammaticScrollRef.current = true;
+    if (scrollResetTimerRef.current) {
+      window.clearTimeout(scrollResetTimerRef.current);
     }
 
-    return {
-      year,
-      month,
-      monthName,
-      monthTitle,
-      weeks,
-    };
-  }, [currentDate, activeEvents, today, startOfToday, startOfWeekPreference]);
+    const containerTop = container.getBoundingClientRect().top;
+    const elTop = el.getBoundingClientRect().top;
+    const nextScrollTop = container.scrollTop + (elTop - containerTop);
 
-  // Compute Week View data with All-Day Spanning Bar area and Daily Timed columns
+    container.scrollTo({
+      top: Math.max(0, nextScrollTop),
+      behavior,
+    });
+
+    scrollResetTimerRef.current = window.setTimeout(() => {
+      isProgrammaticScrollRef.current = false;
+    }, behavior === 'smooth' ? 520 : 80);
+  }, []);
+
+  // Ensure a target year/month is inside the rendered scrollable window, expanding if needed
+  const jumpToMonthDate = useCallback(
+    (targetDate: Date, behavior: ScrollBehavior = 'smooth') => {
+      const baseIndex = today.getFullYear() * 12 + today.getMonth();
+      const targetIndex = targetDate.getFullYear() * 12 + targetDate.getMonth();
+      const diff = targetIndex - baseIndex;
+
+      setCurrentDate(new Date(targetDate.getFullYear(), targetDate.getMonth(), Math.min(targetDate.getDate(), 28)));
+
+      const needsExpand = diff < monthRangeOffsets.start || diff > monthRangeOffsets.end;
+      const targetKey = formatMonthKey(targetDate.getFullYear(), targetDate.getMonth());
+
+      if (needsExpand) {
+        setMonthRangeOffsets((prev) => ({
+          start: Math.min(prev.start, diff - 2),
+          end: Math.max(prev.end, diff + 4),
+        }));
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            scrollToMonthKey(targetKey, behavior);
+          });
+        });
+      } else {
+        window.requestAnimationFrame(() => {
+          scrollToMonthKey(targetKey, behavior);
+        });
+      }
+    },
+    [today, monthRangeOffsets.start, monthRangeOffsets.end, scrollToMonthKey]
+  );
+
+  // Always default Month view directly onto the current month on first render (and when switching back to Month view)
+  useEffect(() => {
+    if (viewMode !== 'month') return;
+    const targetKey = hasScrolledInitialMonthRef.current
+      ? formatMonthKey(currentDate.getFullYear(), currentDate.getMonth())
+      : formatMonthKey(today.getFullYear(), today.getMonth());
+
+    const raf = window.requestAnimationFrame(() => {
+      scrollToMonthKey(targetKey, 'auto');
+      hasScrolledInitialMonthRef.current = true;
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [viewMode]); // Intentionally triggers on mount & viewMode switch into month
+
+  // Track which month is most visible while user scrolls vertically so sidebar header stays in sync
+  const handleMonthScroll = useCallback(() => {
+    if (isProgrammaticScrollRef.current) return;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const probeY = containerRect.top + Math.min(140, containerRect.height * 0.25);
+
+    let closestBlock: MonthBlockData | null = null;
+    let closestDist = Infinity;
+
+    for (const block of scrollableMonths) {
+      const el = monthSectionRefs.current[block.key];
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.top <= probeY && rect.bottom >= probeY) {
+        closestBlock = block;
+        break;
+      }
+      const dist = Math.abs(rect.top - probeY);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestBlock = block;
+      }
+    }
+
+    if (closestBlock) {
+      setCurrentDate((prev) => {
+        if (prev.getFullYear() === closestBlock!.year && prev.getMonth() === closestBlock!.month) {
+          return prev;
+        }
+        return new Date(closestBlock!.year, closestBlock!.month, 1);
+      });
+    }
+  }, [scrollableMonths]);
+
+  // Compute Week View data
   const weekInfo = useMemo(() => {
     const startOfWeekDate = new Date(currentDate);
     const day = startOfWeekDate.getDay();
-    const dayOffset =
-      startOfWeekPreference === 'monday' ? (day + 6) % 7 : day;
+    const dayOffset = startOfWeekPreference === 'monday' ? (day + 6) % 7 : day;
     startOfWeekDate.setDate(startOfWeekDate.getDate() - dayOffset);
     startOfWeekDate.setHours(0, 0, 0, 0);
 
@@ -505,7 +691,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
 
     const rawSegments: WeekEventSegment[] = [];
     const timedEventsByDay: Record<number, CalendarEvent[]> = {
-      0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: []
+      0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [],
     };
 
     for (const ev of activeEvents) {
@@ -515,7 +701,6 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
         if (isAllDayOrMultiDay) {
           let startCol = 0;
           let endCol = 6;
-
           for (let i = 0; i < 7; i++) {
             if (startDate.getTime() <= days[i].date.getTime()) {
               startCol = i;
@@ -555,12 +740,10 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
       }
     }
 
-    // Sort timed events
     for (let i = 0; i < 7; i++) {
       timedEventsByDay[i].sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
     }
 
-    // Pack tracks for week view
     rawSegments.sort((a, b) => {
       if (a.startCol !== b.startCol) return a.startCol - b.startCol;
       return b.span - a.span;
@@ -625,13 +808,10 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
     const timedEvents: CalendarEvent[] = [];
 
     for (const ev of activeEvents) {
-      const { startDate, endDate, realStart, realEnd, isAllDayOrMultiDay } = normalizeEventDates(ev);
+      const { startDate, endDate, isAllDayOrMultiDay } = normalizeEventDates(ev);
       if (endDate.getTime() >= dayStart.getTime() && startDate.getTime() <= dayEnd.getTime()) {
-        if (isAllDayOrMultiDay) {
-          allDayEvents.push(ev);
-        } else {
-          timedEvents.push(ev);
-        }
+        if (isAllDayOrMultiDay) allDayEvents.push(ev);
+        else timedEvents.push(ev);
       }
     }
 
@@ -647,18 +827,17 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
     };
   }, [currentDate, activeEvents, today, startOfToday]);
 
-  // Compute Year View Data (12 Mini Month Grids)
+  // Compute Year View Data
   const yearData = useMemo(() => {
     const year = currentDate.getFullYear();
     const months = [];
 
-    // Map all active events to date keys for fast year-dot lookups
     const eventsByDateKey = new Map<string, CalendarEvent[]>();
     for (const ev of activeEvents) {
       const { startDate, endDate } = normalizeEventDates(ev);
       const curr = new Date(startDate);
       while (curr.getTime() <= endDate.getTime()) {
-        const k = `${curr.getFullYear()}-${String(curr.getMonth() + 1).padStart(2, '0')}-${String(curr.getDate()).padStart(2, '0')}`;
+        const k = toLocalISODate(curr);
         if (!eventsByDateKey.has(k)) eventsByDateKey.set(k, []);
         eventsByDateKey.get(k)!.push(ev);
         curr.setDate(curr.getDate() + 1);
@@ -668,21 +847,18 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
     for (let m = 0; m < 12; m++) {
       const firstDay = new Date(year, m, 1);
       const dayOfWeek = firstDay.getDay();
-      const firstDayIndex =
-        startOfWeekPreference === 'monday' ? (dayOfWeek + 6) % 7 : dayOfWeek;
+      const firstDayIndex = startOfWeekPreference === 'monday' ? (dayOfWeek + 6) % 7 : dayOfWeek;
       const daysInMonth = new Date(year, m + 1, 0).getDate();
       const monthName = firstDay.toLocaleDateString(undefined, { month: 'long' });
 
       const dayCells = [];
-      // Empty blanks
       for (let b = 0; b < firstDayIndex; b++) {
         dayCells.push({ blank: true, key: `b-${m}-${b}` });
       }
 
-      // Actual days
       for (let d = 1; d <= daysInMonth; d++) {
         const dDate = new Date(year, m, d, 0, 0, 0);
-        const dateKey = `${year}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dateKey = toLocalISODate(dDate);
         const isToday = dDate.toDateString() === today.toDateString();
         const isPassed = dDate.getTime() < startOfToday.getTime();
         const dayEvents = eventsByDateKey.get(dateKey) || [];
@@ -703,17 +879,14 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
       months.push({
         monthIndex: m,
         monthName,
+        isCurrentMonth: year === today.getFullYear() && m === today.getMonth(),
         dayCells,
       });
     }
 
-    return {
-      year,
-      months,
-    };
+    return { year, months };
   }, [currentDate, activeEvents, today, startOfToday, startOfWeekPreference]);
 
-  // Feed selection toggle
   const toggleFeed = (feedId: string) => {
     setActiveFeedIds((prev) => {
       const next = new Set(prev);
@@ -730,37 +903,47 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
     setActiveFeedIds(new Set(feeds.map((f) => f.id)));
   };
 
-  // Period navigation according to active view mode
   const nextPeriod = () => {
     const next = new Date(currentDate);
     if (viewMode === 'day') {
       next.setDate(next.getDate() + 1);
+      setCurrentDate(next);
     } else if (viewMode === 'week') {
       next.setDate(next.getDate() + 7);
+      setCurrentDate(next);
     } else if (viewMode === 'month') {
-      next.setMonth(next.getMonth() + 1);
+      const target = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
+      jumpToMonthDate(target, 'smooth');
     } else if (viewMode === 'year') {
       next.setFullYear(next.getFullYear() + 1);
+      setCurrentDate(next);
     }
-    setCurrentDate(next);
   };
 
   const prevPeriod = () => {
     const prev = new Date(currentDate);
     if (viewMode === 'day') {
       prev.setDate(prev.getDate() - 1);
+      setCurrentDate(prev);
     } else if (viewMode === 'week') {
       prev.setDate(prev.getDate() - 7);
+      setCurrentDate(prev);
     } else if (viewMode === 'month') {
-      prev.setMonth(prev.getMonth() - 1);
+      const target = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
+      jumpToMonthDate(target, 'smooth');
     } else if (viewMode === 'year') {
       prev.setFullYear(prev.getFullYear() - 1);
+      setCurrentDate(prev);
     }
-    setCurrentDate(prev);
   };
 
   const goToToday = () => {
-    setCurrentDate(new Date());
+    const freshToday = new Date();
+    if (viewMode === 'month') {
+      jumpToMonthDate(freshToday, 'smooth');
+    } else {
+      setCurrentDate(freshToday);
+    }
   };
 
   const formatTime = (isoString: string, allDay: boolean) => {
@@ -773,15 +956,13 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
     return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   };
 
-  // Count events today
   const todayEventsCount = useMemo(() => {
     return activeEvents.filter((ev) => {
       const { startDate, endDate } = normalizeEventDates(ev);
-      return today.getTime() >= startDate.getTime() && today.getTime() <= endDate.getTime();
+      return startOfToday.getTime() >= startDate.getTime() && startOfToday.getTime() <= endDate.getTime();
     }).length;
-  }, [activeEvents, today]);
+  }, [activeEvents, startOfToday]);
 
-  // Open day events list modal
   const handleOpenDayModal = (dayDate: Date) => {
     const dayMidnight = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), 0, 0, 0);
     const dayEvents = activeEvents.filter((ev) => {
@@ -794,18 +975,27 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
     });
   };
 
+  const isFiltered = searchQuery.trim().length > 0 || activeFeedIds.size < feeds.length;
+  const activeMonthName = currentDate.toLocaleDateString(undefined, { month: 'long' });
+
+  const viewModes = [
+    { id: 'month' as const, label: 'Month', icon: CalendarIcon, tone: JEWEL_TONES.rose },
+    { id: 'week' as const, label: 'Week', icon: CalendarRange, tone: JEWEL_TONES.sky },
+    { id: 'day' as const, label: 'Day', icon: Clock, tone: JEWEL_TONES.amber },
+    { id: 'year' as const, label: 'Year', icon: LayoutGrid, tone: JEWEL_TONES.violet },
+  ];
+
   return (
-    <div className="flex h-full w-full bg-[#070a10] p-3 md:p-4 gap-3 md:gap-4 overflow-hidden select-none font-sans text-white">
+    <div className={`flex h-full w-full ${themeClasses.backdrop} p-3 md:p-4 gap-3 md:gap-4 overflow-hidden select-none font-sans text-white`}>
       {/* ============================================================ */}
-      {/* LEFT-HAND SIDEBAR CONTROLS                                    */}
+      {/* LEFT-HAND LIQUID GLASS SIDEBAR CONTROLS                      */}
       {/* ============================================================ */}
-      <aside className={`w-64 md:w-72 lg:w-[290px] shrink-0 h-full flex flex-col ${themeClasses.aside} rounded-[20px] p-4 overflow-hidden select-none`}>
-        {/* Top Fixed Area */}
-        <div className="shrink-0 space-y-4">
-          {/* Calendar Month & Navigation */}
+      <aside className={`w-64 md:w-72 lg:w-[296px] shrink-0 h-full flex flex-col ${themeClasses.aside} rounded-[22px] p-4 overflow-hidden select-none`}>
+        <div className="shrink-0 space-y-3.5">
+          {/* Calendar Header Identity */}
           <div>
             <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-2xl bg-sky-400/15 border border-sky-300/20 flex items-center justify-center text-sky-300 shrink-0">
+              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${JEWEL_TONES.rose.badge}`}>
                 <CalendarIcon className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -813,7 +1003,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                   {currentDate.getFullYear()}
                 </span>
                 <h1 className="text-lg md:text-xl font-semibold tracking-tight text-white leading-tight truncate">
-                  {viewMode === 'month' && monthData.monthName}
+                  {viewMode === 'month' && activeMonthName}
                   {viewMode === 'day' && currentDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                   {viewMode === 'week' && 'Week Schedule'}
                   {viewMode === 'year' && `${yearData.year}`}
@@ -838,7 +1028,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
               <button
                 type="button"
                 onClick={prevPeriod}
-                className="col-span-1 min-h-[44px] bg-white/[0.06] hover:bg-white/[0.12] text-white/75 hover:text-white rounded-xl transition-colors flex items-center justify-center active:scale-95 cursor-pointer"
+                className="col-span-1 min-h-[44px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-white/80 hover:text-white rounded-xl transition-colors flex items-center justify-center active:scale-95 cursor-pointer"
                 title="Previous period"
                 aria-label="Previous period"
               >
@@ -848,7 +1038,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
               <button
                 type="button"
                 onClick={goToToday}
-                className="col-span-2 min-h-[44px] bg-white/[0.06] hover:bg-white/[0.12] text-sm font-medium text-sky-300 hover:text-sky-200 rounded-xl transition-colors flex items-center justify-center active:scale-95 cursor-pointer"
+                className="col-span-2 min-h-[44px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-sm font-semibold text-sky-300 hover:text-sky-200 rounded-xl transition-colors flex items-center justify-center active:scale-95 cursor-pointer"
               >
                 Today
               </button>
@@ -856,7 +1046,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
               <button
                 type="button"
                 onClick={nextPeriod}
-                className="col-span-1 min-h-[44px] bg-white/[0.06] hover:bg-white/[0.12] text-white/75 hover:text-white rounded-xl transition-colors flex items-center justify-center active:scale-95 cursor-pointer"
+                className="col-span-1 min-h-[44px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-white/80 hover:text-white rounded-xl transition-colors flex items-center justify-center active:scale-95 cursor-pointer"
                 title="Next period"
                 aria-label="Next period"
               >
@@ -864,34 +1054,51 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
               </button>
             </div>
 
-            {/* Quick Add Event / Reminder Button */}
+            {/* Quick Add Event Button */}
             <button
               type="button"
               onClick={() => {
-                setCreateModalDate(currentDate.toISOString().slice(0, 10));
+                setCreateModalDate(toLocalISODate(currentDate));
                 setCreateModalInitialMode('event');
                 setEditingCalendarEvent(null);
                 setShowCreateModal(true);
               }}
-              className="w-full mt-2.5 min-h-[44px] px-4 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+              className="w-full mt-2.5 min-h-[44px] px-4 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer shadow-[0_6px_20px_rgba(56,189,248,0.28)]"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>New Event</span>
             </button>
           </div>
 
-          {/* View Mode Switcher: Day, Week, Month, Year */}
-          <div className="space-y-1.5 pt-3 border-t border-white/[0.08]">
-            <span className="text-xs font-medium text-white/50 block px-1">
-              View
-            </span>
-            <div className="flex flex-col gap-1">
-              {[
-                { id: 'day' as const, label: 'Day', icon: Clock },
-                { id: 'week' as const, label: 'Week', icon: CalendarRange },
-                { id: 'month' as const, label: 'Month', icon: CalendarIcon },
-                { id: 'year' as const, label: 'Year', icon: LayoutGrid },
-              ].map((item) => {
+          {/* Search Filter Input */}
+          <div className="pt-3 border-t border-white/[0.08]">
+            <div className="relative">
+              <Search className="w-4 h-4 text-white/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search events…"
+                aria-label="Search calendar events"
+                className="w-full min-h-[40px] pl-9 pr-8 rounded-xl bg-white/[0.06] border border-white/[0.1] text-sm text-white placeholder-white/40 focus:outline-none focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full hover:bg-white/[0.12] flex items-center justify-center text-white/60 hover:text-white cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* View Mode Switcher (2x2 compact grid for spacious calendar filter list) */}
+          <div className="pt-3 border-t border-white/[0.08]">
+            <div className="grid grid-cols-2 gap-1.5">
+              {viewModes.map((item) => {
                 const Icon = item.icon;
                 const active = viewMode === item.id;
                 return (
@@ -899,76 +1106,80 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => setViewMode(item.id)}
-                    className={`w-full min-h-[40px] flex items-center gap-2.5 px-3 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                    className={`min-h-[40px] flex items-center gap-2 px-2.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
                       active
-                        ? themeClasses.activeButton
-                        : 'text-white/70 hover:text-white hover:bg-white/[0.06] border border-transparent'
+                        ? `${item.tone.activeSurface} font-semibold`
+                        : 'text-white/70 hover:text-white hover:bg-white/[0.06] border-transparent'
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
+                    <span
+                      className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                        active ? item.tone.badge : 'bg-white/[0.05] border border-white/[0.07]'
+                      }`}
+                    >
+                      <Icon className={`w-3.5 h-3.5 ${active ? item.tone.icon : item.tone.iconRest}`} />
+                    </span>
+                    <span className="truncate">{item.label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Summary Counts (Hairline Divided, Unboxed) */}
-          <div className="pt-3 border-t border-white/[0.08] divide-y divide-white/[0.07] text-xs px-1">
-            <div className="flex items-center justify-between pb-2">
-              <span className="text-white/60">Events today</span>
+          {/* Hairline Summary Counts */}
+          <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between text-xs px-1">
+            <div>
+              <span className="text-white/50 block text-[11px]">Today</span>
               <span className="hig-tabular font-semibold text-sky-300 text-sm">
-                {todayEventsCount}
+                {todayEventsCount} event{todayEventsCount === 1 ? '' : 's'}
               </span>
             </div>
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-white/60">Total synced</span>
-              <span className="hig-tabular font-medium text-white/85">
-                {events.length}
+            <div className="text-right">
+              <span className="text-white/50 block text-[11px]">
+                {isFiltered ? 'Matching' : 'Synced'}
+              </span>
+              <span className="hig-tabular font-semibold text-white/90 text-sm">
+                {activeEvents.length}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Collapsible Calendars Section - Only Visible Feeds list scrolls */}
+        {/* Calendars Filter Section */}
         <div className="pt-3 mt-3 border-t border-white/[0.08] flex-1 min-h-0 flex flex-col overflow-hidden">
           <button
             type="button"
             onClick={() => setIsCalendarsOpen(!isCalendarsOpen)}
-            className="w-full min-h-[44px] shrink-0 flex items-center justify-between px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] transition-colors group cursor-pointer"
+            className="w-full min-h-[42px] shrink-0 flex items-center justify-between px-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] transition-colors group cursor-pointer"
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <CalendarDays className="w-4 h-4 text-sky-300 shrink-0" />
-              <span className="text-sm font-medium text-white truncate">
-                Calendars
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.indigo.badge}`}>
+                <Filter className="w-3.5 h-3.5" />
               </span>
+              <span className="text-sm font-medium text-white truncate">Calendars</span>
               <span className="hig-tabular text-xs text-white/45 shrink-0">
                 {activeFeedIds.size}/{feeds.length}
               </span>
             </div>
             <div className="text-white/50 group-hover:text-white transition-colors">
-              {isCalendarsOpen ? (
-                <ChevronUp className="w-4 h-4" />
-              ) : (
-                <ChevronDown className="w-4 h-4" />
-              )}
+              {isCalendarsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </div>
           </button>
 
           {isCalendarsOpen && (
             <div className="mt-2.5 flex-1 min-h-0 flex flex-col overflow-hidden">
-              <div className="flex items-center justify-between px-1 mb-1.5 shrink-0">
-                <span className="text-xs font-medium text-white/50">
-                  Visible calendars
-                </span>
-                <button
-                  type="button"
-                  onClick={selectAllFeeds}
-                  className="text-xs text-sky-300 hover:text-sky-200 font-medium cursor-pointer"
-                >
-                  Show all
-                </button>
-              </div>
+              {activeFeedIds.size < feeds.length && (
+                <div className="flex items-center justify-between px-1 mb-1.5 shrink-0">
+                  <span className="text-[11px] font-medium text-amber-300/90">Filter active</span>
+                  <button
+                    type="button"
+                    onClick={selectAllFeeds}
+                    className="text-xs text-sky-300 hover:text-sky-200 font-medium cursor-pointer"
+                  >
+                    Show all
+                  </button>
+                </div>
+              )}
 
               <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-thin divide-y divide-white/[0.06] pr-0.5">
                 {feeds.map((feed) => {
@@ -979,15 +1190,17 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                       key={feed.id}
                       type="button"
                       onClick={() => toggleFeed(feed.id)}
-                      className={`w-full min-h-[40px] flex items-center justify-between px-2 py-1.5 text-xs font-medium transition-opacity cursor-pointer ${
+                      className={`w-full min-h-[40px] flex items-center justify-between px-2 py-1.5 text-xs font-medium transition-all cursor-pointer rounded-lg ${
                         active
-                          ? 'text-white hover:bg-white/[0.04]'
-                          : 'text-white/40 opacity-60 hover:opacity-85'
+                          ? 'text-white hover:bg-white/[0.05]'
+                          : 'text-white/40 opacity-55 hover:opacity-85'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 truncate">
                         <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          className={`w-3 h-3 rounded-full shrink-0 transition-transform ${
+                            active ? 'scale-100 ring-2 ring-white/20' : 'scale-75 opacity-50'
+                          }`}
                           style={{ backgroundColor: feed.color }}
                         />
                         <span className="truncate">{feed.name}</span>
@@ -1006,201 +1219,322 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
       </aside>
 
       {/* ============================================================ */}
-      {/* MAIN CALENDAR DISPLAY AREA (Responsive, fills all space)     */}
+      {/* MAIN LIQUID GLASS CALENDAR DISPLAY AREA                      */}
       {/* ============================================================ */}
-      <main className={`flex-1 h-full min-w-0 flex flex-col ${themeClasses.main} rounded-[20px] overflow-hidden`}>
+      <main className={`flex-1 h-full min-w-0 flex flex-col ${themeClasses.main} rounded-[22px] overflow-hidden`}>
         {/* ============================================================ */}
-        {/* VIEW 1: MONTH GRID (Dim passed dates & multi-day bars)       */}
+        {/* VIEW 1: SCROLLABLE CONTINUOUS MONTH CALENDAR                 */}
         {/* ============================================================ */}
         {viewMode === 'month' && (
           <div className="flex-1 h-full flex flex-col min-h-0">
-            {/* Weekday Headers */}
-            <div className={`grid grid-cols-7 border-b ${themeClasses.header} text-center py-2.5 shrink-0 font-medium text-xs md:text-sm`}>
+            {/* Sticky Weekday Header Bar */}
+            <div className={`grid grid-cols-7 border-b ${themeClasses.header} text-center py-2.5 shrink-0 font-medium text-xs md:text-sm z-20`}>
               {daysOfWeek.map((d, i) => (
-                <div key={i} className={i === 5 || i === 6 ? 'text-white/40' : ''}>
+                <div
+                  key={i}
+                  className={
+                    (startOfWeekPreference === 'monday' && (i === 5 || i === 6)) ||
+                    (startOfWeekPreference === 'sunday' && (i === 0 || i === 6))
+                      ? 'text-white/45'
+                      : 'text-white/75'
+                  }
+                >
                   {d}
                 </div>
               ))}
             </div>
 
-            {/* Weeks Container */}
-            <div className="flex-1 h-full flex flex-col min-h-0 divide-y divide-white/[0.07]">
-              {monthData.weeks.map((week) => (
-                <div
-                  key={week.weekIndex}
-                  className="flex-1 min-h-0 flex flex-col relative group"
+            {/* Active Filter Indicator Bar (only shown when searching or filtering feeds) */}
+            {isFiltered && (
+              <div className="px-4 py-2 bg-sky-500/[0.08] border-b border-sky-400/20 flex items-center justify-between gap-3 text-xs shrink-0">
+                <div className="flex items-center gap-2 text-sky-200 min-w-0">
+                  <Sparkles className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                  <span className="truncate">
+                    Showing <strong className="hig-tabular font-semibold">{activeEvents.length}</strong> filtered event{activeEvents.length === 1 ? '' : 's'}
+                    {searchQuery.trim() ? ` matching “${searchQuery.trim()}”` : ''}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    selectAllFeeds();
+                  }}
+                  className="text-sky-300 hover:text-sky-200 font-semibold shrink-0 cursor-pointer"
                 >
-                  {/* Background Columns & Grid Borders (7 columns) */}
-                  <div className="absolute inset-0 grid grid-cols-7 divide-x divide-white/[0.07] pointer-events-none">
-                    {week.days.map((day, dIdx) => (
-                      <div
-                        key={dIdx}
-                        className={`h-full transition-opacity ${
-                          day.isToday
-                            ? 'bg-sky-400/[0.08]'
-                            : day.isPassed
-                            ? 'bg-black/25'
-                            : !day.isCurrentMonth
-                            ? 'bg-black/15'
-                            : 'bg-transparent'
+                  Reset filters
+                </button>
+              </div>
+            )}
+
+            {/* Continuously Scrollable Month Timeline */}
+            <div
+              ref={scrollContainerRef}
+              onScroll={handleMonthScroll}
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-thin scroll-smooth"
+            >
+              {/* Load Earlier Months Trigger */}
+              <div className="py-3 flex justify-center border-b border-white/[0.06] bg-white/[0.015]">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMonthRangeOffsets((prev) => ({
+                      ...prev,
+                      start: prev.start - 6,
+                    }))
+                  }
+                  className="min-h-[38px] px-4 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-medium text-white/75 hover:text-white transition-colors cursor-pointer"
+                >
+                  Load 6 earlier months
+                </button>
+              </div>
+
+              {/* Rendered Month Sections */}
+              {scrollableMonths.map((monthBlock) => (
+                <section
+                  key={monthBlock.key}
+                  ref={(el) => {
+                    monthSectionRefs.current[monthBlock.key] = el;
+                  }}
+                  data-month-key={monthBlock.key}
+                  className="flex flex-col min-h-full border-b-2 border-white/[0.1]"
+                >
+                  {/* Sticky-feel Month Section Divider Header */}
+                  <div className="px-4 py-2.5 bg-white/[0.035] border-b border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                          monthBlock.isCurrentCalendarMonth
+                            ? JEWEL_TONES.sky.badge
+                            : JEWEL_TONES.rose.badge
                         }`}
-                      />
+                      >
+                        <CalendarDays className="w-3.5 h-3.5" />
+                      </span>
+                      <h2 className="text-base md:text-lg font-semibold tracking-tight text-white truncate">
+                        {monthBlock.monthName}{' '}
+                        <span className="hig-tabular text-white/50 font-normal">
+                          {monthBlock.year}
+                        </span>
+                      </h2>
+                      {monthBlock.isCurrentCalendarMonth && (
+                        <span className="text-[11px] font-semibold text-sky-300">
+                          · Current Month
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="hig-tabular text-xs text-white/50">
+                        {monthBlock.eventCount} event{monthBlock.eventCount === 1 ? '' : 's'}
+                      </span>
+                      {!monthBlock.isCurrentCalendarMonth && (
+                        <button
+                          type="button"
+                          onClick={goToToday}
+                          className="text-xs font-medium text-sky-300 hover:text-sky-200 cursor-pointer"
+                        >
+                          Back to today
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Weeks Grid (fills full height naturally for current month, generous min height per week) */}
+                  <div className="flex-1 flex flex-col divide-y divide-white/[0.07]">
+                    {monthBlock.weeks.map((week) => (
+                      <div
+                        key={`${monthBlock.key}-w-${week.weekIndex}`}
+                        className="flex-1 min-h-[108px] lg:min-h-[122px] flex flex-col relative group"
+                      >
+                        {/* 7-Column Grid Background */}
+                        <div className="absolute inset-0 grid grid-cols-7 divide-x divide-white/[0.07] pointer-events-none">
+                          {week.days.map((day, dIdx) => (
+                            <div
+                              key={dIdx}
+                              className={`h-full transition-colors ${
+                                day.isToday
+                                  ? 'bg-sky-400/[0.11]'
+                                  : !day.isCurrentMonth
+                                  ? 'bg-black/25'
+                                  : day.isPassed
+                                  ? 'bg-black/15'
+                                  : 'bg-transparent'
+                              }`}
+                            />
+                          ))}
+                        </div>
+
+                        {/* Foreground Day Numbers + Events */}
+                        <div className="relative z-10 flex flex-col h-full min-h-0">
+                          {/* Day Numbers Row */}
+                          <div className="grid grid-cols-7 shrink-0 px-1 pt-1.5 pb-0.5">
+                            {week.days.map((day, dIdx) => {
+                              const timedEvents = week.timedEventsByDay[dIdx] || [];
+                              const hasEvents = timedEvents.length > 0;
+                              return (
+                                <div
+                                  key={dIdx}
+                                  className={`flex items-center justify-between px-1.5 py-0.5 cursor-pointer transition-opacity ${
+                                    !day.isCurrentMonth
+                                      ? 'opacity-35 hover:opacity-75'
+                                      : day.isPassed && !day.isToday
+                                      ? 'opacity-55 hover:opacity-100'
+                                      : ''
+                                  }`}
+                                  onClick={() => handleOpenDayModal(day.date)}
+                                >
+                                  <span
+                                    className={`hig-tabular text-xs sm:text-sm font-semibold flex items-center justify-center rounded-full transition-transform ${
+                                      day.isToday
+                                        ? `${themeClasses.todayBadge} w-7 h-7`
+                                        : day.isCurrentMonth
+                                        ? 'text-white/90 w-6 h-6 hover:bg-white/[0.1]'
+                                        : 'text-white/40 w-6 h-6 font-normal'
+                                    }`}
+                                  >
+                                    {day.dayNumber}
+                                  </span>
+
+                                  {hasEvents && day.isCurrentMonth && (
+                                    <span
+                                      className={`hig-tabular text-[10px] hidden md:inline ${
+                                        day.isToday ? 'text-sky-300 font-semibold' : 'text-white/40'
+                                      }`}
+                                    >
+                                      {timedEvents.length}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* All-Day & Multi-Day Spanning Bars */}
+                          {week.allDaySegments.length > 0 && (
+                            <div
+                              className="grid grid-cols-7 gap-y-1 px-1 my-0.5 shrink-0"
+                              style={{
+                                gridTemplateRows: `repeat(${week.maxTracks}, minmax(19px, auto))`,
+                              }}
+                            >
+                              {week.allDaySegments.map((seg, sIdx) => {
+                                const contrast = getContrastColor(seg.event.color);
+                                const isPastSegment =
+                                  week.days[seg.endCol]?.isPassed && !week.days[seg.startCol]?.isToday;
+                                return (
+                                  <div
+                                    key={`${seg.event.id}-${monthBlock.key}-${week.weekIndex}-${sIdx}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedEvent(seg.event);
+                                    }}
+                                    style={{
+                                      gridColumnStart: seg.startCol + 1,
+                                      gridColumnEnd: seg.endCol + 2,
+                                      gridRowStart: seg.track + 1,
+                                      backgroundColor: seg.event.color || '#38bdf8',
+                                      color: contrast.text,
+                                    }}
+                                    className={`
+                                      relative h-[19px] lg:h-[21px] flex items-center px-1.5 z-10 cursor-pointer
+                                      hover:brightness-110 active:scale-[0.99] transition-all select-none
+                                      ${seg.isStart ? 'rounded-l-md' : 'rounded-l-none border-l border-dashed border-white/50'}
+                                      ${seg.isEnd ? 'rounded-r-md' : 'rounded-r-none border-r border-dashed border-white/50'}
+                                      ${isPastSegment ? 'opacity-45 saturate-50 hover:opacity-100 hover:saturate-100' : ''}
+                                    `}
+                                    title={seg.event.title}
+                                  >
+                                    <span className="text-[10px] lg:text-[11px] font-semibold truncate leading-none">
+                                      {seg.event.title}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* Timed Events List */}
+                          <div className="flex-1 min-h-0 grid grid-cols-7 gap-1 px-1 pb-1 overflow-hidden">
+                            {week.days.map((day, dIdx) => {
+                              const dayTimedEvents = week.timedEventsByDay[dIdx] || [];
+                              const isDimmed = (!day.isCurrentMonth || day.isPassed) && !day.isToday;
+                              return (
+                                <div
+                                  key={dIdx}
+                                  className={`flex flex-col gap-1 min-h-0 overflow-y-auto scrollbar-none pb-0.5 ${
+                                    isDimmed ? 'opacity-50 hover:opacity-100 transition-opacity' : ''
+                                  }`}
+                                  onClick={() => handleOpenDayModal(day.date)}
+                                >
+                                  {dayTimedEvents.map((ev) => (
+                                    <div
+                                      key={ev.id}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setSelectedEvent(ev);
+                                      }}
+                                      className="flex items-center gap-1.5 px-1.5 py-0.5 rounded-md text-[10.5px] leading-tight truncate transition-colors cursor-pointer bg-white/[0.06] hover:bg-white/[0.13] border border-white/[0.06]"
+                                      title={`${formatTime(ev.start, false)} - ${ev.title}`}
+                                    >
+                                      <span
+                                        className="w-1 h-3 rounded-full shrink-0"
+                                        style={{ backgroundColor: ev.color || '#38bdf8' }}
+                                      />
+                                      <span className="hig-tabular text-[9.5px] text-white/55 hidden lg:inline shrink-0">
+                                        {formatTimeOnly(ev.start)}
+                                      </span>
+                                      <span className="font-medium text-white/95 truncate">{ev.title}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
                     ))}
                   </div>
-
-                  {/* Foreground Content for the Week */}
-                  <div className="relative z-10 flex flex-col h-full min-h-0">
-                    {/* 1. Day Numbers Header Row */}
-                    <div className="grid grid-cols-7 shrink-0 px-1 pt-1 pb-0.5">
-                      {week.days.map((day, dIdx) => {
-                        const timedEvents = week.timedEventsByDay[dIdx] || [];
-                        const hasEvents = timedEvents.length > 0;
-                        return (
-                          <div
-                            key={dIdx}
-                            className={`flex items-center justify-between px-1.5 py-0.5 cursor-pointer transition-opacity ${
-                              day.isPassed && !day.isToday
-                                ? 'opacity-50 hover:opacity-100'
-                                : ''
-                            }`}
-                            onClick={() => handleOpenDayModal(day.date)}
-                          >
-                            <div className="flex items-center gap-1 min-w-0">
-                              <span
-                                className={`hig-tabular text-xs sm:text-sm font-semibold flex items-center justify-center rounded-full transition-transform ${
-                                  day.isToday
-                                    ? `${themeClasses.todayBadge} w-6 h-6 lg:w-7 lg:h-7`
-                                    : day.isPassed
-                                    ? 'text-white/40 font-normal w-6 h-6'
-                                    : day.isCurrentMonth
-                                    ? 'text-white/90 w-6 h-6'
-                                    : 'text-white/30 w-6 h-6'
-                                }`}
-                              >
-                                {day.dayNumber}
-                              </span>
-                            </div>
-
-                            {hasEvents && (
-                              <span className={`hig-tabular text-[10px] hidden md:inline ${day.isToday ? 'text-sky-300 font-semibold' : 'text-white/40'}`}>
-                                {timedEvents.length}
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* 2. All-Day & Multi-Day Spanning Bars Area */}
-                    {week.allDaySegments.length > 0 && (
-                      <div
-                        className="grid grid-cols-7 gap-y-1 px-1 my-0.5 shrink-0"
-                        style={{
-                          gridTemplateRows: `repeat(${week.maxTracks}, minmax(18px, auto))`,
-                        }}
-                      >
-                        {week.allDaySegments.map((seg, sIdx) => {
-                          const contrast = getContrastColor(seg.event.color);
-                          const isPastSegment = week.days[seg.endCol]?.isPassed && !week.days[seg.startCol]?.isToday;
-                          return (
-                            <div
-                              key={`${seg.event.id}-${week.weekIndex}-${sIdx}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedEvent(seg.event);
-                              }}
-                              style={{
-                                gridColumnStart: seg.startCol + 1,
-                                gridColumnEnd: seg.endCol + 2,
-                                gridRowStart: seg.track + 1,
-                                backgroundColor: seg.event.color || '#38bdf8',
-                                color: contrast.text,
-                              }}
-                              className={`
-                                relative h-[18px] lg:h-[20px] flex items-center px-1.5 z-10 cursor-pointer
-                                hover:brightness-110 active:scale-[0.99] transition-all select-none
-                                ${seg.isStart ? 'rounded-l-md' : 'rounded-l-none border-l border-dashed border-white/50'}
-                                ${seg.isEnd ? 'rounded-r-md' : 'rounded-r-none border-r border-dashed border-white/50'}
-                                ${isPastSegment ? 'opacity-45 saturate-50 hover:opacity-100 hover:saturate-100' : ''}
-                              `}
-                              title={seg.event.title}
-                            >
-                              <span className="text-[10px] lg:text-[11px] font-semibold truncate leading-none">
-                                {seg.event.title}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* 3. Timed Events Section */}
-                    <div className="flex-1 min-h-0 grid grid-cols-7 gap-1 px-1 overflow-hidden">
-                      {week.days.map((day, dIdx) => {
-                        const dayTimedEvents = week.timedEventsByDay[dIdx] || [];
-                        const isDimmed = day.isPassed && !day.isToday;
-                        return (
-                          <div
-                            key={dIdx}
-                            className={`flex flex-col gap-1 min-h-0 overflow-y-auto scrollbar-none pb-1 ${
-                              isDimmed ? 'opacity-55 hover:opacity-100 transition-opacity' : ''
-                            }`}
-                            onClick={() => handleOpenDayModal(day.date)}
-                          >
-                            {dayTimedEvents.map((ev) => (
-                              <div
-                                key={ev.id}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedEvent(ev);
-                                }}
-                                className="flex items-center gap-1.5 px-1.5 py-0.5 rounded-md text-[10px] leading-tight truncate transition-colors cursor-pointer bg-white/[0.06] hover:bg-white/[0.12]"
-                                title={`${formatTime(ev.start, false)} - ${ev.title}`}
-                              >
-                                <span
-                                  className="w-1 h-3 rounded-full shrink-0"
-                                  style={{ backgroundColor: ev.color || '#38bdf8' }}
-                                />
-                                <span className="hig-tabular text-[9px] text-white/55 hidden lg:inline shrink-0">
-                                  {formatTimeOnly(ev.start)}
-                                </span>
-                                <span className="font-medium text-white/95 truncate">{ev.title}</span>
-                              </div>
-                            ))}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
+                </section>
               ))}
+
+              {/* Load More Future Months Trigger */}
+              <div className="py-4 flex justify-center bg-white/[0.015]">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMonthRangeOffsets((prev) => ({
+                      ...prev,
+                      end: prev.end + 6,
+                    }))
+                  }
+                  className="min-h-[40px] px-5 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/[0.1] text-xs font-medium text-white/80 hover:text-white transition-colors cursor-pointer"
+                >
+                  Load 6 more months
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {/* ============================================================ */}
-        {/* VIEW 2: WEEK VIEW (Dimmed passed day columns)                 */}
+        {/* VIEW 2: WEEK VIEW                                            */}
         {/* ============================================================ */}
         {viewMode === 'week' && (
           <div className="flex-1 h-full min-h-0 flex flex-col">
-            {/* Weekday & Date Header */}
             <div className={`grid grid-cols-7 border-b ${themeClasses.header} text-center py-2.5 shrink-0 divide-x divide-white/[0.07]`}>
               {weekInfo.days.map((day, idx) => (
                 <div
                   key={idx}
                   className={`px-1 sm:px-2 flex flex-col items-center justify-center transition-opacity ${
                     day.isToday
-                      ? 'bg-sky-400/[0.08]'
+                      ? 'bg-sky-400/[0.09]'
                       : day.isPassed && !day.isToday
                       ? 'opacity-45'
                       : ''
                   }`}
                 >
-                  <span
-                    className={`text-xs font-medium block ${
-                      day.isToday ? 'text-sky-300' : 'text-white/55'
-                    }`}
-                  >
+                  <span className={`text-xs font-medium block ${day.isToday ? 'text-sky-300' : 'text-white/55'}`}>
                     {day.dayName}
                   </span>
                   <div className="flex items-center justify-center mt-1">
@@ -1218,17 +1552,12 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
               ))}
             </div>
 
-            {/* All-Day Spanning Bars Section for Week View */}
             {weekInfo.allDaySegments.length > 0 && (
-              <div className="border-b border-white/[0.08] bg-white/[0.02] p-2.5 shrink-0">
-                <div className="text-xs font-medium text-white/45 mb-1.5 px-1">
-                  All-day
-                </div>
+              <div className="border-b border-white/[0.08] bg-white/[0.025] p-2.5 shrink-0">
+                <div className="text-xs font-medium text-white/45 mb-1.5 px-1">All-day</div>
                 <div
                   className="grid grid-cols-7 gap-y-1.5 gap-x-1"
-                  style={{
-                    gridTemplateRows: `repeat(${weekInfo.maxTracks}, minmax(22px, auto))`,
-                  }}
+                  style={{ gridTemplateRows: `repeat(${weekInfo.maxTracks}, minmax(22px, auto))` }}
                 >
                   {weekInfo.allDaySegments.map((seg, sIdx) => {
                     const contrast = getContrastColor(seg.event.color);
@@ -1253,11 +1582,9 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                         `}
                         title={seg.event.title}
                       >
-                        {!seg.isStart && <span className="text-[9px] opacity-75 mr-1">◀</span>}
                         <span className="text-[11px] font-semibold truncate leading-none flex-1">
                           {seg.event.title}
                         </span>
-                        {!seg.isEnd && <span className="text-[9px] opacity-75 ml-1">▶</span>}
                       </div>
                     );
                   })}
@@ -1265,7 +1592,6 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
               </div>
             )}
 
-            {/* 7 Daily Columns for Timed Events */}
             <div className="flex-1 h-full min-h-0 grid grid-cols-7 divide-x divide-white/[0.07]">
               {weekInfo.days.map((day, idx) => {
                 const dayEvents = weekInfo.timedEventsByDay[idx] || [];
@@ -1283,15 +1609,13 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                   >
                     <div className="space-y-1.5 flex-1 overflow-y-auto agenda-scroll pr-0.5 min-h-0">
                       {dayEvents.length === 0 ? (
-                        <div className="text-xs text-white/30 text-center pt-8">
-                          No events
-                        </div>
+                        <div className="text-xs text-white/30 text-center pt-8">No events</div>
                       ) : (
                         dayEvents.map((ev) => (
                           <div
                             key={ev.id}
                             onClick={() => setSelectedEvent(ev)}
-                            className="p-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.07] transition-colors cursor-pointer flex items-stretch gap-2"
+                            className="p-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] transition-colors cursor-pointer flex items-stretch gap-2"
                           >
                             <span
                               className="w-1 rounded-full shrink-0"
@@ -1306,7 +1630,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                               </h4>
                               {ev.location && (
                                 <div className="flex items-center gap-1 text-[11px] text-white/50 mt-0.5 truncate">
-                                  <MapPin className="w-3 h-3 shrink-0" />
+                                  <MapPin className="w-3 h-3 shrink-0 text-rose-300/80" />
                                   <span className="truncate">{ev.location}</span>
                                 </div>
                               )}
@@ -1323,19 +1647,23 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
         )}
 
         {/* ============================================================ */}
-        {/* VIEW 3: DAY VIEW (Hourly Schedule & Day Overview)            */}
+        {/* VIEW 3: DAY VIEW                                             */}
         {/* ============================================================ */}
         {viewMode === 'day' && (
           <div className="flex-1 h-full min-h-0 flex flex-col p-5 md:p-6 overflow-y-auto agenda-scroll">
-            {/* Day Header */}
-            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4 mb-5 border-b border-white/[0.08]">
-              <div>
-                <p className="text-xs font-medium text-sky-300">
-                  {dayInfo.isToday ? 'Today' : dayInfo.isPassed ? 'Past day' : 'Upcoming'}
-                </p>
-                <h2 className="text-xl md:text-2xl font-semibold text-white tracking-tight mt-0.5">
-                  {currentDate.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-white/[0.08]">
+              <div className="flex items-center gap-3.5">
+                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${JEWEL_TONES.amber.badge}`}>
+                  <Clock className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-sky-300">
+                    {dayInfo.isToday ? 'Today' : dayInfo.isPassed ? 'Past day' : 'Upcoming'}
+                  </p>
+                  <h2 className="text-xl md:text-2xl font-semibold text-white tracking-tight mt-0.5">
+                    {currentDate.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                  </h2>
+                </div>
               </div>
 
               <div className="hig-tabular text-xs text-white/55 font-medium">
@@ -1343,12 +1671,9 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
               </div>
             </div>
 
-            {/* All-Day Events */}
             {dayInfo.allDayEvents.length > 0 && (
               <div className="mb-6 space-y-2">
-                <span className="text-xs font-medium text-white/55 block px-1">
-                  All-day
-                </span>
+                <span className="text-xs font-medium text-white/55 block px-1">All-day</span>
                 <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] divide-y divide-white/[0.07]">
                   {dayInfo.allDayEvents.map((ev) => (
                     <button
@@ -1362,9 +1687,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                         style={{ backgroundColor: ev.color || '#38bdf8' }}
                       />
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-sm font-semibold text-white leading-snug">
-                          {ev.title}
-                        </h4>
+                        <h4 className="text-sm font-semibold text-white leading-snug">{ev.title}</h4>
                         <p className="text-xs text-white/50 mt-0.5 truncate">
                           {ev.calendarName}
                           {ev.location ? ` · ${ev.location}` : ''}
@@ -1376,16 +1699,15 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
               </div>
             )}
 
-            {/* Timed Events Schedule */}
             <div className="space-y-2.5">
-              <span className="text-xs font-medium text-white/55 block px-1">
-                Schedule
-              </span>
+              <span className="text-xs font-medium text-white/55 block px-1">Schedule</span>
 
               {dayInfo.timedEvents.length === 0 ? (
-                <div className="p-10 text-center bg-white/[0.02] rounded-2xl border border-white/[0.07] space-y-1.5">
-                  <Clock className="w-7 h-7 text-white/30 mx-auto" />
-                  <h4 className="text-sm font-medium text-white/80">No timed events scheduled</h4>
+                <div className="p-10 text-center bg-white/[0.025] rounded-2xl border border-white/[0.07] space-y-2">
+                  <div className={`w-11 h-11 rounded-2xl mx-auto flex items-center justify-center ${JEWEL_TONES.slate.badge}`}>
+                    <Clock className="w-5 h-5" />
+                  </div>
+                  <h4 className="text-sm font-medium text-white/85">No timed events scheduled</h4>
                   <p className="text-xs text-white/45">Your day is clear.</p>
                 </div>
               ) : (
@@ -1407,19 +1729,15 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                             {formatTimeOnly(ev.start)}
                           </span>
                           {ev.end && (
-                            <span className="text-xs text-white/45">
-                              {formatTimeOnly(ev.end)}
-                            </span>
+                            <span className="text-xs text-white/45">{formatTimeOnly(ev.end)}</span>
                           )}
                         </div>
 
                         <div className="min-w-0 flex-1 flex flex-col justify-center">
-                          <h4 className="text-sm font-semibold text-white truncate">
-                            {ev.title}
-                          </h4>
+                          <h4 className="text-sm font-semibold text-white truncate">{ev.title}</h4>
                           {ev.location && (
                             <div className="flex items-center gap-1.5 text-xs text-white/50 mt-0.5">
-                              <MapPin className="w-3.5 h-3.5 shrink-0" />
+                              <MapPin className="w-3.5 h-3.5 shrink-0 text-rose-300/80" />
                               <span className="truncate">{ev.location}</span>
                             </div>
                           )}
@@ -1442,32 +1760,38 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
         )}
 
         {/* ============================================================ */}
-        {/* VIEW 4: YEAR VIEW (12 Month Grid Cards, Dimmed Past Days)     */}
+        {/* VIEW 4: YEAR VIEW                                            */}
         {/* ============================================================ */}
         {viewMode === 'year' && (
           <div className="flex-1 h-full min-h-0 p-5 md:p-6 overflow-y-auto agenda-scroll">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 mb-5 border-b border-white/[0.08]">
-              <h2 className="hig-tabular text-xl md:text-2xl font-semibold text-white tracking-tight">
-                {yearData.year}
-              </h2>
-              <span className="text-xs text-white/50">
-                Select a month or day to jump in
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-white/[0.08]">
+              <div className="flex items-center gap-3">
+                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${JEWEL_TONES.violet.badge}`}>
+                  <LayoutGrid className="w-5 h-5" />
+                </div>
+                <h2 className="hig-tabular text-xl md:text-2xl font-semibold text-white tracking-tight">
+                  {yearData.year}
+                </h2>
+              </div>
+              <span className="text-xs text-white/50">Select a month or day to jump in</span>
             </div>
 
-            {/* 12 Months Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {yearData.months.map((m) => (
                 <div
                   key={m.monthIndex}
-                  className="bg-white/[0.03] rounded-2xl border border-white/[0.08] p-3.5 hover:border-white/[0.15] transition-colors flex flex-col"
+                  className={`rounded-2xl border p-3.5 transition-colors flex flex-col ${
+                    m.isCurrentMonth
+                      ? 'bg-sky-500/[0.06] border-sky-400/30'
+                      : 'bg-white/[0.03] border-white/[0.08] hover:border-white/[0.16]'
+                  }`}
                 >
                   <button
                     type="button"
                     onClick={() => {
                       const d = new Date(yearData.year, m.monthIndex, 1);
-                      setCurrentDate(d);
                       setViewMode('month');
+                      window.requestAnimationFrame(() => jumpToMonthDate(d, 'auto'));
                     }}
                     className="text-left font-semibold text-sm text-sky-300 hover:text-sky-200 pb-2 mb-2 border-b border-white/[0.07] flex items-center justify-between group cursor-pointer"
                   >
@@ -1475,14 +1799,12 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                     <ChevronRight className="w-3.5 h-3.5 text-white/35 group-hover:text-sky-300 transition-colors" />
                   </button>
 
-                  {/* Day of Week Headers */}
                   <div className="grid grid-cols-7 text-center text-[10px] font-medium text-white/40 mb-1.5">
                     {daysOfWeek.map((d, i) => (
                       <span key={i}>{d.slice(0, 1)}</span>
                     ))}
                   </div>
 
-                  {/* Days */}
                   <div className="hig-tabular grid grid-cols-7 gap-y-1 gap-x-0.5 text-center text-[11px]">
                     {m.dayCells.map((cell) => {
                       if (cell.blank) {
@@ -1543,19 +1865,24 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
-              <div className="min-w-0">
-                <span className="text-xs font-medium text-sky-300 block">
-                  {selectedDayEvents.dayDate.toLocaleDateString(undefined, { weekday: 'long' })}
-                </span>
-                <h3 className="text-lg font-semibold text-white tracking-tight truncate">
-                  {selectedDayEvents.dayDate.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
-                </h3>
+              <div className="flex items-center gap-3 min-w-0">
+                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${JEWEL_TONES.rose.badge}`}>
+                  <CalendarDays className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-xs font-medium text-sky-300 block">
+                    {selectedDayEvents.dayDate.toLocaleDateString(undefined, { weekday: 'long' })}
+                  </span>
+                  <h3 className="text-lg font-semibold text-white tracking-tight truncate">
+                    {selectedDayEvents.dayDate.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
+                  </h3>
+                </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
-                    const dateStr = selectedDayEvents.dayDate.toISOString().slice(0, 10);
+                    const dateStr = toLocalISODate(selectedDayEvents.dayDate);
                     setCreateModalDate(dateStr);
                     setCreateModalInitialMode('event');
                     setEditingCalendarEvent(null);
@@ -1586,7 +1913,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        const dateStr = selectedDayEvents.dayDate.toISOString().slice(0, 10);
+                        const dateStr = toLocalISODate(selectedDayEvents.dayDate);
                         setCreateModalDate(dateStr);
                         setCreateModalInitialMode('event');
                         setEditingCalendarEvent(null);
@@ -1600,7 +1927,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        const dateStr = selectedDayEvents.dayDate.toISOString().slice(0, 10);
+                        const dateStr = toLocalISODate(selectedDayEvents.dayDate);
                         setCreateModalDate(dateStr);
                         setCreateModalInitialMode('reminder');
                         setEditingCalendarEvent(null);
@@ -1608,7 +1935,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                       }}
                       className="min-h-[44px] px-5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white text-sm font-medium flex items-center gap-2 active:scale-95 transition-all cursor-pointer"
                     >
-                      <CheckSquare className="w-4 h-4 text-sky-300" />
+                      <CheckSquare className={`w-4 h-4 ${JEWEL_TONES.violet.icon}`} />
                       <span>New Reminder</span>
                     </button>
                   </div>
@@ -1621,7 +1948,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                       type="button"
                       onClick={() => {
                         if (ev.isLocal) {
-                          setCreateModalDate(new Date(ev.start).toISOString().slice(0, 10));
+                          setCreateModalDate(toLocalISODate(new Date(ev.start)));
                           setEditingCalendarEvent(ev);
                           setShowCreateModal(true);
                         } else {
@@ -1667,7 +1994,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    const dateStr = selectedDayEvents.dayDate.toISOString().slice(0, 10);
+                    const dateStr = toLocalISODate(selectedDayEvents.dayDate);
                     setCreateModalDate(dateStr);
                     setCreateModalInitialMode('event');
                     setEditingCalendarEvent(null);
@@ -1681,7 +2008,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    const dateStr = selectedDayEvents.dayDate.toISOString().slice(0, 10);
+                    const dateStr = toLocalISODate(selectedDayEvents.dayDate);
                     setCreateModalDate(dateStr);
                     setCreateModalInitialMode('reminder');
                     setEditingCalendarEvent(null);
@@ -1689,7 +2016,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                   }}
                   className="flex-1 min-h-[44px] px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white text-sm font-medium flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
                 >
-                  <CheckSquare className="w-4 h-4 text-sky-300" />
+                  <CheckSquare className={`w-4 h-4 ${JEWEL_TONES.violet.icon}`} />
                   <span>New Reminder</span>
                 </button>
               </div>
@@ -1716,10 +2043,10 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
             <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  className="w-3 h-3 rounded-full shrink-0 ring-2 ring-white/20"
                   style={{ backgroundColor: selectedEvent.color || '#38bdf8' }}
                 />
-                <span className="text-xs font-medium text-white/60 truncate">
+                <span className="text-xs font-medium text-white/65 truncate">
                   {selectedEvent.calendarName}
                 </span>
               </div>
@@ -1740,8 +2067,10 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
 
               <div className="space-y-3 text-sm text-white/85 pt-3 border-t border-white/[0.08]">
                 <div className="flex items-start gap-3">
-                  <Clock className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
-                  <span className="hig-tabular">
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${JEWEL_TONES.sky.badge}`}>
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <span className="hig-tabular pt-0.5">
                     {selectedEvent.allDay ? (
                       (() => {
                         const { startDate, endDate, isMultiDay } = normalizeEventDates(selectedEvent);
@@ -1753,9 +2082,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
                                 {' – '}
                                 {endDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
                               </span>
-                              <span className="text-xs text-sky-300">
-                                All day · Multi-day
-                              </span>
+                              <span className="text-xs text-sky-300">All day · Multi-day</span>
                             </>
                           );
                         }
@@ -1784,20 +2111,46 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
 
                 {selectedEvent.location && (
                   <div className="flex items-start gap-3">
-                    <MapPin className="w-4 h-4 text-white/50 shrink-0 mt-0.5" />
-                    <span className="text-white/80">{selectedEvent.location}</span>
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${JEWEL_TONES.rose.badge}`}>
+                      <MapPin className="w-4 h-4" />
+                    </div>
+                    <span className="text-white/85 pt-1">{selectedEvent.location}</span>
                   </div>
                 )}
 
                 {selectedEvent.description && (
-                  <div className="mt-2 p-3.5 bg-white/[0.04] rounded-xl border border-white/[0.08] text-xs text-white/70 leading-relaxed max-h-40 overflow-y-auto">
-                    {selectedEvent.description}
+                  <div className="flex items-start gap-3">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${JEWEL_TONES.indigo.badge}`}>
+                      <FileText className="w-4 h-4" />
+                    </div>
+                    <div className="flex-1 p-3.5 bg-white/[0.04] rounded-xl border border-white/[0.08] text-xs text-white/75 leading-relaxed max-h-40 overflow-y-auto">
+                      {selectedEvent.description}
+                    </div>
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="px-6 py-4 border-t border-white/[0.08] flex justify-end">
+            <div className="px-6 py-4 border-t border-white/[0.08] flex items-center justify-between gap-3">
+              {selectedEvent.isLocal ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ev = selectedEvent;
+                    setSelectedEvent(null);
+                    setCreateModalDate(toLocalISODate(new Date(ev.start)));
+                    setEditingCalendarEvent(ev);
+                    setShowCreateModal(true);
+                  }}
+                  className="min-h-[44px] px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white text-sm font-medium flex items-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Edit3 className="w-4 h-4 text-sky-300" />
+                  <span>Edit Event</span>
+                </button>
+              ) : (
+                <span />
+              )}
+
               <button
                 type="button"
                 onClick={() => setSelectedEvent(null)}
@@ -1810,7 +2163,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
         </div>
       )}
 
-      {/* Interactive Create / Edit Event & Reminder Modal */}
+      {/* Create / Edit Event & Reminder Modal */}
       <CreateEventModal
         isOpen={showCreateModal}
         initialDate={createModalDate}
@@ -1823,9 +2176,7 @@ export const BigCalendarView: React.FC<BigCalendarViewProps> = ({
         onSaved={() => {
           setShowCreateModal(false);
           setEditingCalendarEvent(null);
-          if (onRefresh) {
-            onRefresh();
-          }
+          if (onRefresh) onRefresh();
         }}
       />
     </div>

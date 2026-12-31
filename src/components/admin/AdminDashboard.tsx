@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AppConfig, CalendarFeed, CountdownItem, ICloudPhoto, PartyAccentColor, PartyEffect, WeatherModel } from '../../types/config';
-import { WALLPAPER_PRESETS, DEFAULT_CONFIG, DEFAULT_NAVIGATION_CONFIG, DEFAULT_REWARD_CONFIG, CALENDAR_THEMES, HOLIDAY_PRESETS, HolidayFeedPreset, RANDOM_FEED_COLORS, DEFAULT_ICLOUD_SAMPLE_PHOTOS, PARTY_TEMPLATES } from '../../constants/defaultConfig';
+import { WALLPAPER_PRESETS, DEFAULT_CONFIG, DEFAULT_NAVIGATION_CONFIG, DEFAULT_REWARD_CONFIG, DEFAULT_KITCHEN_CONFIG, CALENDAR_THEMES, HOLIDAY_PRESETS, HolidayFeedPreset, RANDOM_FEED_COLORS, DEFAULT_ICLOUD_SAMPLE_PHOTOS, PARTY_TEMPLATES } from '../../constants/defaultConfig';
 import { APP_VERSION } from '../../constants/version';
 import { SystemSettings } from '../system/SystemSettings';
 import { AboutSection } from './AboutSection';
@@ -257,6 +257,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           ...prev,
           rewards: {
             ...rewards,
+            showWidget: !currentShow,
+          },
+        };
+      }
+      if (key === 'kitchen') {
+        const kitchen = prev.kitchen || DEFAULT_KITCHEN_CONFIG;
+        const currentShow = kitchen.showWidget !== false;
+        return {
+          ...prev,
+          kitchen: {
+            ...kitchen,
             showWidget: !currentShow,
           },
         };

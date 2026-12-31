@@ -5,7 +5,8 @@ import {
   HourlyPoint,
 } from "../../types/config";
 import { WeatherIcon } from "../widgets/WeatherIcon";
-import { X, Cloud, Droplets, Info } from "lucide-react";
+import { X, Cloud, Droplets, Info, CloudSun, Thermometer, Sparkles } from "lucide-react";
+import { JEWEL_TONES } from "../../utils/iconTones";
 
 interface WeatherDetailsModalProps {
   isOpen: boolean;
@@ -302,8 +303,10 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
         <div className="shrink-0 px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3">
           <div className="w-11" aria-hidden="true" />
 
-          <div className="flex items-center gap-2 min-w-0">
-            <Cloud className="w-4 h-4 text-sky-300 shrink-0" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${JEWEL_TONES.amber.badge}`}>
+              <CloudSun className="w-4 h-4" />
+            </div>
             <h2 className="text-base font-semibold tracking-tight text-white truncate">
               Conditions
             </h2>
@@ -727,17 +730,21 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
           {/* ============================================================ */}
           <div className="bg-white/[0.04] rounded-2xl p-4 border border-white/[0.08]">
             <div className="flex items-center justify-between mb-2">
-              <div>
-                <h3 className="text-sm font-semibold text-white flex items-center gap-1.5">
-                  <Droplets className="w-4 h-4 text-sky-300" />
-                  <span>Chance of Precipitation</span>
-                </h3>
-                <p className="hig-tabular text-xs text-white/55 mt-0.5">
-                  {selectedDay?.dayName}&apos;s chance:{" "}
-                  <span className="text-sky-300 font-semibold">
-                    {selectedDay?.precipitationProb}%
-                  </span>
-                </p>
+              <div className="flex items-center gap-2.5">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${JEWEL_TONES.cyan.badge}`}>
+                  <Droplets className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-white">
+                    Chance of Precipitation
+                  </h3>
+                  <p className="hig-tabular text-xs text-white/55 mt-0.5">
+                    {selectedDay?.dayName}&apos;s chance:{" "}
+                    <span className="text-cyan-300 font-semibold">
+                      {selectedDay?.precipitationProb}%
+                    </span>
+                  </p>
+                </div>
               </div>
               {selectedDay?.precipitationAmount !== undefined &&
                 selectedDay.precipitationAmount > 0 && (
@@ -907,13 +914,18 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
           <div className="space-y-3">
             {/* 1. Precipitation Totals */}
             <div className="bg-white/[0.04] rounded-2xl p-4 border border-white/[0.08] space-y-3">
-              <h4 className="text-xs font-semibold text-white/60">
-                Precipitation Totals
-              </h4>
+              <div className="flex items-center gap-2">
+                <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.cyan.badge}`}>
+                  <Droplets className="w-3.5 h-3.5" />
+                </span>
+                <h4 className="text-xs font-semibold text-white/80">
+                  Precipitation Totals
+                </h4>
+              </div>
               <div className="divide-y divide-white/[0.07] text-xs">
                 <div className="flex items-center justify-between pb-2.5">
                   <div className="flex items-center gap-2 text-white/75">
-                    <span className="w-2 h-2 rounded-full bg-sky-400" />
+                    <span className="w-2 h-2 rounded-full bg-cyan-400" />
                     <span>Last 24 hours</span>
                   </div>
                   <span className="hig-tabular font-semibold text-white">
@@ -937,10 +949,15 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
             </div>
 
             {/* 2. Forecast Summary */}
-            <div className="bg-white/[0.04] rounded-2xl p-4 border border-white/[0.08] space-y-2">
-              <h4 className="text-xs font-semibold text-white/60">
-                Forecast Narrative
-              </h4>
+            <div className="bg-white/[0.04] rounded-2xl p-4 border border-white/[0.08] space-y-2.5">
+              <div className="flex items-center gap-2">
+                <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.sky.badge}`}>
+                  <Sparkles className="w-3.5 h-3.5" />
+                </span>
+                <h4 className="text-xs font-semibold text-white/80">
+                  Forecast Narrative
+                </h4>
+              </div>
               <p className="text-sm text-white/85 leading-relaxed">
                 {selectedDay?.summaryText ||
                   `${weather.temp}° now and ${weather.condition.toLowerCase()}. Today's temperature range is from ${selectedDay?.minTemp}° to ${selectedDay?.maxTemp}°.`}
@@ -949,9 +966,14 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
 
             {/* 3. Daily Comparison */}
             <div className="bg-white/[0.04] rounded-2xl p-4 border border-white/[0.08] space-y-3">
-              <h4 className="text-xs font-semibold text-white/60">
-                Daily Comparison
-              </h4>
+              <div className="flex items-center gap-2">
+                <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.amber.badge}`}>
+                  <Thermometer className="w-3.5 h-3.5" />
+                </span>
+                <h4 className="text-xs font-semibold text-white/80">
+                  Daily Comparison
+                </h4>
+              </div>
               <p className="text-xs text-white/75">{comparisonText}</p>
 
               <div className="space-y-2.5 pt-1">
@@ -992,9 +1014,11 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
             </div>
 
             {/* 4. About Feels Like */}
-            <div className="bg-white/[0.03] rounded-2xl p-4 border border-white/[0.06] space-y-1.5 text-white/60 text-xs">
-              <h4 className="font-semibold text-white/80 flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-sky-300" />
+            <div className="bg-white/[0.03] rounded-2xl p-4 border border-white/[0.06] space-y-2 text-white/60 text-xs">
+              <h4 className="font-semibold text-white/85 flex items-center gap-2">
+                <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.indigo.badge}`}>
+                  <Info className="w-3.5 h-3.5" />
+                </span>
                 <span>About Feels Like Temperature</span>
               </h4>
               <p className="leading-relaxed text-xs text-white/55">
@@ -1005,13 +1029,15 @@ export const WeatherDetailsModal: React.FC<WeatherDetailsModalProps> = ({
             </div>
 
             {/* 5. Forecast Model & Source Attribution */}
-            <div className="bg-white/[0.03] rounded-2xl p-4 border border-white/[0.06] space-y-1.5 text-white/60 text-xs">
+            <div className="bg-white/[0.03] rounded-2xl p-4 border border-white/[0.06] space-y-2 text-white/60 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <h4 className="font-semibold text-white/80 flex items-center gap-1.5">
-                  <Cloud className="w-3.5 h-3.5 text-sky-300" />
+                <h4 className="font-semibold text-white/85 flex items-center gap-2">
+                  <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.teal.badge}`}>
+                    <Cloud className="w-3.5 h-3.5" />
+                  </span>
                   <span>Forecast Model &amp; Provider</span>
                 </h4>
-                <span className="text-xs text-sky-300 font-medium">
+                <span className="text-xs text-teal-300 font-medium">
                   {weather.modelSource || "UK Met Office (UKV 2km)"}
                 </span>
               </div>

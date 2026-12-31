@@ -89,7 +89,7 @@ function generateVersion() {
   const rootDir = path.resolve(__dirname, '..');
   const pkgPath = path.join(rootDir, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-  const version = extractAppVersion(pkg.version || '3.8.0');
+  const version = extractAppVersion(pkg.version || '4.0.0');
 
   const gitInfo = getGitInfo();
 
@@ -116,6 +116,27 @@ function generateVersion() {
 
   const releaseNotes = extractReleaseNotes();
 
+  const versioningPolicy = {
+    major: {
+      label: 'Major Release',
+      pattern: 'X.0.0',
+      incrementExample: '1.x.x',
+      summary: 'Appearance overhauls, architectural shifts, or multiple major new features shipped together.',
+    },
+    feature: {
+      label: 'Feature & Improvement',
+      pattern: 'x.Y.0',
+      incrementExample: 'x.1.x',
+      summary: 'New features, capabilities, widgets, or meaningful improvements to existing screens.',
+    },
+    fix: {
+      label: 'Minor Change & Fix',
+      pattern: 'x.y.Z',
+      incrementExample: 'x.x.1',
+      summary: 'Bug fixes, layout spacing refinements, reliability patches, and minor polish updates.',
+    },
+  };
+
   const versionData = {
     appName: 'Lumina Home',
     version,
@@ -127,6 +148,7 @@ function generateVersion() {
     gitBranch: gitInfo.branch,
     nodeVersion: process.version,
     releaseDate: (releaseNotes[0] && releaseNotes[0].releaseDate) || 'December 2026',
+    versioningPolicy,
     currentRelease: releaseNotes[0] || null,
     releaseNotes,
   };

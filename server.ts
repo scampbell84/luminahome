@@ -238,6 +238,7 @@ function mergeAppConfig(parsed: any, defaultCfg: AppConfig): AppConfig {
         }
       }
       return {
+        showWidget: parsedKitchen.showWidget !== undefined ? Boolean(parsedKitchen.showWidget) : (defKitchen.showWidget ?? true),
         enableTimerSound: parsedKitchen.enableTimerSound !== false,
         meals: mergedMeals,
         groceries: Array.isArray(parsedKitchen.groceries) ? parsedKitchen.groceries : defKitchen.groceries,
@@ -743,6 +744,14 @@ interface BriefingData {
   firstEvent: { title: string; time: string; location?: string } | null;
   activeRemindersCount: number;
   nearestCountdown: { title: string; days: number } | null;
+  todayMeals?: {
+    dayName: string;
+    breakfast: string;
+    lunch: string;
+    dinner: string;
+    notes?: string;
+  } | null;
+  uncheckedGroceriesCount?: number;
   cachedAt: string;
   isAiGenerated: boolean;
 }
@@ -1577,6 +1586,7 @@ app.put('/api/kitchen/meals', (req: Request, res: Response) => {
         },
       },
     }));
+    cachedBriefing = null;
     return res.json({ ok: true, kitchen });
   } catch (err: any) {
     return res.status(500).json({ ok: false, error: err.message });
@@ -1606,6 +1616,7 @@ app.post('/api/kitchen/groceries', (req: Request, res: Response) => {
       ...prev,
       groceries: [item, ...(prev.groceries || [])],
     }));
+    cachedBriefing = null;
     return res.json({ ok: true, item, kitchen });
   } catch (err: any) {
     return res.status(500).json({ ok: false, error: err.message });
@@ -2446,6 +2457,23 @@ app.get(['/api/briefing', '/api/briefing/'], async (req: Request, res: Response)
       }
     }
 
+    // 4b. Today's Kitchen Meals & Grocery List
+    const kitchenState = getKitchenState(config);
+    const mealDayKeys: MealDayKey[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    const todayMealKey = mealDayKeys[currentDate.getDay()];
+    const todayDayName = currentDate.toLocaleDateString('en-US', { weekday: 'long' });
+    const rawMealPlan = kitchenState.meals?.[todayMealKey];
+    const todayMeals = rawMealPlan
+      ? {
+          dayName: todayDayName,
+          breakfast: rawMealPlan.breakfast || '',
+          lunch: rawMealPlan.lunch || '',
+          dinner: rawMealPlan.dinner || '',
+          notes: rawMealPlan.notes || '',
+        }
+      : null;
+    const uncheckedGroceriesCount = (kitchenState.groceries || []).filter((g) => !g.checked).length;
+
     // 5. Highlights Array
     const highlights: string[] = [];
     if (weatherAlert) {
@@ -2458,6 +2486,10 @@ app.get(['/api/briefing', '/api/briefing/'], async (req: Request, res: Response)
       highlights.push(`${todayEventCount} event${todayEventCount > 1 ? 's' : ''} today • Next: ${firstEvent.title} (${firstEvent.time})`);
     } else {
       highlights.push(`Schedule clear today`);
+    }
+
+    if (todayMeals?.dinner) {
+      highlights.push(`Tonight's Dinner: ${todayMeals.dinner}`);
     }
 
     if (activeRemindersCount > 0) {
@@ -2481,20 +2513,22 @@ app.get(['/api/briefing', '/api/briefing/'], async (req: Request, res: Response)
           httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
         });
         const prompt = `You are Lumina Home, a warm, ambient family display assistant.
-Generate a concise, natural daily briefing (2 to 3 sentences maximum, under 50 words) for the household.
+Generate a concise, natural daily briefing (2 to 3 sentences maximum, under 55 words) for the household.
 Context:
 - Period: ${period} (${greeting})
 - City: ${config.weather?.cityName || 'Home'}
 - Weather: ${currentCondition}, ${currentTemp}${tempUnit}, high ${maxTemp}${tempUnit}, precipitation probability ${precipProb}%
 ${weatherAlert ? `- Weather alert: ${weatherAlert}` : ''}
 - Schedule: ${todayEventCount > 0 && firstEvent ? `${todayEventCount} events today, starting with ${firstEvent.title} at ${firstEvent.time}` : 'No events scheduled on the calendar today'}
+- Tonight's Dinner: ${todayMeals?.dinner || 'Not planned yet'}
 - Tasks: ${activeRemindersCount} active reminder(s)${activeReminders.length > 0 ? ` (e.g. ${activeReminders[0].text})` : ''}
 - Milestone: ${nearestCountdown ? `${nearestCountdown.title} in ${nearestCountdown.days} days` : 'None'}
 
 Rules:
 1. Speak in a warm, welcoming tone.
 2. If rain or chill, gently suggest an umbrella or warm layer.
-3. Output plain text only (no asterisks, quotes, markdown, or lists) so it reads smoothly via voice text-to-speech.`;
+3. Mention tonight's dinner naturally when available.
+4. Output plain text only (no asterisks, quotes, markdown, or lists) so it reads smoothly via voice text-to-speech.`;
 
         const interaction = await ai.interactions.create({
           model: 'gemini-helium',
@@ -2528,6 +2562,7 @@ Rules:
     }
 
     if (!briefingText) {
+      const dinnerBit = todayMeals?.dinner ? ` Tonight's dinner is ${todayMeals.dinner}.` : '';
       if (period === 'morning') {
         const weatherBit = precipProb > 40
           ? `Expect ${currentCondition.toLowerCase()} with a high of ${maxTemp}${tempUnit} and rain showers—take an umbrella.`
@@ -2538,18 +2573,18 @@ Rules:
         const reminderBit = activeRemindersCount > 0
           ? ` You have ${activeRemindersCount} pending household task${activeRemindersCount > 1 ? 's' : ''}.`
           : '';
-        briefingText = `${greeting}! ${weatherBit} ${scheduleBit}${reminderBit}`;
+        briefingText = `${greeting}! ${weatherBit} ${scheduleBit}${dinnerBit}${reminderBit}`;
       } else if (period === 'afternoon') {
         const scheduleBit = todayEventCount > 0
           ? `${todayEventCount} event${todayEventCount > 1 ? 's' : ''} scheduled today.`
           : `Everything is smooth on the schedule.`;
-        briefingText = `${greeting}! Currently ${currentTemp}${tempUnit} and ${currentCondition.toLowerCase()}. ${scheduleBit}${activeRemindersCount > 0 ? ` ${activeRemindersCount} pending reminder${activeRemindersCount > 1 ? 's' : ''} remaining.` : ''}`;
+        briefingText = `${greeting}! Currently ${currentTemp}${tempUnit} and ${currentCondition.toLowerCase()}. ${scheduleBit}${dinnerBit}${activeRemindersCount > 0 ? ` ${activeRemindersCount} pending reminder${activeRemindersCount > 1 ? 's' : ''} remaining.` : ''}`;
       } else if (period === 'evening') {
         const reminderBit = activeRemindersCount > 0
           ? `${activeRemindersCount} task${activeRemindersCount > 1 ? 's' : ''} remaining.`
           : `All household tasks are completed.`;
         const countdownBit = nearestCountdown ? ` ${nearestCountdown.title} is coming up in ${nearestCountdown.days} days.` : '';
-        briefingText = `${greeting}! Winding down at ${currentTemp}${tempUnit}. ${reminderBit}${countdownBit} Have a wonderful evening.`;
+        briefingText = `${greeting}! Winding down at ${currentTemp}${tempUnit}.${dinnerBit} ${reminderBit}${countdownBit} Have a wonderful evening.`;
       } else {
         briefingText = `${greeting}! The house is peaceful at ${currentTemp}${tempUnit}. Night mode is active for restful sleep.`;
       }
@@ -2566,6 +2601,8 @@ Rules:
       firstEvent,
       activeRemindersCount,
       nearestCountdown,
+      todayMeals,
+      uncheckedGroceriesCount,
       cachedAt: new Date().toISOString(),
       isAiGenerated,
     };

@@ -1,20 +1,139 @@
+export type ReleaseChangeType = 'major' | 'feature' | 'fix';
+
+export interface VersioningPolicyTier {
+  type: ReleaseChangeType;
+  label: string;
+  pattern: string;
+  incrementExample: string;
+  summary: string;
+}
+
+export const VERSIONING_POLICY: Record<ReleaseChangeType, VersioningPolicyTier> = {
+  major: {
+    type: 'major',
+    label: 'Major Release',
+    pattern: 'X.0.0',
+    incrementExample: '1.x.x',
+    summary: 'Appearance overhauls, architectural shifts, or multiple major new features shipped together.',
+  },
+  feature: {
+    type: 'feature',
+    label: 'Feature & Improvement',
+    pattern: 'x.Y.0',
+    incrementExample: 'x.1.x',
+    summary: 'New features, capabilities, widgets, or meaningful improvements to existing screens.',
+  },
+  fix: {
+    type: 'fix',
+    label: 'Minor Change & Fix',
+    pattern: 'x.y.Z',
+    incrementExample: 'x.x.1',
+    summary: 'Bug fixes, layout spacing refinements, reliability patches, and minor polish updates.',
+  },
+};
+
 export interface ReleaseNote {
   version: string;
   releaseDate: string;
+  changeType: ReleaseChangeType;
   title: string;
   isCurrent?: boolean;
   highlights: string[];
   details: string[];
 }
 
-export const APP_VERSION = '3.9.0';
+export const APP_VERSION = '4.0.0';
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 'v4.0.0',
+    releaseDate: 'December 2026',
+    changeType: 'major',
+    title: 'Liquid Glass Calendar & Modals, Tonight’s Dinner Widget & Strict Semantic Versioning',
+    isCurrent: true,
+    highlights: [
+      'Continuously scrollable multi-month Full Calendar that always opens centered on the current month, with live search and collapsible calendar source filters',
+      'Cohesive Apple Liquid Glass and jewel-tone iconography refresh across the Calendar screen, Daily Briefing, Create Event, and Weather Details popups',
+      'New Tonight’s Dinner Home widget showing tonight’s meal, prep notes, and unchecked grocery count with one-tap navigation to Kitchen',
+      'Daily Briefing now incorporates tonight’s dinner plan and grocery status in both the on-screen card and spoken audio summary',
+      'Strict 3-tier semantic versioning policy incrementing on every change: Major (1.x.x), Feature (x.1.x), and Minor Change / Fix (x.x.1)',
+    ],
+    details: [
+      'Scrollable Liquid Glass Calendar: Browse seamlessly across months in a continuous vertical calendar stream that always defaults to the current month, complete with live keyword search, toggleable calendar feed filters, and refreshed glass Day & Event detail sheets.',
+      'Unified Glass Popups & Daily Meals: Rebuilt Daily Briefing, Quick Event / Reminder creation, and Weather Details sheets with cohesive tinted glass badges and surfaced Tonight’s Dinner plus grocery counts inside Daily Briefing.',
+      'Minimal Tonight’s Dinner Widget: Added a compact, toggleable Home grid card displaying tonight’s planned dinner (with lunch or tomorrow fallback) while keeping the wall display clean and free of extra floating chrome.',
+      'Strict Semantic Versioning Policy: Every code change now increments the version according to its classification—Major (X.0.0) for appearance overhauls or multi-feature releases, Feature (x.Y.0) for new capabilities or improvements, and Fix (x.y.Z) for bug fixes and minor tweaks.',
+    ],
+  },
+  {
+    version: 'v3.11.0',
+    releaseDate: 'December 2026',
+    changeType: 'feature',
+    title: 'Cohesive Apple Jewel-Tone Tinted Glass Iconography Across Every Screen',
+    isCurrent: false,
+    highlights: [
+      'Introduced refined Apple jewel-tone tinted glass icon badges across Countdowns, Home Bar, Widgets, Settings, Kitchen, Weather, and Phone Companion',
+      'Auto-matched semantic colors for every countdown icon meaning (e.g., Heart rose, Gift violet, Flight sky, Cake fuchsia, Trophy gold)',
+      'Centralized static Tailwind jewel-tone registry ensuring luminous, calm readability in both bright kitchens and dark rooms',
+    ],
+    details: [
+      'Unified Icon Color Language: Replaced flat monochrome icon accents with soft translucent glass badges paired with luminous jewel-toned strokes across every primary screen, widget header, settings section, and companion control.',
+      'Meaning-Matched Countdowns: Countdown cards automatically pair each milestone icon with its semantic color tone so birthdays, vacations, anniversaries, and holidays read at a glance.',
+    ],
+  },
+  {
+    version: 'v3.10.0',
+    releaseDate: 'December 2026',
+    changeType: 'feature',
+    title: '54-Preset 4K Wallpaper Library, Category Shuffling & Weather/Sun Dynamic Backdrops',
+    isCurrent: false,
+    highlights: [
+      'Expanded 4K wallpaper presets to 54 curated landscapes grouped into distinct categories (Mountains, Ocean & Coast, Forest & Nature, Desert & Canyon, Aurora & Night Sky, City & Architecture, Minimal & Abstract)',
+      'Flexible playback modes: lock a single wallpaper, shuffle within a chosen category, or shuffle across all categories on wide intervals (1 hour, 12 hours, or daily)',
+      'New Weather & Time-of-Day dynamic wallpaper mode adapting automatically to live outdoor conditions and local sunrise/sunset phases',
+    ],
+    details: [
+      'Categorized 4K Preset Gallery: Browse and pick wallpapers by mood or let Lumina Home rotate gently every 1 hour, 12 hours, or once a day without distracting frequent changes.',
+      'Live Atmosphere & Sunrise/Sunset Matching: Automatically pairs clear dawn, golden hour, sunny midday, overcast drizzle, rain, snow, and starlit night backdrops with real local weather and sun position.',
+    ],
+  },
+  {
+    version: 'v3.9.2',
+    releaseDate: 'December 2026',
+    changeType: 'fix',
+    title: 'Home Dashboard Adaptive Grid Scaling & Streamlined Header Spacing',
+    isCurrent: false,
+    highlights: [
+      'Reworked Home dashboard 12-column grid scaling so widgets fill available wall display space cleanly without clipping or misalignment',
+      'Removed the redundant "New Event" button from the Home Schedule widget header for a calmer wall view',
+      'Improved vertical rhythm and spacing across Clock, Weather, Calendar Agenda, and Countdowns',
+    ],
+    details: [
+      'Responsive Wall Scaling: Rebalanced grid row heights, container padding, and flex overflow rules so 16:9 wall monitors and touchscreens align cleanly edge to edge.',
+      'Cleaner Schedule Header: Removed the floating New Event button from the ambient Home screen while keeping quick event creation readily accessible in the full Calendar screen and Phone Companion.',
+    ],
+  },
+  {
+    version: 'v3.9.1',
+    releaseDate: 'December 2026',
+    changeType: 'fix',
+    title: 'Network & Phone Companion Settings Tab & Dev Server Reliability Fix',
+    isCurrent: false,
+    highlights: [
+      'Added a dedicated Network & Companion section in Settings displaying live device IP addresses, QR code, and direct Phone Companion access instructions',
+      'Resolved a dev server startup syntax error so the Express and Vite server boots cleanly on port 3000',
+    ],
+    details: [
+      'Dedicated Connectivity Surface: Surfaced local Wi-Fi URLs, scannable QR pairing, and live sync status directly under Settings → Network & Companion.',
+      'Startup Reliability: Fixed an import/syntax issue preventing the development server from binding cleanly during startup.',
+    ],
+  },
+  {
     version: 'v3.9.0',
     releaseDate: 'December 2026',
+    changeType: 'major',
     title: 'Apple HIG Redesign, Dedicated Weather & Kitchen Screens, and Rebuilt Phone Companion',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Complete Apple Human Interface Guidelines visual refresh across every screen: Home dashboard, Floating Liquid Glass Dock, Calendar, Weather, Kitchen, Rewards, Settings, Screen Saver, Party Mode, and Phone Companion',
       'New Kitchen & Household screen with a Monday–Sunday Weekly Meal Planner, aisle-grouped Shared Grocery List, and synchronized Multi-Kitchen Timers with an ambient floating timer pill across all screens',
@@ -32,6 +151,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.8.0',
     releaseDate: 'December 2026',
+    changeType: 'feature',
     title: 'Ambient Home Polish, Floating Live Now Playing, Phone Companion & Smart Auto-Dimming',
     isCurrent: false,
     highlights: [
@@ -51,6 +171,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.7.0',
     releaseDate: 'December 2026',
+    changeType: 'feature',
     title: 'Home Assistant & Music Assistant Tabs, System Pi OS Keyboard & Resilient Briefings',
     isCurrent: false,
     highlights: [
@@ -70,6 +191,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.6.0',
     releaseDate: 'December 2026',
+    changeType: 'feature',
     title: 'Interactive Starlit Winter Village Advent Calendar',
     isCurrent: false,
     highlights: [
@@ -88,6 +210,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.5.3',
     releaseDate: 'November 2026',
+    changeType: 'fix',
     title: 'Raspberry Pi Configuration Protection, Auto-Recovery & Atomic Storage',
     isCurrent: false,
     highlights: [
@@ -108,6 +231,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.5.2',
     releaseDate: 'November 2026',
+    changeType: 'fix',
     title: 'UK Met Office High-Resolution Weather & Countdown Day Rounding',
     isCurrent: false,
     highlights: [
@@ -128,6 +252,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.5.1',
     releaseDate: 'October 2026',
+    changeType: 'fix',
     title: 'Per-Child Task Assignments, Centralized Weekly Tasks & Kiosk Streamlining',
     isCurrent: false,
     highlights: [
@@ -150,6 +275,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.5.0',
     releaseDate: 'October 2026',
+    changeType: 'feature',
     title: 'Interactive Multi-Child Reward Chart, Star Bank & Reward Shop',
     isCurrent: false,
     highlights: [
@@ -176,6 +302,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.4.1',
     releaseDate: 'October 2026',
+    changeType: 'fix',
     title: 'Support for Modern Apple Photos iCloud Shared Albums (photos.icloud.com)',
     isCurrent: false,
     highlights: [
@@ -193,6 +320,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.4.0',
     releaseDate: 'October 2026',
+    changeType: 'feature',
     title: 'Built-In On-Screen Touchscreen Keyboard for Raspberry Pi',
     isCurrent: false,
     highlights: [
@@ -214,6 +342,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.3.3',
     releaseDate: 'October 2026',
+    changeType: 'fix',
     title: 'Tap to Enlarge QR Codes for Instant Guest Scanning',
     isCurrent: false,
     highlights: [
@@ -232,6 +361,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.3.2',
     releaseDate: 'October 2026',
+    changeType: 'fix',
     title: 'Party Typography on Raspberry Pi, Text Alignment & Photo Dim/Blur Controls',
     isCurrent: false,
     highlights: [
@@ -252,6 +382,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.3.1',
     releaseDate: 'October 2026',
+    changeType: 'fix',
     title: 'Multi-Source Party Photos & Dedicated Event iCloud Albums',
     isCurrent: false,
     highlights: [
@@ -272,6 +403,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.3.0',
     releaseDate: 'October 2026',
+    changeType: 'feature',
     title: 'Party & Celebration Mode Screen',
     isCurrent: false,
     highlights: [
@@ -295,6 +427,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.2.1',
     releaseDate: 'October 2026',
+    changeType: 'fix',
     title: 'Automatic Chronological Sorting for Event Countdowns',
     isCurrent: false,
     highlights: [
@@ -313,6 +446,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.2.0',
     releaseDate: 'October 2026',
+    changeType: 'feature',
     title: 'Smart Face & Head Framing for iCloud Family Photos',
     isCurrent: false,
     highlights: [
@@ -333,6 +467,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.1.0',
     releaseDate: 'October 2026',
+    changeType: 'feature',
     title: 'Resilient Multi-iCal Sync & Enhanced Weather Legibility',
     isCurrent: false,
     highlights: [
@@ -355,6 +490,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v3.0.0',
     releaseDate: 'October 2026',
+    changeType: 'major',
     title: 'Daily Smart Briefings & Interactive Two-Way Kiosk',
     highlights: [
       'Daily morning and evening smart summary briefings synthesized from weather, schedule, reminders, and countdowns',
@@ -375,6 +511,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v2.9.2',
     releaseDate: 'October 2026',
+    changeType: 'fix',
     title: 'Kiosk Navigation Streamline & System Tray Refresh',
     highlights: [
       'Removed redundant floating Admin Settings, Full Screen, and Refresh buttons from top right',
@@ -389,6 +526,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v2.9.1',
     releaseDate: 'October 2026',
+    changeType: 'fix',
     title: 'Streamlined Event Countdowns & Expanded Agenda Schedule',
     highlights: [
       'Event Countdowns by default show clean number-of-days counter',
@@ -406,6 +544,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v2.9.0',
     releaseDate: 'October 2026',
+    changeType: 'feature',
     title: 'Apple Photos iCloud Shared Stream & Centralized Release Sync',
     highlights: [
       'Apple Photos iCloud Shared Album background & screensaver live stream',
@@ -425,6 +564,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v2.8.0',
     releaseDate: 'October 2026',
+    changeType: 'feature',
     title: 'Calendar Month Grid & High-Contrast Visual Indicators',
     highlights: [
       'High-contrast day-cell active date rings & today emphasis',
@@ -441,6 +581,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v2.7.0',
     releaseDate: 'October 2026',
+    changeType: 'feature',
     title: 'Multi-Item Countdown Widget & Milestone Celebrations',
     highlights: [
       'Multiple concurrent scrollable event countdowns in a single widget',
@@ -458,6 +599,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v2.6.0',
     releaseDate: 'October 2026',
+    changeType: 'feature',
     title: 'Core Kiosk Streamline & Liquid Glass Ambient Screen Saver',
     highlights: [
       'Ultra-Dim Red Night Mode for screensaver with on-screen & scheduled toggle',
@@ -478,6 +620,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v2.5.0',
     releaseDate: 'October 2026',
+    changeType: 'feature',
     title: 'Lumina Home Core Streamline & System Health Monitor',
     highlights: [
       'Core display streamline & performance optimization',
@@ -496,6 +639,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v2.4.0',
     releaseDate: 'October 2026',
+    changeType: 'feature',
     title: 'Apple HomeView Ambient StandBy & Typography',
     highlights: [
       'Ambient StandBy dual-panel screensaver',
@@ -511,6 +655,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: 'v2.3.0',
     releaseDate: 'October 2026',
+    changeType: 'feature',
     title: 'Drag-and-Drop Visual Grid & Multi-Feed Calendar',
     highlights: [
       'Interactive 12-column widget grid layout',
@@ -524,6 +669,19 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
 ];
+
+export function inferReleaseChangeType(version: string, explicit?: ReleaseChangeType): ReleaseChangeType {
+  if (explicit) return explicit;
+  const cleaned = version.replace(/^v/i, '');
+  const parts = cleaned.split('.').map((n) => parseInt(n, 10));
+  if (parts.length >= 3) {
+    const [, minor, patch] = parts;
+    if (patch > 0) return 'fix';
+    if (minor === 0) return 'major';
+    return 'feature';
+  }
+  return 'feature';
+}
 
 export function getCurrentRelease(): ReleaseNote {
   return RELEASE_NOTES[0];

@@ -13,6 +13,7 @@ export const DEFAULT_NAVIGATION_CONFIG: NavigationConfig = {
 };
 
 export const DEFAULT_KITCHEN_CONFIG: KitchenConfig = {
+  showWidget: true,
   enableTimerSound: true,
   meals: {
     mon: {
@@ -321,6 +322,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       notes: 'center-right',
       countdown: 'bottom-right',
       rewards: 'bottom-right',
+      meals: 'bottom-right',
       system: 'bottom-left',
       news: 'bottom-bar',
     },
@@ -329,10 +331,11 @@ export const DEFAULT_CONFIG: AppConfig = {
       { i: 'clock', x: 0, y: 0, w: 6, h: 3, minW: 3, minH: 2 },
       { i: 'weather', x: 6, y: 0, w: 6, h: 3, minW: 3, minH: 2 },
       { i: 'calendar', x: 0, y: 3, w: 8, h: 6, minW: 4, minH: 3 },
-      { i: 'rewards', x: 8, y: 3, w: 4, h: 2, minW: 3, minH: 2 },
+      { i: 'meals', x: 8, y: 3, w: 4, h: 2, minW: 3, minH: 2 },
       { i: 'countdown', x: 8, y: 5, w: 4, h: 2, minW: 3, minH: 1 },
-      { i: 'notes', x: 8, y: 7, w: 4, h: 2, minW: 3, minH: 2 },
-      { i: 'news', x: 0, y: 9, w: 12, h: 2, minW: 4, minH: 1 },
+      { i: 'rewards', x: 8, y: 7, w: 4, h: 2, minW: 3, minH: 2 },
+      { i: 'notes', x: 8, y: 9, w: 4, h: 2, minW: 3, minH: 2 },
+      { i: 'news', x: 0, y: 11, w: 12, h: 2, minW: 4, minH: 1 },
     ],
   },
   clock: {

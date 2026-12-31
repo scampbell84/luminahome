@@ -17,6 +17,7 @@ import {
   EyeOff,
   Maximize2,
   Star,
+  UtensilsCrossed,
 } from 'lucide-react';
 
 interface GridVisualEditorProps {
@@ -32,16 +33,33 @@ export const GridVisualEditor: React.FC<GridVisualEditorProps> = ({
 }) => {
   const { containerRef, width } = useContainerWidth();
 
-  // Current items or default fallback
-  const currentItems = config.layout.gridItems || [
+  // Current items or default fallback (ensuring 'meals' widget is always available to arrange/toggle)
+  const rawItems = config.layout.gridItems || [
     { i: 'clock', x: 0, y: 0, w: 6, h: 3, minW: 3, minH: 2 },
     { i: 'weather', x: 6, y: 0, w: 6, h: 3, minW: 3, minH: 2 },
     { i: 'calendar', x: 0, y: 3, w: 8, h: 6, minW: 4, minH: 3 },
-    { i: 'rewards', x: 8, y: 3, w: 4, h: 2, minW: 3, minH: 2 },
+    { i: 'meals', x: 8, y: 3, w: 4, h: 2, minW: 3, minH: 2 },
     { i: 'countdown', x: 8, y: 5, w: 4, h: 2, minW: 3, minH: 1 },
-    { i: 'notes', x: 8, y: 7, w: 4, h: 2, minW: 3, minH: 2 },
-    { i: 'news', x: 0, y: 9, w: 12, h: 2, minW: 4, minH: 1 },
+    { i: 'rewards', x: 8, y: 7, w: 4, h: 2, minW: 3, minH: 2 },
+    { i: 'notes', x: 8, y: 9, w: 4, h: 2, minW: 3, minH: 2 },
+    { i: 'news', x: 0, y: 11, w: 12, h: 2, minW: 4, minH: 1 },
   ];
+  const currentItems = rawItems.some((item) => item.i === 'meals')
+    ? rawItems
+    : [
+        ...rawItems,
+        {
+          i: 'meals',
+          x: 8,
+          y: rawItems
+            .filter((item) => item.x >= 6 && item.i !== 'news')
+            .reduce((max, item) => Math.max(max, item.y + item.h), 3),
+          w: 4,
+          h: 2,
+          minW: 3,
+          minH: 2,
+        },
+      ];
 
   // Map to react-grid-layout LayoutItem format
   const rglLayout: Layout = currentItems.map((item) => ({
@@ -77,41 +95,44 @@ export const GridVisualEditor: React.FC<GridVisualEditorProps> = ({
         { i: 'clock', x: 0, y: 0, w: 6, h: 3, minW: 3, minH: 2 },
         { i: 'weather', x: 6, y: 0, w: 6, h: 3, minW: 3, minH: 2 },
         { i: 'calendar', x: 0, y: 3, w: 8, h: 6, minW: 4, minH: 3 },
-        { i: 'rewards', x: 8, y: 3, w: 4, h: 2, minW: 3, minH: 2 },
+        { i: 'meals', x: 8, y: 3, w: 4, h: 2, minW: 3, minH: 2 },
         { i: 'countdown', x: 8, y: 5, w: 4, h: 2, minW: 3, minH: 1 },
-        { i: 'notes', x: 8, y: 7, w: 4, h: 2, minW: 3, minH: 2 },
-        { i: 'news', x: 0, y: 9, w: 12, h: 2, minW: 4, minH: 1 },
+        { i: 'rewards', x: 8, y: 7, w: 4, h: 2, minW: 3, minH: 2 },
+        { i: 'notes', x: 8, y: 9, w: 4, h: 2, minW: 3, minH: 2 },
+        { i: 'news', x: 0, y: 11, w: 12, h: 2, minW: 4, minH: 1 },
       ]);
     } else if (preset === 'calendar-focus') {
       onChangeLayout([
         { i: 'clock', x: 0, y: 0, w: 4, h: 2, minW: 3, minH: 2 },
         { i: 'weather', x: 4, y: 0, w: 5, h: 2, minW: 3, minH: 2 },
-        { i: 'rewards', x: 9, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
+        { i: 'meals', x: 9, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
         { i: 'calendar', x: 0, y: 2, w: 9, h: 7, minW: 4, minH: 3 },
         { i: 'countdown', x: 9, y: 2, w: 3, h: 2, minW: 2, minH: 1 },
         { i: 'notes', x: 9, y: 4, w: 3, h: 3, minW: 2, minH: 2 },
-        { i: 'system', x: 9, y: 7, w: 3, h: 1, minW: 2, minH: 1 },
+        { i: 'rewards', x: 9, y: 7, w: 3, h: 2, minW: 2, minH: 2 },
         { i: 'news', x: 0, y: 9, w: 12, h: 2, minW: 4, minH: 1 },
       ]);
     } else if (preset === 'split') {
       onChangeLayout([
         { i: 'clock', x: 0, y: 0, w: 6, h: 3, minW: 3, minH: 2 },
         { i: 'weather', x: 0, y: 3, w: 6, h: 3, minW: 3, minH: 2 },
-        { i: 'rewards', x: 0, y: 6, w: 6, h: 2, minW: 3, minH: 2 },
+        { i: 'meals', x: 0, y: 6, w: 6, h: 2, minW: 3, minH: 2 },
         { i: 'countdown', x: 0, y: 8, w: 6, h: 2, minW: 3, minH: 2 },
         { i: 'calendar', x: 6, y: 0, w: 6, h: 8, minW: 4, minH: 3 },
         { i: 'notes', x: 6, y: 8, w: 6, h: 2, minW: 3, minH: 2 },
-        { i: 'news', x: 0, y: 10, w: 12, h: 2, minW: 4, minH: 1 },
+        { i: 'rewards', x: 0, y: 10, w: 6, h: 2, minW: 3, minH: 2 },
+        { i: 'news', x: 0, y: 12, w: 12, h: 2, minW: 4, minH: 1 },
       ]);
     } else if (preset === 'minimal') {
       onChangeLayout([
         { i: 'clock', x: 0, y: 0, w: 7, h: 4, minW: 3, minH: 2 },
         { i: 'weather', x: 7, y: 0, w: 5, h: 4, minW: 3, minH: 2 },
         { i: 'calendar', x: 0, y: 4, w: 12, h: 6, minW: 4, minH: 3 },
-        { i: 'news', x: 0, y: 10, w: 12, h: 2, minW: 4, minH: 1 },
+        { i: 'meals', x: 0, y: 10, w: 4, h: 2, minW: 3, minH: 2 },
+        { i: 'countdown', x: 4, y: 10, w: 4, h: 2, minW: 3, minH: 2 },
+        { i: 'notes', x: 8, y: 10, w: 4, h: 2, minW: 3, minH: 2 },
         { i: 'rewards', x: 0, y: 12, w: 4, h: 2, minW: 3, minH: 2 },
-        { i: 'countdown', x: 4, y: 12, w: 4, h: 2, minW: 3, minH: 2 },
-        { i: 'notes', x: 8, y: 12, w: 4, h: 2, minW: 3, minH: 2 },
+        { i: 'news', x: 0, y: 14, w: 12, h: 2, minW: 4, minH: 1 },
       ]);
     }
   };
@@ -145,6 +166,15 @@ export const GridVisualEditor: React.FC<GridVisualEditorProps> = ({
           configKey: 'calendar' as keyof AppConfig,
           badge: `${config.calendar.feeds.length} feeds`,
           desc: 'Month Grid & Upcoming Agenda Schedule',
+        };
+      case 'meals':
+        return {
+          title: "Tonight's Dinner",
+          icon: <UtensilsCrossed className="w-4 h-4 text-emerald-400" />,
+          enabled: config.kitchen?.showWidget !== false,
+          configKey: 'kitchen' as keyof AppConfig,
+          badge: 'Kitchen Plan',
+          desc: "Today's dinner, prep notes & grocery count",
         };
       case 'rewards':
       case 'starbank':

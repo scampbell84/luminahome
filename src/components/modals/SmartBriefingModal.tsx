@@ -1,19 +1,32 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Sun, 
-  Sunrise, 
-  Sunset, 
-  Moon, 
-  Volume2, 
-  VolumeX, 
-  RefreshCw, 
-  Sparkles, 
-  CalendarPlus, 
-  CheckSquare, 
-  X, 
-  Check 
+import {
+  Sun,
+  Sunrise,
+  Sunset,
+  Moon,
+  Volume2,
+  VolumeX,
+  RefreshCw,
+  Sparkles,
+  CalendarPlus,
+  CheckSquare,
+  X,
+  Check,
+  UtensilsCrossed,
+  ShoppingCart,
+  CalendarDays,
+  AlertTriangle,
 } from 'lucide-react';
 import { CreateEventModal } from './CreateEventModal';
+import { JEWEL_TONES } from '../../utils/iconTones';
+
+interface BriefingMealInfo {
+  dayName: string;
+  breakfast: string;
+  lunch: string;
+  dinner: string;
+  notes?: string;
+}
 
 interface BriefingData {
   briefing: string;
@@ -26,6 +39,8 @@ interface BriefingData {
   firstEvent: { title: string; time: string; location?: string } | null;
   activeRemindersCount: number;
   nearestCountdown: { title: string; days: number } | null;
+  todayMeals?: BriefingMealInfo | null;
+  uncheckedGroceriesCount?: number;
   cachedAt: string;
   isAiGenerated: boolean;
 }
@@ -34,6 +49,7 @@ interface SmartBriefingModalProps {
   isOpen: boolean;
   onClose: () => void;
   onEventCreated?: () => void;
+  onOpenKitchen?: () => void;
   slotLabel?: string;
 }
 
@@ -41,6 +57,7 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
   isOpen,
   onClose,
   onEventCreated,
+  onOpenKitchen,
   slotLabel,
 }) => {
   const [data, setData] = useState<BriefingData | null>(null);
@@ -54,9 +71,21 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
   const getFallbackBriefing = (): BriefingData => {
     const hour = new Date().getHours();
     const period: 'morning' | 'afternoon' | 'evening' | 'night' =
-      hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : hour >= 17 && hour < 22 ? 'evening' : 'night';
+      hour >= 5 && hour < 12
+        ? 'morning'
+        : hour >= 12 && hour < 17
+        ? 'afternoon'
+        : hour >= 17 && hour < 22
+        ? 'evening'
+        : 'night';
     const greeting =
-      period === 'morning' ? 'Good morning' : period === 'afternoon' ? 'Good afternoon' : period === 'evening' ? 'Good evening' : 'Good night';
+      period === 'morning'
+        ? 'Good morning'
+        : period === 'afternoon'
+        ? 'Good afternoon'
+        : period === 'evening'
+        ? 'Good evening'
+        : 'Good night';
 
     return {
       briefing: `${greeting}! Welcome to Lumina Home. Household systems, schedule, and ambiance are operating smoothly.`,
@@ -69,6 +98,8 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
       firstEvent: null,
       activeRemindersCount: 0,
       nearestCountdown: null,
+      todayMeals: null,
+      uncheckedGroceriesCount: 0,
       cachedAt: new Date().toISOString(),
       isAiGenerated: false,
     };
@@ -135,9 +166,15 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
     utterance.pitch = 1.0;
 
     const voices = window.speechSynthesis.getVoices();
-    const naturalVoice = voices.find(v =>
-      v.lang.startsWith('en') && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Daniel'))
-    ) || voices.find(v => v.lang.startsWith('en'));
+    const naturalVoice =
+      voices.find(
+        (v) =>
+          v.lang.startsWith('en') &&
+          (v.name.includes('Natural') ||
+            v.name.includes('Google') ||
+            v.name.includes('Samantha') ||
+            v.name.includes('Daniel'))
+      ) || voices.find((v) => v.lang.startsWith('en'));
 
     if (naturalVoice) {
       utterance.voice = naturalVoice;
@@ -151,17 +188,17 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
     window.speechSynthesis.speak(utterance);
   };
 
-  const getPeriodIcon = (period?: string) => {
+  const getPeriodPresentation = (period?: string) => {
     switch (period) {
       case 'morning':
-        return <Sunrise className="w-5 h-5 text-amber-300" />;
+        return { icon: <Sunrise className="w-5 h-5" />, badge: JEWEL_TONES.amber.badge };
       case 'afternoon':
-        return <Sun className="w-5 h-5 text-amber-300" />;
+        return { icon: <Sun className="w-5 h-5" />, badge: JEWEL_TONES.yellow.badge };
       case 'evening':
-        return <Sunset className="w-5 h-5 text-sky-300" />;
+        return { icon: <Sunset className="w-5 h-5" />, badge: JEWEL_TONES.orange.badge };
       case 'night':
       default:
-        return <Moon className="w-5 h-5 text-sky-300" />;
+        return { icon: <Moon className="w-5 h-5" />, badge: JEWEL_TONES.indigo.badge };
     }
   };
 
@@ -176,6 +213,10 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
       : data?.period === 'evening'
       ? 'Evening Briefing'
       : 'Daily Briefing');
+
+  const periodUi = getPeriodPresentation(data?.period);
+  const meals = data?.todayMeals;
+  const hasAnyMeal = Boolean(meals && (meals.dinner || meals.lunch || meals.breakfast));
 
   return (
     <>
@@ -193,8 +234,8 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
           {/* Sheet Header */}
           <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-2xl flex items-center justify-center bg-white/[0.08] border border-white/[0.1] shrink-0">
-                {getPeriodIcon(data?.period)}
+              <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${periodUi.badge}`}>
+                {periodUi.icon}
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-medium text-white/55 truncate">
@@ -231,12 +272,24 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
           </div>
 
           {/* Narrative Content Body */}
-          <div className="p-6 overflow-y-auto space-y-5 flex-1">
+          <div className="p-6 overflow-y-auto space-y-4 flex-1 scrollbar-thin">
+            {/* Weather Advisory Banner (only if active) */}
+            {data?.weatherAlert && (
+              <div className="px-4 py-3 rounded-2xl bg-amber-500/12 border border-amber-400/28 flex items-center gap-3">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${JEWEL_TONES.amber.badge}`}>
+                  <AlertTriangle className="w-4 h-4" />
+                </div>
+                <p className="text-xs sm:text-sm font-medium text-amber-100 leading-snug">
+                  {data.weatherAlert}
+                </p>
+              </div>
+            )}
+
             {/* Spoken Briefing Block */}
             <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/[0.08]">
               {loading && !data ? (
                 <div className="flex items-center gap-3 py-6 text-white/60 text-sm">
-                  <Sparkles className="w-4 h-4 text-sky-300 animate-spin" />
+                  <Sparkles className="w-4 h-4 text-amber-300 animate-spin" />
                   <span>Preparing today&apos;s household briefing…</span>
                 </div>
               ) : (
@@ -252,7 +305,7 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
                       disabled={!data?.briefing}
                       className={`min-h-[44px] px-4 rounded-full flex items-center gap-2 text-sm font-medium transition-all active:scale-95 cursor-pointer disabled:opacity-40 ${
                         isPlayingAudio
-                          ? 'bg-sky-400 text-slate-950'
+                          ? 'bg-sky-400 text-slate-950 font-semibold'
                           : 'bg-white/[0.09] hover:bg-white/[0.16] text-white'
                       }`}
                     >
@@ -268,24 +321,116 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
                         </>
                       )}
                     </button>
+
+                    {typeof data?.uncheckedGroceriesCount === 'number' && data.uncheckedGroceriesCount > 0 && (
+                      <div className="flex items-center gap-2 text-xs text-white/65">
+                        <ShoppingCart className={`w-3.5 h-3.5 ${JEWEL_TONES.teal.icon}`} />
+                        <span className="hig-tabular">
+                          {data.uncheckedGroceriesCount} grocery item{data.uncheckedGroceriesCount === 1 ? '' : 's'} left
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
             </div>
 
+            {/* Tonight's Dinner & Today's Meals Card */}
+            {hasAnyMeal && meals && (
+              <div className="rounded-2xl bg-white/[0.04] border border-white/[0.08] p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${JEWEL_TONES.emerald.badge}`}>
+                      <UtensilsCrossed className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold text-white truncate">
+                        Today&apos;s Meals
+                      </h3>
+                      <p className="text-[11px] text-white/50 truncate">{meals.dayName}</p>
+                    </div>
+                  </div>
+                  {onOpenKitchen && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenKitchen();
+                      }}
+                      className="min-h-[34px] px-3 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/25 text-emerald-200 text-xs font-medium transition-colors cursor-pointer shrink-0"
+                    >
+                      Open Kitchen
+                    </button>
+                  )}
+                </div>
+
+                {meals.dinner && (
+                  <div className="px-3.5 py-3 rounded-xl bg-emerald-500/[0.08] border border-emerald-400/20">
+                    <span className="text-[11px] font-semibold text-emerald-300 block">
+                      Tonight&apos;s Dinner
+                    </span>
+                    <p className="text-sm sm:text-base font-semibold text-white mt-0.5 leading-snug">
+                      {meals.dinner}
+                    </p>
+                    {meals.notes && (
+                      <p className="text-xs text-white/60 mt-1">{meals.notes}</p>
+                    )}
+                  </div>
+                )}
+
+                {(meals.breakfast || meals.lunch) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    {meals.breakfast && (
+                      <div className="px-3 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+                        <span className="text-[11px] font-medium text-amber-300/90 block">
+                          Breakfast
+                        </span>
+                        <span className="text-white/85 mt-0.5 block leading-snug">
+                          {meals.breakfast}
+                        </span>
+                      </div>
+                    )}
+                    {meals.lunch && (
+                      <div className="px-3 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+                        <span className="text-[11px] font-medium text-sky-300/90 block">
+                          Lunch
+                        </span>
+                        <span className="text-white/85 mt-0.5 block leading-snug">
+                          {meals.lunch}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Highlights List */}
             {data && data.highlights && data.highlights.length > 0 && (
               <div>
-                <h3 className="text-xs font-medium text-white/55 mb-2.5 px-1">
-                  Today&apos;s Highlights
-                </h3>
+                <div className="flex items-center gap-2 mb-2 px-1">
+                  <CalendarDays className={`w-3.5 h-3.5 ${JEWEL_TONES.sky.icon}`} />
+                  <h3 className="text-xs font-medium text-white/55">
+                    Today&apos;s Highlights
+                  </h3>
+                </div>
                 <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] divide-y divide-white/[0.07]">
                   {data.highlights.map((highlight, idx) => (
                     <div
                       key={idx}
                       className="px-4 py-3 text-sm text-white/90 flex items-center gap-3"
                     >
-                      <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" />
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          idx === 0
+                            ? 'bg-amber-300'
+                            : idx === 1
+                            ? 'bg-sky-400'
+                            : idx === 2
+                            ? 'bg-emerald-400'
+                            : 'bg-violet-400'
+                        }`}
+                      />
                       <span>{highlight}</span>
                     </div>
                   ))}
@@ -305,7 +450,7 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
                 }}
                 className="min-h-[44px] px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/90 flex items-center gap-2 text-sm font-medium active:scale-95 transition-all cursor-pointer"
               >
-                <CalendarPlus className="w-4 h-4 text-sky-300" />
+                <CalendarPlus className={`w-4 h-4 ${JEWEL_TONES.rose.icon}`} />
                 <span>New Event</span>
               </button>
 
@@ -317,7 +462,7 @@ export const SmartBriefingModal: React.FC<SmartBriefingModalProps> = ({
                 }}
                 className="min-h-[44px] px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/90 flex items-center gap-2 text-sm font-medium active:scale-95 transition-all cursor-pointer"
               >
-                <CheckSquare className="w-4 h-4 text-sky-300" />
+                <CheckSquare className={`w-4 h-4 ${JEWEL_TONES.violet.icon}`} />
                 <span>New Reminder</span>
               </button>
             </div>

@@ -10,6 +10,7 @@ import { NotesWidget } from '../widgets/NotesWidget';
 import { SystemWidget } from '../widgets/SystemWidget';
 import { SmartBriefingWidget } from '../widgets/SmartBriefingWidget';
 import { RewardStarsWidget } from '../widgets/RewardStarsWidget';
+import { MealsWidget } from '../widgets/MealsWidget';
 import { NowPlayingBar } from '../widgets/NowPlayingBar';
 import { SmartBriefingModal } from '../modals/SmartBriefingModal';
 import { AlertCircle, Camera, Sparkles } from 'lucide-react';
@@ -21,6 +22,7 @@ interface DisplayScreenProps {
   config: AppConfig;
   onOpenAdmin: () => void;
   onOpenRewards?: () => void;
+  onOpenKitchen?: () => void;
   onOpenMusicAssistant?: () => void;
   onRefreshConfig: () => void;
   onUpdateConfig?: (updatedConfig: AppConfig) => void;
@@ -31,6 +33,7 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
   config,
   onOpenAdmin,
   onOpenRewards,
+  onOpenKitchen,
   onOpenMusicAssistant,
   onRefreshConfig,
   onUpdateConfig,
@@ -406,15 +409,20 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
   const rawGridItems = config.layout.gridItems;
   const gridItems = useMemo(() => {
     if (!rawGridItems || rawGridItems.length === 0) return rawGridItems;
-    const hasRewards = rawGridItems.some((item) => item.i === 'rewards');
+    const items = [...rawGridItems];
+    const hasRewards = items.some((item) => item.i === 'rewards');
     if (!hasRewards && config.rewards?.enabled !== false && config.rewards?.showWidget !== false) {
-      return [
-        ...rawGridItems,
-        { i: 'rewards', x: 8, y: 3, w: 4, h: 2, minW: 3, minH: 2 },
-      ];
+      items.push({ i: 'rewards', x: 8, y: 3, w: 4, h: 2, minW: 3, minH: 2 });
     }
-    return rawGridItems;
-  }, [rawGridItems, config.rewards?.enabled, config.rewards?.showWidget]);
+    const hasMeals = items.some((item) => item.i === 'meals');
+    if (!hasMeals && config.kitchen?.showWidget !== false) {
+      const rightColBottom = items
+        .filter((item) => item.x >= 6 && item.i !== 'news')
+        .reduce((max, item) => Math.max(max, item.y + item.h), 3);
+      items.push({ i: 'meals', x: 8, y: rightColBottom, w: 4, h: 2, minW: 3, minH: 2 });
+    }
+    return items;
+  }, [rawGridItems, config.rewards?.enabled, config.rewards?.showWidget, config.kitchen?.showWidget]);
 
   const handleUpdateCountdownItems = (items: CountdownItem[]) => {
     if (onUpdateConfig) {
@@ -480,6 +488,10 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
             allConfig={config}
             onOpenRewards={onOpenRewards}
           />
+        ) : null;
+      case 'meals':
+        return config.kitchen?.showWidget !== false ? (
+          <MealsWidget kitchen={config.kitchen} onOpenKitchen={onOpenKitchen} />
         ) : null;
       case 'countdown':
         return config.countdown.enabled ? (
@@ -801,6 +813,13 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
                     : 'lg:col-span-4 h-full min-h-0 flex flex-col gap-4'
                 }`}
               >
+                {config.kitchen?.showWidget !== false && (
+                  <MealsWidget
+                    kitchen={config.kitchen}
+                    onOpenKitchen={onOpenKitchen}
+                  />
+                )}
+
                 {config.rewards?.enabled !== false && config.rewards?.showWidget !== false && (
                   <RewardStarsWidget
                     config={config.rewards}
@@ -865,6 +884,7 @@ export const DisplayScreen: React.FC<DisplayScreenProps> = ({
         isOpen={isBriefingOpen}
         onClose={() => setIsBriefingOpen(false)}
         onEventCreated={onRefreshConfig}
+        onOpenKitchen={onOpenKitchen}
         slotLabel={briefingSlotLabel}
       />
     </div>

@@ -1,18 +1,33 @@
 import React, { useState, useEffect } from 'react';
 import { CalendarEvent } from '../../types/config';
-import { 
-  X, 
-  Calendar as CalendarIcon, 
-  Clock, 
-  MapPin, 
-  Tag, 
-  Check, 
-  Trash2, 
-  Sparkles, 
-  CheckSquare, 
-  CalendarPlus, 
-  Bell 
+import {
+  X,
+  Calendar as CalendarIcon,
+  Clock,
+  MapPin,
+  Tag,
+  Check,
+  Trash2,
+  Sparkles,
+  CheckSquare,
+  CalendarPlus,
+  Bell,
+  UtensilsCrossed,
+  GraduationCap,
+  HeartPulse,
+  Recycle,
+  Briefcase,
+  PartyPopper,
+  Dumbbell,
+  Home,
+  Droplets,
+  ShoppingCart,
+  Pill,
+  Phone,
+  Package,
+  CreditCard,
 } from 'lucide-react';
+import { JEWEL_TONES, JewelTone } from '../../utils/iconTones';
 
 export interface CreateEventModalProps {
   isOpen: boolean;
@@ -23,26 +38,35 @@ export interface CreateEventModalProps {
   editingEvent?: CalendarEvent | null;
 }
 
-const EVENT_PRESET_CATEGORIES = [
-  { label: 'Family Dinner', icon: '🍽️', color: '#38bdf8' },
-  { label: 'School Run', icon: '🎒', color: '#fbbf24' },
-  { label: 'Doctor / Dentist', icon: '🩺', color: '#f87171' },
-  { label: 'Trash & Recycling', icon: '♻️', color: '#34d399' },
-  { label: 'Work Meeting', icon: '💼', color: '#a855f7' },
-  { label: 'Birthday / Party', icon: '🎉', color: '#ec4899' },
-  { label: 'Workout / Sports', icon: '🏃', color: '#f97316' },
-  { label: 'Home Chores', icon: '🧹', color: '#94a3b8' },
+const EVENT_PRESET_CATEGORIES: Array<{
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  tone: JewelTone;
+  color: string;
+}> = [
+  { label: 'Family Dinner', icon: UtensilsCrossed, tone: 'emerald', color: '#34d399' },
+  { label: 'School Run', icon: GraduationCap, tone: 'amber', color: '#fbbf24' },
+  { label: 'Doctor / Dentist', icon: HeartPulse, tone: 'rose', color: '#f87171' },
+  { label: 'Trash & Recycling', icon: Recycle, tone: 'teal', color: '#2dd4bf' },
+  { label: 'Work Meeting', icon: Briefcase, tone: 'violet', color: '#a855f7' },
+  { label: 'Birthday / Party', icon: PartyPopper, tone: 'fuchsia', color: '#ec4899' },
+  { label: 'Workout / Sports', icon: Dumbbell, tone: 'orange', color: '#f97316' },
+  { label: 'Home Chores', icon: Home, tone: 'sky', color: '#38bdf8' },
 ];
 
-const REMINDER_PRESET_CATEGORIES = [
-  { label: 'Take out bins & recycling', icon: '🗑️' },
-  { label: 'Water indoor plants', icon: '🌿' },
-  { label: 'Pick up groceries & milk', icon: '🛒' },
-  { label: 'Take medicine / vitamins', icon: '💊' },
-  { label: 'Call school / doctor', icon: '📞' },
-  { label: 'Clean living room & kitchen', icon: '🧹' },
-  { label: 'Collect parcel / delivery', icon: '📦' },
-  { label: 'Pay monthly bills', icon: '💳' },
+const REMINDER_PRESET_CATEGORIES: Array<{
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  tone: JewelTone;
+}> = [
+  { label: 'Take out bins & recycling', icon: Recycle, tone: 'teal' },
+  { label: 'Water indoor plants', icon: Droplets, tone: 'emerald' },
+  { label: 'Pick up groceries & milk', icon: ShoppingCart, tone: 'sky' },
+  { label: 'Take medicine / vitamins', icon: Pill, tone: 'rose' },
+  { label: 'Call school / doctor', icon: Phone, tone: 'indigo' },
+  { label: 'Tidy living room & kitchen', icon: Home, tone: 'amber' },
+  { label: 'Collect parcel / delivery', icon: Package, tone: 'orange' },
+  { label: 'Pay monthly bills', icon: CreditCard, tone: 'violet' },
 ];
 
 const COLOR_OPTIONS = [
@@ -169,17 +193,17 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           throw new Error(data.error || 'Failed to save event');
         }
       } else {
-        // Reminder Mode
         if (!reminderText.trim()) {
           throw new Error('Please enter a reminder description');
         }
 
-        // 1. Add to Notes Checklist
         const notesRes = await fetch('/api/notes/add', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            text: date ? `${reminderText.trim()} (${new Date(date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})` : reminderText.trim()
+          body: JSON.stringify({
+            text: date
+              ? `${reminderText.trim()} (${new Date(date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})`
+              : reminderText.trim(),
           }),
         });
 
@@ -188,7 +212,6 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           throw new Error(notesData.error || 'Failed to add reminder');
         }
 
-        // 2. If pinned to calendar, also save as all-day reminder event
         if (pinToCalendar && date) {
           await fetch('/api/calendar/events', {
             method: 'POST',
@@ -198,7 +221,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               start: `${date}T00:00:00.000Z`,
               end: `${date}T23:59:59.000Z`,
               allDay: true,
-              color: '#a855f7', // Purple for reminders
+              color: '#a855f7',
             }),
           });
         }
@@ -234,8 +257,15 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   };
 
   const formattedDisplayDate = date
-    ? new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+    ? new Date(date + 'T12:00:00').toLocaleDateString(undefined, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      })
     : '';
+
+  const headerTone = mode === 'reminder' ? JEWEL_TONES.violet : JEWEL_TONES.rose;
 
   return (
     <div
@@ -252,7 +282,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
         {/* Sheet Header */}
         <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl flex items-center justify-center bg-sky-400/15 text-sky-300 border border-sky-300/20 shrink-0">
+            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${headerTone.badge}`}>
               {mode === 'reminder' ? <CheckSquare className="w-5 h-5" /> : <CalendarIcon className="w-5 h-5" />}
             </div>
             <div className="min-w-0">
@@ -274,7 +304,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           </button>
         </div>
 
-        {/* Apple Segmented Mode Control (only when not editing existing event) */}
+        {/* Apple Segmented Mode Control */}
         {!editingEvent && (
           <div className="px-6 pt-3.5 pb-1">
             <div className="p-1 rounded-full bg-white/[0.07] border border-white/[0.08] flex items-center gap-1">
@@ -307,7 +337,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
         )}
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="px-6 py-4 overflow-y-auto space-y-4 flex-1">
+        <form onSubmit={handleSubmit} className="px-6 py-4 overflow-y-auto space-y-4 flex-1 scrollbar-thin">
           {error && (
             <div className="px-4 py-3 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs font-medium">
               {error}
@@ -317,15 +347,16 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           {/* ===================== EVENT MODE ===================== */}
           {mode === 'event' && (
             <>
-              {/* Quick Preset Chips */}
               <div>
                 <label className="text-xs font-medium text-white/60 mb-2 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-sky-300" />
+                  <Sparkles className={`w-3.5 h-3.5 ${JEWEL_TONES.amber.icon}`} />
                   <span>Quick Presets</span>
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {EVENT_PRESET_CATEGORIES.map((preset) => {
                     const isSelected = title === preset.label;
+                    const Icon = preset.icon;
+                    const tone = JEWEL_TONES[preset.tone];
                     return (
                       <button
                         type="button"
@@ -334,13 +365,15 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                           setTitle(preset.label);
                           setColor(preset.color);
                         }}
-                        className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-xs text-left font-medium transition-all active:scale-95 flex items-center gap-1.5 truncate cursor-pointer ${
+                        className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-xs text-left font-medium transition-all active:scale-95 flex items-center gap-2 truncate cursor-pointer ${
                           isSelected
-                            ? 'bg-sky-400/20 border-sky-300/40 text-white'
-                            : 'bg-white/[0.05] hover:bg-white/[0.11] border-white/[0.08] text-white/85'
+                            ? `${tone.activeSurface}`
+                            : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-white/85'
                         }`}
                       >
-                        <span className="text-sm shrink-0">{preset.icon}</span>
+                        <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${tone.badge}`}>
+                          <Icon className="w-3.5 h-3.5" />
+                        </span>
                         <span className="truncate">{preset.label}</span>
                       </button>
                     );
@@ -348,7 +381,6 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 </div>
               </div>
 
-              {/* Title Input */}
               <div>
                 <label className="block text-xs font-medium text-white/70 mb-1.5">
                   Event Title <span className="text-rose-400">*</span>
@@ -364,12 +396,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 />
               </div>
 
-              {/* Date & All Day */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-white/70 mb-1.5">
-                    Date
-                  </label>
+                  <label className="block text-xs font-medium text-white/70 mb-1.5">Date</label>
                   <input
                     type="date"
                     value={date}
@@ -402,12 +431,11 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 </div>
               </div>
 
-              {/* Start and End Times */}
               {!allDay && (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs font-medium text-white/70 mb-1.5 flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-white/45" />
+                      <Clock className={`w-3.5 h-3.5 ${JEWEL_TONES.sky.icon}`} />
                       <span>Start Time</span>
                     </label>
                     <input
@@ -419,7 +447,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   </div>
                   <div>
                     <label className="text-xs font-medium text-white/70 mb-1.5 flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-white/45" />
+                      <Clock className={`w-3.5 h-3.5 ${JEWEL_TONES.sky.icon}`} />
                       <span>End Time</span>
                     </label>
                     <input
@@ -432,10 +460,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 </div>
               )}
 
-              {/* Location */}
               <div>
                 <label className="text-xs font-medium text-white/70 mb-1.5 flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-white/45" />
+                  <MapPin className={`w-3.5 h-3.5 ${JEWEL_TONES.rose.icon}`} />
                   <span>Location (Optional)</span>
                 </label>
                 <input
@@ -447,10 +474,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 />
               </div>
 
-              {/* Color Tag */}
               <div>
                 <label className="text-xs font-medium text-white/70 mb-1.5 flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-white/45" />
+                  <Tag className={`w-3.5 h-3.5 ${JEWEL_TONES.violet.icon}`} />
                   <span>Calendar Color</span>
                 </label>
                 <div className="flex items-center gap-1 flex-wrap">
@@ -482,27 +508,30 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           {/* ===================== REMINDER MODE ===================== */}
           {mode === 'reminder' && (
             <>
-              {/* Quick Preset Reminder Chips */}
               <div>
                 <label className="text-xs font-medium text-white/60 mb-2 flex items-center gap-1.5">
-                  <Bell className="w-3.5 h-3.5 text-sky-300" />
+                  <Bell className={`w-3.5 h-3.5 ${JEWEL_TONES.violet.icon}`} />
                   <span>Quick Presets</span>
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {REMINDER_PRESET_CATEGORIES.map((preset) => {
                     const isSelected = reminderText === preset.label;
+                    const Icon = preset.icon;
+                    const tone = JEWEL_TONES[preset.tone];
                     return (
                       <button
                         type="button"
                         key={preset.label}
                         onClick={() => setReminderText(preset.label)}
-                        className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs text-left font-medium transition-all active:scale-95 flex items-center gap-2 truncate cursor-pointer ${
+                        className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs text-left font-medium transition-all active:scale-95 flex items-center gap-2.5 truncate cursor-pointer ${
                           isSelected
-                            ? 'bg-sky-400/20 border-sky-300/40 text-white'
-                            : 'bg-white/[0.05] hover:bg-white/[0.11] border-white/[0.08] text-white/85'
+                            ? `${tone.activeSurface}`
+                            : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-white/85'
                         }`}
                       >
-                        <span className="text-base shrink-0">{preset.icon}</span>
+                        <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${tone.badge}`}>
+                          <Icon className="w-3.5 h-3.5" />
+                        </span>
                         <span className="truncate">{preset.label}</span>
                       </button>
                     );
@@ -510,7 +539,6 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 </div>
               </div>
 
-              {/* Reminder Text Field */}
               <div>
                 <label className="block text-xs font-medium text-white/70 mb-1.5">
                   Reminder <span className="text-rose-400">*</span>
@@ -526,11 +554,8 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 />
               </div>
 
-              {/* Target Date */}
               <div>
-                <label className="block text-xs font-medium text-white/70 mb-1.5">
-                  Date
-                </label>
+                <label className="block text-xs font-medium text-white/70 mb-1.5">Date</label>
                 <input
                   type="date"
                   value={date}
@@ -540,7 +565,6 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 />
               </div>
 
-              {/* Calendar Sync Toggle Row */}
               <button
                 type="button"
                 role="switch"
@@ -549,9 +573,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 className="w-full min-h-[56px] px-4 py-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
               >
                 <div>
-                  <span className="text-sm font-medium text-white block">
-                    Pin to Calendar
-                  </span>
+                  <span className="text-sm font-medium text-white block">Pin to Calendar</span>
                   <span className="text-xs text-white/55 block mt-0.5">
                     Show an all-day reminder marker in the calendar and agenda
                   </span>
@@ -574,7 +596,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 type="button"
                 onClick={handleDelete}
                 disabled={isSubmitting}
-                className="min-h-[44px] px-4 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-sm font-medium flex items-center gap-2 active:scale-95 transition-all disabled:opacity-45 cursor-pointer"
+                className="min-h-[44px] px-4 rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/25 text-rose-300 text-sm font-medium flex items-center gap-2 active:scale-95 transition-all disabled:opacity-45 cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>Delete</span>

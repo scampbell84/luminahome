@@ -504,6 +504,7 @@ export default function App() {
               config={config}
               onOpenAdmin={() => navigateTo('settings')}
               onOpenRewards={() => navigateTo('rewards')}
+              onOpenKitchen={() => navigateTo('kitchen')}
               onOpenMusicAssistant={() => navigateTo('music-assistant')}
               onRefreshConfig={loadConfig}
               onUpdateConfig={handleSaveConfig}

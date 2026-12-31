@@ -318,6 +318,7 @@ export interface AppConfig {
       notes: WidgetZone;
       system: WidgetZone;
       rewards?: WidgetZone;
+      meals?: WidgetZone;
     };
     gridColumns: number; // 12 columns by default
     gridItems?: Array<{
@@ -496,6 +497,7 @@ export interface KitchenTimer {
 }
 
 export interface KitchenConfig {
+  showWidget?: boolean; // Toggles Tonight's Dinner widget on Home display screen (default: true)
   meals: Record<MealDayKey, DayMealPlan>;
   groceries: GroceryItem[];
   timers: KitchenTimer[];
