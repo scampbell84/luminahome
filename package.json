@@ -1,7 +1,7 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "4.0.0",
+  "version": "4.2.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -9,7 +9,11 @@
     "build": "node scripts/generate-version.cjs && vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.js",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "release:major": "node scripts/bump-version.cjs major",
+    "release:feature": "node scripts/bump-version.cjs feature",
+    "release:fix": "node scripts/bump-version.cjs fix",
+    "version:check": "node scripts/generate-version.cjs --check"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

@@ -1,6 +1,7 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import GridLayout, { Layout, useContainerWidth } from 'react-grid-layout';
 import { AppConfig } from '../../types/config';
+import { JEWEL_TONES, JewelTone } from '../../utils/iconTones';
 import {
   Clock,
   CloudSun,
@@ -10,12 +11,7 @@ import {
   Newspaper,
   Cpu,
   GripVertical,
-  RotateCcw,
   LayoutGrid,
-  Check,
-  Eye,
-  EyeOff,
-  Maximize2,
   Star,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -137,42 +133,59 @@ export const GridVisualEditor: React.FC<GridVisualEditorProps> = ({
     }
   };
 
-  // Helper to render widget card details inside grid
-  const getWidgetInfo = (id: string) => {
+  // Helper to render widget metadata for both the top toggles and grid cards
+  const getWidgetInfo = (id: string): {
+    title: string;
+    shortTitle: string;
+    icon: React.ReactNode;
+    tone: JewelTone;
+    enabled: boolean;
+    configKey: keyof AppConfig;
+    badge: string;
+    desc: string;
+  } => {
     switch (id) {
       case 'clock':
         return {
           title: 'Digital Clock & Date',
-          icon: <Clock className="w-4 h-4 text-sky-400" />,
+          shortTitle: 'Clock & Date',
+          icon: <Clock className="w-4 h-4" />,
+          tone: 'sky',
           enabled: config.clock.enabled,
-          configKey: 'clock' as keyof AppConfig,
+          configKey: 'clock',
           badge: config.clock.format24 ? '24h' : '12h AM/PM',
           desc: 'High-contrast digital time & full date display',
         };
       case 'weather':
         return {
           title: 'Weather & Forecast',
-          icon: <CloudSun className="w-4 h-4 text-amber-400" />,
+          shortTitle: 'Weather',
+          icon: <CloudSun className="w-4 h-4" />,
+          tone: 'amber',
           enabled: config.weather.enabled,
-          configKey: 'weather' as keyof AppConfig,
+          configKey: 'weather',
           badge: config.weather.units === 'imperial' ? '°F' : '°C',
           desc: `${config.weather.cityName || 'Local'} • 5-day strip`,
         };
       case 'calendar':
         return {
           title: 'Universal Calendar',
-          icon: <Calendar className="w-4 h-4 text-emerald-400" />,
+          shortTitle: 'Calendar',
+          icon: <Calendar className="w-4 h-4" />,
+          tone: 'rose',
           enabled: config.calendar.enabled,
-          configKey: 'calendar' as keyof AppConfig,
+          configKey: 'calendar',
           badge: `${config.calendar.feeds.length} feeds`,
           desc: 'Month Grid & Upcoming Agenda Schedule',
         };
       case 'meals':
         return {
           title: "Tonight's Dinner",
-          icon: <UtensilsCrossed className="w-4 h-4 text-emerald-400" />,
+          shortTitle: "Tonight's Dinner",
+          icon: <UtensilsCrossed className="w-4 h-4" />,
+          tone: 'emerald',
           enabled: config.kitchen?.showWidget !== false,
-          configKey: 'kitchen' as keyof AppConfig,
+          configKey: 'kitchen',
           badge: 'Kitchen Plan',
           desc: "Today's dinner, prep notes & grocery count",
         };
@@ -180,92 +193,170 @@ export const GridVisualEditor: React.FC<GridVisualEditorProps> = ({
       case 'starbank':
         return {
           title: 'Star Bank & Rewards',
-          icon: <Star className="w-4 h-4 text-amber-400" />,
+          shortTitle: 'Rewards',
+          icon: <Star className="w-4 h-4" />,
+          tone: 'yellow',
           enabled: config.rewards?.enabled !== false && config.rewards?.showWidget !== false,
-          configKey: 'rewards' as keyof AppConfig,
+          configKey: 'rewards',
           badge: `${config.rewards?.children?.length || 2} children`,
           desc: 'Children star bank totals & habit motivation',
         };
       case 'countdown':
         return {
           title: 'Event Countdown',
-          icon: <Hourglass className="w-4 h-4 text-orange-400" />,
+          shortTitle: 'Countdowns',
+          icon: <Hourglass className="w-4 h-4" />,
+          tone: 'orange',
           enabled: config.countdown.enabled,
-          configKey: 'countdown' as keyof AppConfig,
+          configKey: 'countdown',
           badge: 'Live Timer',
           desc: config.countdown.title || 'Vacation Countdown',
         };
       case 'notes':
         return {
           title: 'Daily Notes & Quotes',
-          icon: <CheckSquare className="w-4 h-4 text-purple-400" />,
+          shortTitle: 'Notes & Quotes',
+          icon: <CheckSquare className="w-4 h-4" />,
+          tone: 'violet',
           enabled: config.notes.enabled,
-          configKey: 'notes' as keyof AppConfig,
+          configKey: 'notes',
           badge: config.notes.mode,
           desc: 'Inspirational quotes or sticky reminders',
         };
       case 'news':
         return {
           title: 'News / RSS Ticker',
-          icon: <Newspaper className="w-4 h-4 text-cyan-400" />,
+          shortTitle: 'News Ticker',
+          icon: <Newspaper className="w-4 h-4" />,
+          tone: 'cyan',
           enabled: config.news.enabled,
-          configKey: 'news' as keyof AppConfig,
+          configKey: 'news',
           badge: config.news.displayMode,
           desc: 'Live headline ticker feed proxy',
         };
       case 'system':
         return {
           title: 'System & Pi Health',
-          icon: <Cpu className="w-4 h-4 text-teal-400" />,
+          shortTitle: 'System Health',
+          icon: <Cpu className="w-4 h-4" />,
+          tone: 'teal',
           enabled: config.system.enabled,
-          configKey: 'system' as keyof AppConfig,
+          configKey: 'system',
           badge: 'Heartbeat',
           desc: 'Local IP, online heartbeat & host uptime',
         };
       default:
         return {
           title: id,
-          icon: <LayoutGrid className="w-4 h-4 text-white" />,
+          shortTitle: id,
+          icon: <LayoutGrid className="w-4 h-4" />,
+          tone: 'sky',
           enabled: true,
-          configKey: 'clock' as keyof AppConfig,
+          configKey: 'clock',
           badge: '',
           desc: '',
         };
     }
   };
 
+  // Deduplicated ordered list of widgets for the top visibility toggles
+  const toggleWidgets = currentItems.map((item) => ({
+    id: item.i,
+    ...getWidgetInfo(item.i),
+  }));
+  const visibleCount = toggleWidgets.filter((w) => w.enabled).length;
+
   return (
     <div className="space-y-4">
-      {/* Top Controls Bar */}
-      <div className="hig-content-surface rounded-[20px] p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5">
-        <div>
-          <h4 className="text-base font-semibold text-white flex items-center gap-2">
-            <LayoutGrid className="w-4 h-4 text-sky-300" />
-            <span>Home Layout Builder</span>
-          </h4>
-          <p className="text-xs sm:text-sm text-white/55 mt-0.5">
-            Drag any widget by its header to reposition, or drag the bottom-right corner to resize.
-          </p>
+      {/* Top Controls Bar: Header, Presets & Touch-Friendly Widget Visibility Toggles */}
+      <div className="hig-content-surface rounded-[20px] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5">
+          <div>
+            <h4 className="text-base font-semibold text-white flex items-center gap-2.5">
+              <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${JEWEL_TONES.sky.badge}`}>
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </span>
+              <span>Home Layout Builder</span>
+            </h4>
+            <p className="text-xs sm:text-sm text-white/55 mt-1">
+              Toggle widgets on or off below, then drag cards by their header or bottom-right corner to arrange.
+            </p>
+          </div>
+
+          {/* Quick Presets */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-xs text-white/45 font-medium mr-1">Presets</span>
+            {[
+              { id: 'balanced' as const, label: 'Balanced' },
+              { id: 'calendar-focus' as const, label: 'Calendar Focus' },
+              { id: 'split' as const, label: '50/50 Split' },
+              { id: 'minimal' as const, label: 'Full Width' },
+            ].map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyPreset(preset.id)}
+                className="min-h-[40px] px-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.14] text-white/85 hover:text-white text-xs font-medium border border-white/[0.1] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Quick Presets */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-xs text-white/45 font-medium mr-1">Presets</span>
-          {[
-            { id: 'balanced' as const, label: 'Balanced' },
-            { id: 'calendar-focus' as const, label: 'Calendar Focus' },
-            { id: 'split' as const, label: '50/50 Split' },
-            { id: 'minimal' as const, label: 'Full Width' },
-          ].map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => applyPreset(preset.id)}
-              className="min-h-[38px] px-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.14] text-white/85 hover:text-white text-xs font-medium border border-white/[0.1] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {preset.label}
-            </button>
-          ))}
+        {/* Touch-Friendly Widget Visibility Toggle Bar */}
+        <div className="pt-3.5 border-t border-white/[0.08] space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-white/65">Home Screen Widgets</span>
+            <span className="text-xs text-white/45 hig-tabular">
+              {visibleCount} of {toggleWidgets.length} visible
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {toggleWidgets.map((widget) => {
+              const toneStyles = JEWEL_TONES[widget.tone];
+              return (
+                <button
+                  key={widget.id}
+                  type="button"
+                  role="switch"
+                  aria-checked={widget.enabled}
+                  onClick={() => onToggleWidget(widget.configKey)}
+                  className={`min-h-[48px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all cursor-pointer active:scale-[0.99] ${
+                    widget.enabled
+                      ? 'bg-white/[0.08] hover:bg-white/[0.12] border-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
+                      : 'bg-white/[0.025] hover:bg-white/[0.06] border-white/[0.07] text-white/50 hover:text-white/75'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-opacity ${
+                        widget.enabled
+                          ? toneStyles.badge
+                          : 'bg-white/[0.05] border border-white/[0.08] text-white/40'
+                      }`}
+                    >
+                      {widget.icon}
+                    </span>
+                    <span className="text-xs sm:text-sm font-medium truncate">
+                      {widget.shortTitle}
+                    </span>
+                  </div>
+
+                  {/* Tactile iOS-style switch indicator */}
+                  <span
+                    aria-hidden="true"
+                    className={`w-10 h-6 rounded-full p-0.5 flex items-center shrink-0 transition-colors ${
+                      widget.enabled ? 'bg-sky-400/90 justify-end' : 'bg-white/[0.14] justify-start'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-white shadow-sm block" />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -306,6 +397,7 @@ export const GridVisualEditor: React.FC<GridVisualEditorProps> = ({
             {currentItems.map((item) => {
               const info = getWidgetInfo(item.i);
               const isEnabled = info.enabled;
+              const toneStyles = JEWEL_TONES[info.tone];
 
               return (
                 <div
@@ -313,40 +405,30 @@ export const GridVisualEditor: React.FC<GridVisualEditorProps> = ({
                   className={`rounded-2xl border transition-colors flex flex-col justify-between overflow-hidden select-none ${
                     isEnabled
                       ? 'bg-[#101829]/95 border-white/[0.13] hover:border-sky-300/45 text-white'
-                      : 'bg-white/[0.02] border-white/[0.06] text-white/40 opacity-60'
+                      : 'bg-white/[0.02] border-white/[0.06] text-white/40 opacity-55'
                   }`}
                 >
-                  {/* Card Header (Drag Handle) */}
-                  <div className="drag-handle px-3 py-2 bg-white/[0.04] hover:bg-white/[0.07] border-b border-white/[0.08] flex items-center justify-between cursor-move">
+                  {/* Card Header (Full Drag Handle — no tiny eye icon) */}
+                  <div className="drag-handle px-3 py-2.5 bg-white/[0.04] hover:bg-white/[0.07] border-b border-white/[0.08] flex items-center justify-between gap-2 cursor-move">
                     <div className="flex items-center gap-2 min-w-0">
                       <GripVertical className="w-3.5 h-3.5 text-white/40 shrink-0" />
-                      <div className="shrink-0">{info.icon}</div>
-                      <span className="text-xs font-semibold truncate text-white">
+                      <div className={`shrink-0 ${isEnabled ? toneStyles.icon : 'text-white/40'}`}>
+                        {info.icon}
+                      </div>
+                      <span className={`text-xs font-semibold truncate ${isEnabled ? 'text-white' : 'text-white/55'}`}>
                         {info.title}
                       </span>
                     </div>
 
-                    {/* Enable/Disable Toggle */}
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[11px] hig-tabular text-white/45 hidden sm:inline">
+                    <div className="flex items-center gap-2 shrink-0">
+                      {!isEnabled && (
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/[0.07] text-white/55 border border-white/[0.08]">
+                          Hidden
+                        </span>
+                      )}
+                      <span className="text-[11px] hig-tabular text-white/45">
                         {item.w}×{item.h}
                       </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleWidget(info.configKey);
-                        }}
-                        className={`min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                          isEnabled
-                            ? 'text-sky-300 hover:bg-sky-400/15'
-                            : 'text-white/40 hover:text-white/80 hover:bg-white/[0.08]'
-                        }`}
-                        aria-label={isEnabled ? `Hide ${info.title}` : `Show ${info.title}`}
-                        title={isEnabled ? 'Hide Widget' : 'Show Widget'}
-                      >
-                        {isEnabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                      </button>
                     </div>
                   </div>
 

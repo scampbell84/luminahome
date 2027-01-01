@@ -252,11 +252,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setConfig((prev) => {
       if (key === 'rewards') {
         const rewards = prev.rewards || DEFAULT_REWARD_CONFIG;
-        const currentShow = rewards.showWidget !== false;
+        const currentShow = rewards.enabled !== false && rewards.showWidget !== false;
         return {
           ...prev,
           rewards: {
             ...rewards,
+            enabled: !currentShow ? true : rewards.enabled,
             showWidget: !currentShow,
           },
         };

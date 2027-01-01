@@ -42,15 +42,46 @@ export interface ReleaseNote {
   details: string[];
 }
 
-export const APP_VERSION = '4.0.0';
+export const APP_VERSION = '4.2.0';
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: 'v4.2.0',
+    releaseDate: 'January 2027',
+    changeType: 'feature',
+    title: 'Touch-Friendly Top Widget Toggles in Home Layout Builder',
+    isCurrent: true,
+    highlights: [
+      'Replaced small eye icon buttons inside Layout Grid card headers with large 48px touch-friendly toggle switches at the top of the Home Layout Builder',
+      'Added live visible-widget count and clear Hidden badges on disabled layout cards while keeping card headers dedicated to dragging',
+    ],
+    details: [
+      'Top Widget Visibility Bar: Every Home dashboard widget can now be toggled on or off from a generous, jewel-toned switch grid directly inside the Home Layout Builder header instead of tapping tiny icons inside draggable cards.',
+      'Cleaner Drag Handles: Removed the eye icons from grid card headers so dragging and resizing widgets on a wall touchscreen never accidentally conflicts with visibility toggles.',
+    ],
+  },
+  {
+    version: 'v4.1.0',
+    releaseDate: 'January 2027',
+    changeType: 'feature',
+    title: 'Automated Semantic Release Scripts & Versioning Policy',
+    isCurrent: false,
+    highlights: [
+      'Added one-command npm release scripts (release:major, release:feature, release:fix) that increment versions and update release notes automatically',
+      'Added strict version synchronization checks in the build pipeline and a new version:check command',
+      'Added VERSIONING.md documenting the mandatory per-change 3-tier versioning rule',
+    ],
+    details: [
+      'Automated Release Bumper: Running npm run release:major, release:feature, or release:fix increments the semantic version in src/constants/version.ts, prepends a classified release note entry, syncs package.json, and regenerates all version.json artifacts in one step.',
+      'Build-Time Sync Guard: generate-version.cjs now automatically syncs package.json and verifies that APP_VERSION and the latest classified changelog entry stay in lockstep on every build.',
+    ],
+  },
   {
     version: 'v4.0.0',
     releaseDate: 'December 2026',
     changeType: 'major',
     title: 'Liquid Glass Calendar & Modals, Tonight’s Dinner Widget & Strict Semantic Versioning',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Continuously scrollable multi-month Full Calendar that always opens centered on the current month, with live search and collapsible calendar source filters',
       'Cohesive Apple Liquid Glass and jewel-tone iconography refresh across the Calendar screen, Daily Briefing, Create Event, and Weather Details popups',

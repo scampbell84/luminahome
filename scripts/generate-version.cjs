@@ -85,11 +85,81 @@ function extractAppVersion(fallbackVersion) {
   return fallbackVersion;
 }
 
+function validateVersionSync({ appVersion, pkgVersion, releaseNotes, strict }) {
+  const errors = [];
+  const validTypes = ['major', 'feature', 'fix'];
+
+  if (!/^\d+\.\d+\.\d+$/.test(appVersion)) {
+    errors.push(`APP_VERSION ("${appVersion}") must follow X.Y.Z semver.`);
+  }
+
+  if (pkgVersion !== appVersion) {
+    errors.push(`package.json version ("${pkgVersion}") does not match APP_VERSION ("${appVersion}").`);
+  }
+
+  const latest = Array.isArray(releaseNotes) ? releaseNotes[0] : null;
+  if (!latest) {
+    errors.push('RELEASE_NOTES is empty — every change must have a release note entry.');
+  } else {
+    const expectedTag = `v${appVersion}`;
+    if (latest.version !== expectedTag) {
+      errors.push(`Top RELEASE_NOTES entry ("${latest.version}") does not match APP_VERSION ("${expectedTag}").`);
+    }
+    if (!latest.changeType || !validTypes.includes(latest.changeType)) {
+      errors.push(`Top RELEASE_NOTES entry is missing a valid changeType (${validTypes.join(' | ')}).`);
+    }
+  }
+
+  if (errors.length > 0) {
+    const message = `[Version Generator] Version sync issues:\n  - ${errors.join('\n  - ')}`;
+    if (strict) {
+      console.error(message);
+      process.exit(1);
+    } else {
+      console.warn(message);
+    }
+  }
+
+  return errors;
+}
+
 function generateVersion() {
+  const checkOnly = process.argv.includes('--check');
   const rootDir = path.resolve(__dirname, '..');
   const pkgPath = path.join(rootDir, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
   const version = extractAppVersion(pkg.version || '4.0.0');
+  const releaseNotes = extractReleaseNotes();
+
+  if (checkOnly) {
+    validateVersionSync({
+      appVersion: version,
+      pkgVersion: pkg.version,
+      releaseNotes,
+      strict: true,
+    });
+    const latest = releaseNotes[0];
+    console.log(
+      `[Version Check] ✅ In sync: v${version} (${latest.changeType}) — "${latest.title}"`
+    );
+    return;
+  }
+
+  // Auto-sync package.json if APP_VERSION was updated manually
+  if (pkg.version !== version) {
+    const pkgRaw = fs.readFileSync(pkgPath, 'utf-8');
+    const syncedPkg = pkgRaw.replace(/("version"\s*:\s*")[^"]+(")/, `$1${version}$2`);
+    fs.writeFileSync(pkgPath, syncedPkg, 'utf-8');
+    pkg.version = version;
+    console.log(`[Version Generator] 🔄 Synced package.json version to ${version}`);
+  }
+
+  validateVersionSync({
+    appVersion: version,
+    pkgVersion: pkg.version,
+    releaseNotes,
+    strict: false,
+  });
 
   const gitInfo = getGitInfo();
 
@@ -113,8 +183,6 @@ function generateVersion() {
     hour: '2-digit',
     minute: '2-digit',
   });
-
-  const releaseNotes = extractReleaseNotes();
 
   const versioningPolicy = {
     major: {
